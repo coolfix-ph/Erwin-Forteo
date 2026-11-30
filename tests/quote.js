@@ -26,12 +26,12 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 1) Customer: may listahan ng presyo sa home, at paalala na hindi kasama ang materyales
   await login("maria");
   ok(await p.isVisible(".plist") && (await p.$$(".plist .pl")).length > 3, "customer home lists service prices");
-  ok((await txt()).includes("Hindi pa kasama ang materials"), "materials-not-included note under the prices");
+  ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "materials-not-included note under the prices");
   await p.click(".plist .pl summary"); await p.waitForTimeout(150);
   ok((await p.textContent(".plist .pl[open]")).includes("₱"), "tapping a service shows its prices");
   await shot("qt-1-home-prices", "#panel");
   await p.click(".plist .pl summary"); await p.waitForTimeout(100);
-  await p.click('.cat[data-c="0"]'); ok((await txt()).includes("Hindi pa kasama ang materials"), "note also shows inside a category");
+  await p.click('.cat[data-c="0"]'); ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "note also shows inside a category");
   await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#panel .t"); await p.waitForTimeout(200);
   await p.click("#bk"); await p.waitForTimeout(400);
   const bk = await p.evaluate(() => __DB.bookings[0]);
