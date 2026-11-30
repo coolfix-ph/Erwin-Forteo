@@ -34,33 +34,40 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click('.cat[data-c="0"]'); ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "note also shows inside a category");
   await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#panel .t"); await p.waitForTimeout(200);
 
-  // 2) Customer: ipa-quote muna bago mag-book
-  await p.click(".qask summary"); await p.fill("#qnote", "2 unit po, pwede po bang tawaran?"); await shot("qt-2-cust-ask", "#panel");
+  // 2) Customer: ipa-quote muna bago mag-book. Kasama na ang mga napiling serbisyo.
+  await p.click(".qask summary"); await p.waitForTimeout(100);
+  ok((await p.textContent("#qlist")).includes("Split 1.5 HP") && (await p.textContent("#qlist")).includes("Home Service / Dispatch Fee"), "selected services are listed in the quotation request");
+  await p.fill("#qnote", "May tagas po ang isa. Pwede po bang tawaran?"); await shot("qt-2-cust-ask", ".qask");
   await p.click("#qask"); await p.waitForTimeout(400);
   const q0 = await p.evaluate(() => __DB.quote_requests[0]);
-  ok(q0 && q0.status == "hinihintay" && q0.note.includes("tawaran"), "customer sends a quotation request");
-  ok(await p.evaluate(() => __DB.messages.some(m => m.body.includes("Request ng quotation"))), "request is also sent in chat");
+  ok(q0 && q0.status == "hinihintay" && q0.lines.length == 2 && q0.lines[0].o == 1600, "request carries itemized services and prices");
+  ok(await p.evaluate(() => __DB.messages.some(m => m.body.includes("• Aircon Cleaning: Split 1.5 HP · ₱1,600") && m.body.includes("Comment:"))), "chat message is an itemized list");
   ok(await p.evaluate(() => __DB.bookings.length) == 0, "no booking yet before agreeing on a price");
   ok((await txt()).includes("Hinihintay ang presyo"), "home shows the pending quotation");
+  await p.click("[data-t=chat]"); await p.waitForTimeout(300); await p.click("[data-k]"); await p.waitForTimeout(300);
+  ok((await p.textContent("#ms")).includes("• Aircon Cleaning"), "chat shows the itemized request"); await shot("qt-2b-chat", "#ms");
+  await p.click("[data-t=find]"); await p.waitForTimeout(300);
 
-  // 3) Technician: i-edit ang request at ilagay ang presyo
+  // 3) Technician: bawasan ang presyo kada serbisyo, tapos i-approve
   await login("rodel");
   ok(await p.isVisible(`#qr-${q0.id}`), "technician sees the quotation request");
-  await p.fill(`#qs-${q0.id}`, "Aircon Cleaning: Split 1.5 HP ×2 (2 unit)"); await p.fill(`#qp-${q0.id}`, "2500"); await p.fill(`#qt-${q0.id}`, "Tawad na para sa 2 unit. Hindi kasama ang parts.");
+  await p.fill(`[data-qlp="${q0.id}:0"]`, "1300"); await p.fill(`[data-qlp="${q0.id}:1"]`, "200"); await p.fill(`#qt-${q0.id}`, "Tawad na po. Hindi kasama ang parts.");
+  ok((await p.textContent(`#qtot-${q0.id}`)).includes("₱1,500"), "new total updates as the tech lowers prices");
   await shot("qt-3-tech-reply", `#qr-${q0.id}`);
   await p.click(`[data-qrs="${q0.id}"]`); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => __DB.quote_requests[0].status) == "may_presyo", "technician sends the agreed price");
+  const q1 = await p.evaluate(() => __DB.quote_requests[0]);
+  ok(q1.status == "may_presyo" && q1.price == 1500 && q1.lines[0].p == 1300, "technician approves the lowered prices");
 
-  // 4) Customer: payag, i-book sa napagkasunduang presyo
+  // 4) Customer: payag, i-book sa bagong presyo
   await login("maria");
-  ok((await txt()).includes("₱2,500") && await p.isVisible("[data-qbk]"), "customer sees the price and can book it");
+  ok((await p.textContent(".qreq")).includes("₱1,500") && (await p.$(".qreq s")), "customer sees old and new prices");
   await shot("qt-4-cust-price", ".qreq");
   await p.click("[data-qbk]"); await p.waitForTimeout(300);
-  ok((await txt()).includes("Napagkasunduang presyo") && (await p.textContent("#bk")).includes("₱2,500"), "booking form uses the agreed price");
+  ok((await txt()).includes("Napagkasunduang presyo") && (await p.textContent("#bk")).includes("₱1,500"), "booking form uses the agreed price");
   await shot("qt-5-cust-book", "#panel");
   await p.click("#bk"); await p.waitForTimeout(400);
   const bk = await p.evaluate(() => __DB.bookings[0]);
-  ok(bk.amt == 2500 && bk.svc.includes("×2 (2 unit)") && bk.quote_id == q0.id, "booking has the agreed price and edited service");
+  ok(bk.amt == 1500 && bk.quote_id == q0.id, "booking price is the agreed price");
   ok(await p.evaluate(() => __DB.quote_requests[0].status) == "nai-book", "quotation is marked booked");
 
   // 5) Technician: walang quote form habang "Bago"; tawad habang ginagawa
@@ -75,7 +82,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await txt()).includes("Bawas sa presyo (tawad)"), "customer sees the discount quote");
   await p.click("#qok"); await p.waitForTimeout(300);
   await login("rodel");
-  const total = 2500 - 300 + 49;
+  const total = 1500 - 300 + 49;
   ok((await p.textContent(`[data-s="Natapos"]`)).includes("₱" + total.toLocaleString("en-PH")), "finish amount uses the agreed price: " + total);
   await p.click('[data-s="Natapos"]'); await p.waitForTimeout(400);
   ok(await p.evaluate(() => __DB.bookings[0].status) == "Natapos", "job finishes");

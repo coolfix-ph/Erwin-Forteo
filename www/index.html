@@ -78,7 +78,7 @@ header{flex-wrap:wrap}
 .chat{display:flex;flex-direction:column}
 .ch-h{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .msgs{display:flex;flex-direction:column;gap:8px;height:340px;overflow-y:auto;padding:12px 2px}
-.b{max-width:80%;padding:9px 12px;border-radius:14px;overflow-wrap:anywhere}
+.b{max-width:80%;padding:9px 12px;border-radius:14px;overflow-wrap:anywhere;white-space:pre-line}
 .b small{display:block;font-size:11px;opacity:.7;margin-top:2px}
 .b.me{align-self:flex-end;background:var(--blue);color:var(--on);border-bottom-right-radius:4px}
 .b.them{align-self:flex-start;background:var(--bg);border-bottom-left-radius:4px}
@@ -223,6 +223,7 @@ body.adm .err{color:#FF8A80}
 .wbig{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);margin:8px 0}.wbig b{font-size:32px}.wbig small,.wbig span{font-size:13px}
 .neg{color:#B42318}.pos{color:#1B7F3B}.steps2{padding-left:20px;font-size:14px}
 .plist{border:1px solid var(--line);border-radius:12px;overflow:hidden}.pl{border-top:1px solid var(--line);padding:0 12px}.pl:first-child{border-top:0}.pl summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 0;font-size:15px}.pl summary small{color:var(--mute);font-size:13px;white-space:nowrap}.pl[open]{padding-bottom:10px}.plr{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0;border-bottom:1px dashed var(--line)}.plr:last-child{border-bottom:0}.plr b{white-space:nowrap}.note.mat{border-color:#F2C46D;background:#FFF7E6;color:#6B4400}
+.qlines{margin:6px 0}.qln{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0;border-bottom:1px dashed var(--line)}.qln b{white-space:nowrap}.qln s{color:var(--mute);font-weight:400}.qln.off span{color:var(--mute);text-decoration:line-through}.qer{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}.qer .ck{flex:1;margin:0;border:0;display:flex;align-items:flex-start;gap:8px}.qer .ck span{display:flex;flex-direction:column}.qer .ck small{color:var(--mute);font-size:12px}.qer input[type=number]{width:110px;flex:none}.qer.off .ck span{color:var(--mute);text-decoration:line-through}
 .qreq{border:2px solid var(--blue);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--panel)}.qreq .qr+.qr{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}.qask textarea,.qrq textarea{width:100%;font:inherit}
 .qf,.cadd{margin:8px 0}.qf summary,.cadd summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:14px;padding:6px 0}
 .tpr{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.tpr:first-of-type{border-top:0}.tpr img{width:100%;max-height:300px;object-fit:contain;border-radius:8px;background:var(--bg)}.tpr input{margin-top:8px}
@@ -294,7 +295,7 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 <script src="config.js?v=20261128-5"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261130-8"></script>
+<script src="app.js?v=20261130-9"></script>
 <script src="pwa.js?v=20261128-5"></script>
 </body>
 </html>

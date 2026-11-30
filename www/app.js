@@ -917,12 +917,14 @@ async function loadQ() { if (!USER || USER.role == 'admin') return; const { data
 const qOpen = q => ['hinihintay', 'may_presyo'].includes(q.status);
 const cartFrom = it => ((it && it.cart) || []).map(x => { const c = CAT.find(k => k.k == x.c) || { k: x.c, t: x.c }; const v = (c.g || []).flatMap(g => g[1]).find(y => y[0] == x.n); return { c: c.k, t: c.t, m: c.m || c.k, n: x.n, p: v ? v[1] : 0, q: x.q || 1 } });
 const techOf = (id, n) => { let t = TECHS.find(x => x.id == id); if (!t) { t = place({ id, n, s: [] }); TECHS.push(t) } return t };
+// Itemized na listahan ng quotation: n = serbisyo, o = presyo ayon sa rate guide, p = presyo ng technician, x = inalis.
+const qLinesHtml = (L, priced) => `<div class="qlines">${L.map(l => `<div class="qln${l.x ? ' off' : ''}"><span>${esc(l.n)}${l.x ? ' <small>(inalis)</small>' : ''}</span><b>${priced && !l.x && l.p != l.o ? `<s>${fmt(l.o)}</s> ` : ''}${l.x ? `<s>${fmt(l.o)}</s>` : fmt(priced ? l.p : l.o)}</b></div>`).join('')}</div>`;
 // Customer: mga bukas na quotation sa home.
 function qBoxC() {
   const L = QREQ.filter(q => q.customer_id == USER.id && qOpen(q)); if (!L.length) return '';
-  return `<div class="qreq"><b>Mga quotation mo</b>${L.map(q => `<div class="qr"><p style="margin:6px 0 2px"><b>${esc(first(q.tech_name))}</b> · <span class="mute">${esc(q.svc)}</span></p>${q.status == 'hinihintay'
+  return `<div class="qreq"><b>Mga quotation mo</b>${L.map(q => `<div class="qr"><p style="margin:6px 0 2px"><b>${esc(first(q.tech_name))}</b>${q.lines && q.lines.length ? '' : ` · <span class="mute">${esc(q.svc)}</span>`}</p>${q.lines && q.lines.length ? qLinesHtml(q.lines, q.status == 'may_presyo') : ''}${q.status == 'hinihintay'
     ? `<p class="mute" style="margin:2px 0 6px;font-size:13px">Hinihintay ang presyo mula kay ${esc(first(q.tech_name))}. Pwede kayong mag-usap sa chat.</p><div class="row2"><button class="btn alt" data-qmsg="${q.id}">Mag-message</button><button class="btn alt" data-qno="${q.id}">Kanselahin</button></div>`
-    : `<div class="ci tot big"><span>Presyo ni ${esc(first(q.tech_name))}</span><b>${fmt(q.price)}</b></div>${q.tech_note ? `<p class="mute" style="margin:2px 0 6px;font-size:13px">${esc(q.tech_note)}</p>` : ''}<p class="mute" style="font-size:12px;margin:0 0 6px">Ito ang magiging opisyal na presyo ng serbisyo sa booking. Hiwalay ang booking fee.</p><button class="btn" data-qbk="${q.id}">Payag ako · I-book sa ${fmt(q.price)}</button><div class="row2"><button class="btn alt" data-qmsg="${q.id}">Makipag-usap pa</button><button class="btn alt" data-qno="${q.id}">Tanggihan</button></div>`}</div>`).join('')}</div>`;
+    : `<div class="ci tot big"><span>${q.lines && q.lines.length ? 'Bagong total' : 'Presyo ni ' + esc(first(q.tech_name))}</span><b>${fmt(q.price)}</b></div>${q.tech_note ? `<p class="mute" style="margin:2px 0 6px;font-size:13px">${esc(q.tech_note)}</p>` : ''}<p class="mute" style="font-size:12px;margin:0 0 6px">Ito ang magiging opisyal na presyo ng serbisyo sa booking. Hiwalay ang booking fee.</p><button class="btn" data-qbk="${q.id}">Payag ako · I-book sa ${fmt(q.price)}</button><div class="row2"><button class="btn alt" data-qmsg="${q.id}">Makipag-usap pa</button><button class="btn alt" data-qno="${q.id}">Tanggihan</button></div>`}</div>`).join('')}</div>`;
 }
 function bindQC() {
   $("panel").querySelectorAll('[data-qmsg]').forEach(b => b.onclick = () => { const q = QREQ.find(x => x.id == b.dataset.qmsg); if (q) openChat(techOf(q.tech_id, q.tech_name)) });
@@ -1020,16 +1022,20 @@ function pick(t) {
  ${CART.some(x => /FRP/i.test(x.n)) ? `<div class="note park"><b>Proof of ownership (FRP / Google account bypass)</b><br>Gagawin lang ito kung ikaw ang may-ari ng cellphone. Ipakita sa technician ang resibo o box na tugma ang IMEI, at valid ID.<label class="ck" style="border:0"><input type="checkbox" id="own"> Ako ang may-ari ng cellphone at ipapakita ko ang proof of ownership.</label></div>` : ''}
  <p class="note wty">May warranty ang trabahong naka-book at nabayaran ayon sa app: <b>${WCLEAN} araw sa cleaning</b> at <b>${WREPAIR} araw sa repair</b>. Huwag makipag-deal sa labas ng app para protektado ka.</p>
  <p class="err" id="be" role="alert"></p>
- <button class="btn" id="bk">${QQ ? `I-book sa napagkasunduang ${fmt(QQ.price)}` : `I-book si ${esc(first(t.n))}`}</button>${QQ ? '' : `<details class="qf qask"><summary>Ipa-quote muna kay ${esc(first(t.n))} (custom na presyo)</summary><p class="mute" style="font-size:13px;margin:0 0 6px">Para sa espesyal na trabaho o kung gusto mong tumawad. Ipapadala namin kay ${esc(first(t.n))} ang napili mong serbisyo, at siya ang maglalagay ng presyo. Kapag nagkasundo kayo, saka ka mag-book sa presyong iyon.</p><label>Mensahe sa technician<textarea id="qnote" maxlength="500" rows="3" placeholder="hal. 2 unit, may tagas ang isa. Pwede po bang tawaran?"></textarea></label><p class="err" id="qe" role="alert"></p><button class="btn alt" id="qask" type="button">Ipadala ang request ng quotation</button></details>`}<div id="rvw"></div>
+ <button class="btn" id="bk">${QQ ? `I-book sa napagkasunduang ${fmt(QQ.price)}` : `I-book si ${esc(first(t.n))}`}</button>${QQ ? '' : `<details class="qf qask"><summary>Ipa-quote muna kay ${esc(first(t.n))} (custom na presyo)</summary><p class="mute" style="font-size:13px;margin:0 0 6px">Para sa espesyal na trabaho o kung gusto mong tumawad. Kasama na sa request ang mga serbisyong pinili mo, at si ${esc(first(t.n))} ang magbabawas o mag-aapruba ng presyo. Kapag nagkasundo kayo, saka ka mag-book sa presyong iyon.</p><p class="gh">Mga serbisyong ipapa-quote</p><div id="qlist"></div><label>Karagdagang comment (opsyonal)<textarea id="qnote" maxlength="500" rows="3" placeholder="hal. May tagas ang isang unit. Pwede po bang tawaran?"></textarea></label><p class="err" id="qe" role="alert"></p><button class="btn alt" id="qask" type="button">Ipadala ang request ng quotation</button></details>`}<div id="rvw"></div>
  <button class="btn alt" id="mg">Mag-message kay ${esc(first(t.n))}</button>
  <button class="btn alt" id="bc">Bumalik at baguhin ang cart</button>`;
   const on = i => OC[i].a || !!document.querySelector(`[data-oc="${i}"]:checked`);
+  // Mga linya ng quotation: bawat serbisyo sa cart at bawat singil na naka-check, may presyo ayon sa rate guide.
+  function qLines() { const base = cartSum(), sl = OC.filter((o, i) => on(i)), fx = sl.filter(o => o.k == 'fixed').reduce((n, o) => n + o.p, 0);
+    return [...CART.map(x => ({ n: cartLine(x), p: x.p * x.q })), ...sl.filter(o => o.k == 'fixed').map(o => ({ n: o.n, p: o.p })), ...sl.filter(o => o.k == 'pct').map(o => ({ n: `${o.n} (+${o.p}%)`, p: Math.round((base + fx) * o.p / 100) })), ...sl.filter(o => o.k == 'custom').map(o => ({ n: o.n + ' (custom)', p: 0 }))] }
+  function drawQL() { const e = $("qlist"); if (!e) return; const L = qLines(); e.innerHTML = qLinesHtml(L.map(l => ({ ...l, o: l.p })), false) + `<div class="ci tot"><span>Tantiya ayon sa rate guide</span><b>${fmt(L.reduce((n, l) => n + l.p, 0))}</b></div>` }
   // Bayad sa serbisyo = subtotal ng cart + fixed na singil, tapos dagdag ang porsyento. Hiwalay ang booking fee.
   const est = () => { if (QQ) return [QQ.price, false, []]; const base = cartSum(), sel = OC.filter((o, i) => on(i)), fx = sel.filter(o => o.k == 'fixed').reduce((n, o) => n + o.p, 0), p = sel.filter(o => o.k == 'pct').reduce((n, o) => n + o.p / 100, 0), cu = sel.some(o => o.k == 'custom');
     const lines = sel.map(o => o.k == 'fixed' ? [o.n, fmt(o.p)] : o.k == 'pct' ? [o.n + ' (+' + o.p + '%)', fmt(Math.round((base + fx) * o.p / 100))] : [o.n, 'Custom quotation']); return [Math.round((base + fx) * (1 + p)), cu, lines] },
     disc = v => { if (PROMO) return [Math.min(PROMO.d, v), 'Promo code ' + PROMO.code]; const c = credNext(); return c ? [Math.min(c.amt, v), 'Credit mo (awtomatiko)'] : [0, ''] },
     pmoF = () => SITE != 'bahay' && PMO == 'tech' ? PMOFEE : 0,
-    up = () => { const [v0, cu, lines] = est(), [dc, dl] = disc(v0), pf = pmoF(), v = v0 + pf; $("sum").innerHTML = `${QQ ? `<div class="ci tot"><span>Napagkasunduang presyo <small class="mute">(quotation)</small></span><b>${fmt(QQ.price)}</b></div>` : `<div class="ci tot"><span>Subtotal ng serbisyo</span><b>${fmt(cartSum())}</b></div>`}${lines.map(l => `<div class="ci tot"><span>${esc(l[0])}</span><b>${l[1]}</b></div>`).join('')}${pf ? `<div class="ci tot"><span>PMO permit <small class="mute">(technician ang kukuha)</small></span><b>${fmt(pf)}</b></div>` : ''}${FEE ? `<div class="ci tot"><span>Booking fee <small class="mute">(para sa CoolFix app)</small></span><b>${fmt(FEE)}</b></div>` : ''}${dc ? `<div class="ci tot disc"><span>${esc(dl)}</span><b>−${fmt(dc)}</b></div>` : ''}<div class="ci tot big"><span>Tinatayang total</span><b id="pr">${fmt(v + FEE - dc)}${cu ? ' + custom' : ''}</b></div>` };
+    up = () => { const [v0, cu, lines] = est(), [dc, dl] = disc(v0), pf = pmoF(), v = v0 + pf; $("sum").innerHTML = `${QQ ? `<div class="ci tot"><span>Napagkasunduang presyo <small class="mute">(quotation)</small></span><b>${fmt(QQ.price)}</b></div>` : `<div class="ci tot"><span>Subtotal ng serbisyo</span><b>${fmt(cartSum())}</b></div>`}${lines.map(l => `<div class="ci tot"><span>${esc(l[0])}</span><b>${l[1]}</b></div>`).join('')}${pf ? `<div class="ci tot"><span>PMO permit <small class="mute">(technician ang kukuha)</small></span><b>${fmt(pf)}</b></div>` : ''}${FEE ? `<div class="ci tot"><span>Booking fee <small class="mute">(para sa CoolFix app)</small></span><b>${fmt(FEE)}</b></div>` : ''}${dc ? `<div class="ci tot disc"><span>${esc(dl)}</span><b>−${fmt(dc)}</b></div>` : ''}<div class="ci tot big"><span>Tinatayang total</span><b id="pr">${fmt(v + FEE - dc)}${cu ? ' + custom' : ''}</b></div>`; drawQL() };
   let PROMO = null, SITE = 'bahay', PMO = 'customer';
   const drawSite = () => {
     $("site").querySelectorAll("[data-site]").forEach(b => b.setAttribute("aria-pressed", b.dataset.site == SITE));
@@ -1058,12 +1064,13 @@ function pick(t) {
   if ($("qask")) $("qask").onclick = async () => {
     const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n), svc = CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), note = $("qnote").value.trim();
     busy("qask", true);
-    const { error } = await sb.rpc("quote_ask", { p_tech: t.id, p_items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, p_svc: svc, p_amt: est()[0], p_note: note });
+    const lines = qLines(), tot = lines.reduce((n, l) => n + l.p, 0);
+    const { error } = await sb.rpc("quote_ask", { p_tech: t.id, p_items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, p_svc: svc, p_amt: tot, p_note: note, p_lines: lines });
     if (error) { busy("qask", false); $("qe").textContent = "Hindi naipadala: " + error.message; return }
     // Ipadala rin sa chat para makapag-usap agad sila.
     let c = CONVS.find(x => x.tech_id == t.id && x.customer_id == USER.id);
     if (!c) { const { data } = await sb.from("conversations").upsert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n }, { onConflict: "customer_id,tech_id" }).select().single(); if (data) { c = { ...data, m: [] }; CONVS.push(c) } }
-    if (c) await sb.from("messages").insert({ conv_id: c.id, sender: 'c', body: `📋 Request ng quotation: ${svc}${note ? '\n' + note : ''}` });
+    if (c) await sb.from("messages").insert({ conv_id: c.id, sender: 'c', body: `📋 Request ng quotation\n${lines.map(l => `• ${l.n} · ${l.p ? fmt(l.p) : 'custom'}`).join('\n')}\nTantiya: ${fmt(tot)}${note ? '\n\nComment: ' + note : ''}` });
     CART = []; cat = null; await loadQ(); home();
     $("panel").insertAdjacentHTML("afterbegin", `<p class="note wty" role="status">Naipadala ang request mo kay ${esc(first(t.n))}. Sasabihan ka namin kapag may presyo na.</p>`);
   };
@@ -1229,12 +1236,30 @@ let locTry = false;
 // Technician: mga request ng quotation. Pwedeng i-edit ang serbisyo at ilagay ang napagkasunduang presyo.
 function qBoxT(u) {
   const L = QREQ.filter(q => q.tech_id == u.id && qOpen(q)); if (!L.length) return '';
-  return `<h3 style="margin:16px 0 4px">Mga request ng quotation</h3>${L.map(q => `<div class="jb qrq" id="qr-${q.id}"><b>${esc(q.cust_name)}</b> <span class="pill">${q.status == 'hinihintay' ? 'Bagong request' : 'Naipadala na ang presyo'}</span>${q.note ? `<p class="note" style="margin:6px 0">Mensahe: ${esc(q.note)}</p>` : ''}<p class="mute" style="margin:4px 0;font-size:13px">Ayon sa rate guide: ${fmt(q.cat_amt)}. Ikaw ang magpapasya ng presyo.</p>
+  const head = q => `<b>${esc(q.cust_name)}</b> <span class="pill">${q.status == 'hinihintay' ? 'Bagong request' : 'Naipadala na ang presyo'}</span>${q.note ? `<p class="note" style="margin:6px 0">Comment: ${esc(q.note)}</p>` : ''}`;
+  const itemized = q => `${head(q)}<p class="mute" style="margin:6px 0 4px;font-size:13px">Pwede mong bawasan ang presyo ng bawat serbisyo, o alisin ang hindi kasama. Tapos i-approve para maibalik kay ${esc(first(q.cust_name))}.</p>
+  <div class="qed">${q.lines.map((l, i) => `<div class="qer${l.x ? ' off' : ''}"><label class="ck"><input type="checkbox" data-qlx="${q.id}:${i}" ${l.x ? '' : 'checked'}> <span>${esc(l.n)}<small>Rate guide: ${fmt(l.o)}</small></span></label><input type="number" min="0" inputmode="numeric" aria-label="Presyo ng ${esc(l.n)}" data-qlp="${q.id}:${i}" value="${l.p}"></div>`).join('')}</div>
+  <div class="ci tot big"><span>Bagong total</span><b id="qtot-${q.id}">${fmt(q.lines.filter(l => !l.x).reduce((n, l) => n + l.p, 0))}</b></div>
+  <label>Paliwanag sa customer (opsyonal)<input id="qt-${q.id}" maxlength="500" value="${esc(q.tech_note || '')}" placeholder="hal. Tawad na para sa 2 unit. Hindi kasama ang parts."></label>
+  <button class="btn" data-qrs="${q.id}">${q.status == 'hinihintay' ? 'I-approve at ibalik kay ' + esc(first(q.cust_name)) : 'I-update ang presyo'}</button>`;
+  const legacy = q => `${head(q)}<p class="mute" style="margin:4px 0;font-size:13px">Ayon sa rate guide: ${fmt(q.cat_amt)}. Ikaw ang magpapasya ng presyo.</p>
   <label>Serbisyo (pwede mong i-edit)<textarea id="qs-${q.id}" rows="2" maxlength="500">${esc(q.svc)}</textarea></label><label>Napagkasunduang presyo ng serbisyo (₱)<input type="number" min="1" inputmode="numeric" id="qp-${q.id}" value="${q.price || ''}" placeholder="hal. ${q.cat_amt || 1500}"></label><label>Paliwanag sa customer (opsyonal)<input id="qt-${q.id}" maxlength="500" value="${esc(q.tech_note || '')}" placeholder="hal. Kasama na ang 2 unit. Hindi kasama ang parts."></label>
-  <button class="btn" data-qrs="${q.id}">${q.status == 'hinihintay' ? 'Ipadala ang presyo sa customer' : 'I-update ang presyo'}</button><button class="btn alt" data-qrc="${q.id}">Mag-message sa customer</button></div>`).join('')}`;
+  <button class="btn" data-qrs="${q.id}">${q.status == 'hinihintay' ? 'Ipadala ang presyo sa customer' : 'I-update ang presyo'}</button>`;
+  return `<h3 style="margin:16px 0 4px">Mga request ng quotation</h3>${L.map(q => `<div class="jb qrq" id="qr-${q.id}">${q.lines && q.lines.length ? itemized(q) : legacy(q)}<button class="btn alt" data-qrc="${q.id}">Mag-message sa customer</button></div>`).join('')}`;
 }
 function bindQT() {
+  // Bagong total habang binabago ng technician ang presyo o inaalis ang serbisyo.
+  const qRead = id => { const q = QREQ.find(x => x.id == id); return q.lines.map((l, i) => ({ n: l.n, p: Math.max(0, Math.round(Number(A.querySelector(`[data-qlp="${id}:${i}"]`).value) || 0)), x: !A.querySelector(`[data-qlx="${id}:${i}"]`).checked })) };
+  A.querySelectorAll('[data-qlp],[data-qlx]').forEach(e => e.oninput = e.onchange = () => { const id = +(e.dataset.qlp || e.dataset.qlx).split(':')[0], L = qRead(id); $('qtot-' + id).textContent = fmt(L.filter(l => !l.x).reduce((n, l) => n + l.p, 0)); const r = e.closest('.qer'); if (r && e.dataset.qlx) r.classList.toggle('off', !e.checked) });
   A.querySelectorAll('[data-qrs]').forEach(b => b.onclick = async () => {
+    const q0 = QREQ.find(x => x.id == b.dataset.qrs);
+    if (q0 && q0.lines && q0.lines.length) {
+      const L = qRead(q0.id), tot = L.filter(l => !l.x).reduce((n, l) => n + l.p, 0);
+      if (!L.some(l => !l.x)) { $('de').textContent = 'Mag-iwan ng kahit isang serbisyo.'; return } if (!(tot > 0)) { $('de').textContent = 'Maglagay ng tamang presyo.'; return }
+      b.disabled = true; const { error } = await sb.rpc('quote_reply', { qid: q0.id, p_lines: L, p_note: $('qt-' + q0.id).value.trim() });
+      if (error) { b.disabled = false; $('de').textContent = 'Hindi naipadala: ' + error.message; return }
+      await loadQ(); techDash(); return;
+    }
     const id = +b.dataset.qrs, pr = Math.round(Number($('qp-' + id).value)), sv = $('qs-' + id).value.trim(), nt = $('qt-' + id).value.trim();
     if (!(pr > 0)) { $('de').textContent = 'Ilagay ang presyo.'; return } if (sv.length < 3) { $('de').textContent = 'Ilagay ang serbisyo.'; return }
     b.disabled = true; const { error } = await sb.rpc('quote_reply', { qid: id, p_price: pr, p_svc: sv, p_note: nt });
