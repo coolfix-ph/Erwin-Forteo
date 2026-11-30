@@ -547,7 +547,15 @@ async function doLogin() {
   busy("go", true);
   const { data, error } = await sb.auth.signInWithPassword({ email: e, password: w });
   busy("go", false);
-  if (error) { $("er").textContent = err = authErr(error); return }
+  if (error) {
+    $("er").textContent = err = authErr(error);
+    // Hindi pa confirmed: pwedeng ipadala ulit ang confirmation email
+    if (/not confirmed/i.test(error.message || '') && sb.auth.resend) {
+      $("er").insertAdjacentHTML("beforeend", ` <button type="button" class="chip" id="rsnd">Ipadala ulit ang confirmation</button>`);
+      $("rsnd").onclick = async () => { const x = $("rsnd"); x.disabled = true; x.textContent = "Ipinapadala…"; const r = await sb.auth.resend({ type: "signup", email: e, options: { emailRedirectTo: location.origin + location.pathname } }); x.remove(); $("er").textContent = err = r.error ? authErr(r.error) : `Naipadala ulit sa ${e}. Tingnan ang inbox at ang Spam o Promotions folder.` };
+    }
+    return
+  }
   start(data.session);
 }
 async function doForgot() {

@@ -9,7 +9,7 @@ const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComp
 const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -", m) };
 (async () => {
   await new Promise(r => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`;
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2, geolocation: { latitude: 14.68, longitude: 121.05 }, permissions: ["geolocation"] }); const p = await ctx.newPage();
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2, geolocation: { latitude: 14.68, longitude: 121.05 }, permissions: ["geolocation"], serviceWorkers: "block" }); const p = await ctx.newPage();
   const errs = []; p.on("pageerror", e => { if (!/googleapis/.test(e.stack || "")) errs.push(e.message); if (process.env.DBG) console.log("PAGEERR", e.stack) });
   const shot = async (n, full = true) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + ".png"), fullPage: full }) };
   await ctx.addInitScript(() => { localStorage.setItem("cf_terms", "2026-11-27"); localStorage.setItem("cf_loc", "1"); try { Object.defineProperty(Notification, "permission", { get: () => "default" }) } catch (e) { } });
@@ -44,6 +44,14 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 3) Mag-log out: nabubura ang session at bumabalik sa login
   await p.click("#sk2"); await p.waitForTimeout(1200);
   ok(await p.isVisible("#f_e"), "log-out button returns to the login form");
+
+  // 5) Hindi pa confirmed ang email: may button para ipadala ulit
+  await p.evaluate(() => __users.push({ id: "ray", email: "ray@test.com", password: "password123", unconfirmed: true }));
+  await p.fill("#f_e", "ray@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(400);
+  ok((await p.textContent("#er")).includes("Hindi pa na-confirm") && await p.isVisible("#rsnd"), "unconfirmed email shows resend button");
+  await shot("load-2-resend", false);
+  await p.click("#rsnd"); await p.waitForTimeout(300);
+  ok((await p.textContent("#er")).includes("Naipadala ulit") && (await p.evaluate(() => window.__resent)).includes("ray@test.com"), "resend sends the confirmation email again");
 
   // 4) Nililinis ang lumang #access_token sa address bar
   await p.goto(url + "?r=1#access_token=old&refresh_token=x&token_type=bearer"); await p.waitForTimeout(800);

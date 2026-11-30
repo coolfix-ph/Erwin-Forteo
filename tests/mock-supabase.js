@@ -66,7 +66,8 @@ const RPC={tech_reviews:a=>DB.bookings.filter(b=>b.tech_id==a.t&&b.rating).map(b
 const sess=()=>uid?{user:{id:uid}}:null;
 const auth={
  async signUp({email,password,options}){if(users.find(u=>u.email==email))return{data:{},error:{message:'User already registered'}};const id='u'+seq++;users.push({id,email,password});const m=options.data;const r=['technician','company'].includes(m.role)?m.role:'customer';const c=r=='technician'&&m.company_id?DB.companies.find(x=>x.id==m.company_id&&x.status=='aprubado'):null;DB.profiles.push({id,role:r,name:m.name,email,phone:m.phone,addr:m.addr,services:m.services,cert_type:m.cert_type||null,docs:{},doc_status:'kulang',doc_note:'',online:false,lat:null,lng:null,google:false,created_at:now(),company_id:c?c.id:null,company_name:c?c.name:(r=='technician'?(m.company_name||''):''),company_ok:false,company_since:null});if(r=='company')DB.companies.push({id,name:m.company,reg_no:m.reg_no||'',addr:m.addr||'',status:'sinusuri',note:'',created_at:now()});uid=id;return{data:{session:sess()},error:null}},
- async signInWithPassword({email,password}){const u=users.find(u=>u.email==email&&u.password==password);if(!u)return{data:{},error:{message:'Invalid login credentials'}};uid=u.id;return{data:{session:sess()},error:null}},
+ async resend(o){window.__resent=(window.__resent||[]).concat(o.email);return{data:{},error:null}},
+ async signInWithPassword({email,password}){const u=users.find(u=>u.email==email&&u.password==password);if(!u)return{data:{},error:{message:'Invalid login credentials'}};if(u.unconfirmed)return{data:{},error:{message:'Email not confirmed'}};uid=u.id;return{data:{session:sess()},error:null}},
  async signOut(){uid=null;return{error:null}},
  async getSession(){return{data:{session:sess()}}},
  onAuthStateChange(cb){listeners.push(cb);return{data:{subscription:{unsubscribe(){}}}}},
