@@ -96,12 +96,12 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click('[data-site="condo"]'); await p.waitForTimeout(150);
   ok((await p.textContent("#sitex")).includes("Sagot ng customer ang parking fee"), "condo shows customer pays parking");
   await p.check('[name=pmo][value=tech]'); await p.waitForTimeout(150);
-  ok((await p.textContent("#sum")).includes("PMO permit") && (await p.textContent("#pr")).includes("₱1,199"), "PMO by technician adds ₱150 (700+300+150+49)");
+  ok((await p.textContent("#sum")).includes("PMO permit") && (await p.textContent("#pr")).includes("₱1,749"), "PMO by technician adds ₱150 (1250+300+150+49)");
   ok((await p.textContent("#panel")).includes("7 araw sa cleaning") && (await p.textContent("#panel")).includes("45 araw sa repair"), "booking shows 7-day cleaning and 45-day repair warranty");
   await shot("co-9-condo-pmo");
   await p.fill("#ad", "Unit 12B, Avida Tower, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
   const bk = await p.evaluate(() => __DB.bookings.at(-1)); if (process.env.DBG) console.log(bk, await p.textContent("#be").catch(() => ""));
-  ok(bk.site == "condo" && bk.pmo == "tech" && bk.pmo_fee == 150 && bk.amt == 1150, "booking saved with condo and ₱150 PMO fee");
+  ok(bk.site == "condo" && bk.pmo == "tech" && bk.pmo_fee == 150 && bk.amt == 1700, "booking saved with condo and ₱150 PMO fee");
   ok((await p.textContent("#panel")).includes("Kasama ang PMO permit"), "tracking shows the PMO fee in the bill");
 
   // 7) Technician: nakikita ang condo/PMO, tinatapos ang job
@@ -112,7 +112,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const done = await p.evaluate(() => __DB.bookings.at(-1));
   const days = Math.round((new Date(done.warranty_until) - new Date(done.done_at)) / 864e5);
   ok(done.status == "Natapos" && days == 7, "cleaning gets a 7-day warranty (" + days + ")");
-  ok(done.commission == 200, "no commission on the PMO fee (20% of 1000 = 200, got " + done.commission + ")");
+  ok(done.commission == 310, "no commission on the PMO fee (20% of 1550 = 310, got " + done.commission + ")");
 
   // 8) Repair: 45 araw
   await login("maria@test.com"); await p.click('.cat[data-c="1"]'); await p.click('.sv[data-g="1"][data-x="0"]'); await p.click("#panel .t"); await p.waitForTimeout(300);

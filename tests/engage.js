@@ -41,7 +41,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 3) Ana: mag-book; kusang ibinabawas ang credit
   await tab("find"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="0"]'); await p.click("#panel .t"); await p.waitForTimeout(300);
-  ok((await p.textContent("#sum")).includes("Credit mo") && (await p.textContent("#pr")).includes("₱1,249"), "booking summary subtracts the ₱50 credit (950+300+49-50)");
+  ok((await p.textContent("#sum")).includes("Credit mo") && (await p.textContent("#pr")).includes("₱1,599"), "booking summary subtracts the ₱50 credit (1300+300+49-50)");
   await shot("eng-2-credit-booking");
   await p.click("#bk"); await p.waitForTimeout(400);
   const b1 = await p.evaluate(() => __DB.bookings[0]); ok(b1.discount == 50 && b1.promo == "CREDIT", "booking saved with ₱50 discount");
@@ -90,7 +90,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click(".pcode summary"); await p.fill("#pc", "BAWAL"); await p.click("#pca"); await p.waitForTimeout(200);
   ok((await p.textContent("#pcm")).includes("Hindi valid"), "invalid promo code is rejected");
   await p.fill("#pc", "linis100"); await p.click("#pca"); await p.waitForTimeout(200);
-  ok((await p.textContent("#sum")).includes("LINIS100") && (await p.textContent("#pr")).includes("₱849"), "promo code takes ₱100 off (600+300+49-100)");
+  ok((await p.textContent("#sum")).includes("LINIS100") && (await p.textContent("#pr")).includes("₱1,149"), "promo code takes ₱100 off (900+300+49-100)");
   await shot("eng-10-promo-booking");
   await p.click("#bk"); await p.waitForTimeout(400);
   ok(await p.evaluate(() => { const b = __DB.bookings.at(-1); return b.promo == "LINIS100" && b.discount == 100 }), "booking saved with promo code");

@@ -77,11 +77,11 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 7) Technician: tapos na, ibinawas ang commission at booking fee
   await login("rodel");
-  const total = 1400 + 800 + 49; // 1100 + 300 dispatch + 800 quote + 49 booking fee
+  const total = 1900 + 800 + 49; // 1600 + 300 dispatch + 800 quote + 49 booking fee
   ok((await p.textContent(`[data-s="Natapos"]`)).includes("₱" + total.toLocaleString("en-PH")), "finish button shows the amount to collect");
   await p.click('[data-s="Natapos"]'); await p.waitForTimeout(400);
   const w = await p.evaluate(() => __DB.wallets[0].balance);
-  ok(w == 500 - Math.round(2200 * .2) - 49, "commission (20%) and booking fee deducted from wallet: " + w);
+  ok(w == 500 - Math.round(2700 * .2) - 49, "commission (20%) and booking fee deducted from wallet: " + w);
   await p.click("[data-t=wl]"); await p.waitForTimeout(200);
   ok((await p.textContent("#auth")).includes("Commission"), "wallet history shows the commission");
   await shot("wallet-7-tech-wallet");
