@@ -48,18 +48,29 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent("#ms")).includes("• Aircon Cleaning"), "chat shows the itemized request"); await shot("qt-2b-chat", "#ms");
   await p.click("[data-t=find]"); await p.waitForTimeout(300);
 
-  // 3) Technician: bawasan ang presyo kada serbisyo, tapos i-approve
+  // 3) Technician: mula sa Mensahe, buksan ang request, bawasan ang presyo kada serbisyo, tapos i-approve
   await login("rodel");
-  ok(await p.isVisible(`#qr-${q0.id}`), "technician sees the quotation request");
+  ok(await p.isVisible(`.qtop #qr-${q0.id}`), "quotation request is at the top of the tech dashboard");
+  await shot("qt-3a-tech-dash", ".qtop");
+  await p.click("[data-t=chat]"); await p.waitForTimeout(300); await p.click("[data-k]"); await p.waitForTimeout(300);
+  ok((await p.textContent(`[data-qopen="${q0.id}"]`)).includes("I-customize ang quotation"), "chat has a button to customize the quotation");
+  await shot("qt-3b-tech-chat", "#ms");
+  await p.click(`[data-qopen="${q0.id}"]`); await p.waitForTimeout(300);
+  ok(await p.isVisible(`#qr-${q0.id}`) && (await p.textContent("#auth")).includes("Quotation para kay Maria"), "customize screen opens from chat");
   await p.fill(`[data-qlp="${q0.id}:0"]`, "1300"); await p.fill(`[data-qlp="${q0.id}:1"]`, "200"); await p.fill(`#qt-${q0.id}`, "Tawad na po. Hindi kasama ang parts.");
   ok((await p.textContent(`#qtot-${q0.id}`)).includes("₱1,500"), "new total updates as the tech lowers prices");
-  await shot("qt-3-tech-reply", `#qr-${q0.id}`);
-  await p.click(`[data-qrs="${q0.id}"]`); await p.waitForTimeout(300);
+  await shot("qt-3-tech-reply", "#auth .panel");
+  await p.click(`[data-qrs="${q0.id}"]`); await p.waitForTimeout(500);
   const q1 = await p.evaluate(() => __DB.quote_requests[0]);
   ok(q1.status == "may_presyo" && q1.price == 1500 && q1.lines[0].p == 1300, "technician approves the lowered prices");
+  ok((await p.textContent("#ms")).includes("✅ Quotation #" + q0.id) && (await p.textContent("#ms")).includes("Bagong total: ₱1,500"), "approved quotation is posted back in the chat");
 
   // 4) Customer: payag, i-book sa bagong presyo
   await login("maria");
+  await p.click("[data-t=chat]"); await p.waitForTimeout(300); await p.click("[data-k]"); await p.waitForTimeout(300);
+  ok((await p.textContent("#ms")).includes("Tingnan at i-approve"), "customer chat has a button to approve the quotation");
+  await shot("qt-4a-cust-chat", "#ms");
+  await p.click(`[data-qopen="${q0.id}"]:last-of-type`); await p.waitForTimeout(400);
   ok((await p.textContent(".qreq")).includes("₱1,500") && (await p.$(".qreq s")), "customer sees old and new prices");
   await shot("qt-4-cust-price", ".qreq");
   await p.click("[data-qbk]"); await p.waitForTimeout(300);
