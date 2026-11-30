@@ -60,6 +60,7 @@ create policy "service_reports tech update" on public.service_reports for update
 
 grant select, insert, update on public.service_reports to authenticated;
 revoke all on public.service_reports from anon;
+revoke truncate, references, trigger, delete on public.service_reports from authenticated;
 revoke execute on function public.sr_guard() from public, anon, authenticated;
 revoke execute on function public.sr_can_see(bigint) from public, anon;
 grant execute on function public.sr_can_see(bigint) to authenticated;
