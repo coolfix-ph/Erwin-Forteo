@@ -547,7 +547,15 @@ async function doLogin() {
   busy("go", true);
   const { data, error } = await sb.auth.signInWithPassword({ email: e, password: w });
   busy("go", false);
-  if (error) { $("er").textContent = err = authErr(error); return }
+  if (error) {
+    $("er").textContent = err = authErr(error);
+    // Hindi pa confirmed: pwedeng ipadala ulit ang confirmation email
+    if (/not confirmed/i.test(error.message || '') && sb.auth.resend) {
+      $("er").insertAdjacentHTML("beforeend", ` <button type="button" class="chip" id="rsnd">Ipadala ulit ang confirmation</button>`);
+      $("rsnd").onclick = async () => { const x = $("rsnd"); x.disabled = true; x.textContent = "Ipinapadala…"; const r = await sb.auth.resend({ type: "signup", email: e, options: { emailRedirectTo: location.origin + location.pathname } }); x.remove(); $("er").textContent = err = r.error ? authErr(r.error) : `Naipadala ulit sa ${e}. Tingnan ang inbox at ang Spam o Promotions folder.` };
+    }
+    return
+  }
   start(data.session);
 }
 async function doForgot() {
@@ -590,6 +598,7 @@ async function start(session) {
   starting = true;
   try {
     A.innerHTML = `<div class="panel au"><p class="mute">Naglo-load…</p></div>`;
+    wd = setTimeout(stuckView, 15000);
     let { data: p, error } = await sb.rpc("my_profile"); if (Array.isArray(p)) p = p[0];
     if (error || !p) { console.error("profile load", error); await sb.auth.signOut(); err = "Hindi ma-load ang account mo" + (error ? " (" + (error.code || "") + " " + error.message + ")" : " (walang profile)") + ". Subukan ulit o sabihan ang admin."; return authView() }
     if (p.google) p = await applyPending(p);
@@ -603,7 +612,17 @@ async function start(session) {
     await enter();
   } catch (e) {
     console.error(e); USER = null; err = "May error habang naglo-load: " + (e.message || e); authView();
-  } finally { starting = false }
+  } finally { starting = false; clearTimeout(wd) }
+}
+// Kapag natagalan ang pag-load (hal. lumang login link o mahinang internet): may paraan para makaalis.
+let wd = null;
+const clearAuthHash = () => { if (/access_token=|refresh_token=|error_description=/.test(location.hash) && !RECOVERY) history.replaceState(null, '', location.pathname + location.search) };
+function stuckView() {
+  if (!starting || USER) return;
+  A.hidden = false; $("app").hidden = true;
+  A.innerHTML = `<div class="panel au"><h2>Natatagalan ang pag-load</h2><p class="mute">Baka mahina ang internet, o luma na ang login link na binuksan mo.</p><button class="btn" id="sk1">Subukan ulit</button><button class="btn alt" id="sk2">Mag-log out at mag-log in ulit</button></div>`;
+  $("sk1").onclick = () => location.replace(location.pathname);
+  $("sk2").onclick = () => { try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)) } catch (e) { } location.replace(location.pathname) };
 }
 // Pagbalik mula sa PayMongo checkout (?topup=ok o ?topup=cancel)
 { const q = new URLSearchParams(location.search).get('topup'); if (q == 'ok' || q == 'cancel') { PMRET = q; history.replaceState(null, '', location.pathname) } }
@@ -1980,7 +1999,7 @@ function admPm() {
 let RECOVERY = /type=recovery/.test(location.hash);
 sb.auth.onAuthStateChange((ev, session) => {
   if (ev == "PASSWORD_RECOVERY") { RECOVERY = true; return newPasswordView() }
-  if (ev == "SIGNED_IN" && session && !USER && !RECOVERY) setTimeout(() => start(session), 0);
+  if (ev == "SIGNED_IN" && session && !USER && !RECOVERY) setTimeout(() => { clearAuthHash(); start(session) }, 0);
 });
 // ---------- Company (business owner) ----------
 // CO: dashboard data ng company na naka-log in. COMPS: lahat ng company (para sa admin).
@@ -2048,6 +2067,6 @@ function admCp() {
 }
 (async () => {
   if (RECOVERY) return;
-  const { data } = await sb.auth.getSession();
+  const { data } = await sb.auth.getSession(); clearAuthHash();
   if (data.session) start(data.session); else if (needTerms()) termsView(); else authView();
 })();

@@ -267,3 +267,6 @@ begin
       from jsonb_array_elements(items->'cart') x))
   where jsonb_typeof(items->'cart') = 'array' and items::text ~ '"Window [0-9]';
 end $$;
+
+-- Ayos (2026-11-30): kailangan ng admin ang SELECT/UPDATE sa companies (walang default grant sa project na ito).
+grant select, update on public.companies to authenticated;
