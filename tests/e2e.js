@@ -21,11 +21,10 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.fill("#f_n", "Rodel Santos"); await p.fill("#f_p", "917 123 4567"); await p.fill("#f_e", "rodel@test.com"); await p.fill("#f_w", "password123");
   await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Quezon City"); await p.click("#go"); await p.waitForTimeout(200);
   ok((await p.textContent("#er")).includes("Valid ID"), "technician sign-up requires a valid ID");
-  await p.setInputFiles("#fd_vid", path.join(__dirname, "fixtures/nc2.png")); await p.click("#go"); await p.waitForTimeout(200);
-  ok((await p.textContent("#er")).includes("NC II"), "technician sign-up requires NC II or DTI + BIR");
-  await p.click("[data-ct=dti_bir]"); await p.setInputFiles("#fd_dti", path.join(__dirname, "fixtures/permit.pdf")); await p.click("#go"); await p.waitForTimeout(200);
-  ok((await p.textContent("#er")).includes("BIR"), "DTI permit alone is not enough");
-  await p.click("[data-ct=nc2]"); await p.setInputFiles("#fd_nc2", path.join(__dirname, "fixtures/nc2.png")); await p.click("#go"); await p.waitForTimeout(600);
+  await p.setInputFiles("#fd_vid", path.join(__dirname, "fixtures/nc2.png")); await p.click("[data-ct=nc2]"); await p.click("#go"); await p.waitForTimeout(200);
+  ok((await p.textContent("#er")).includes("NC II"), "if NC II is picked, its file must be uploaded");
+  ok(!(await p.locator("[data-ct=dti_bir]").count()) && await p.locator("[data-ct=training]").count() == 1, "sign-up offers NC II or training certificate, no DTI + BIR");
+  await p.setInputFiles("#fd_nc2", path.join(__dirname, "fixtures/nc2.png")); await p.click("#go"); await p.waitForTimeout(600);
   ok(await p.evaluate(() => __DB.profiles[0].doc_status == "sinusuri" && Object.keys(__FILES).length == 2), "valid ID and NC II uploaded and waiting for review");
   ok(await p.isDisabled("#ol"), "technician cannot go online before approval");
   await p.evaluate(() => { const r = __DB.profiles[0]; r.doc_status = "aprubado" }); await p.click("#lo"); await p.fill("#f_e", "rodel@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(400);
