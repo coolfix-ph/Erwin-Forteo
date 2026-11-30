@@ -1,0 +1,28 @@
+name: Build Play Store app (TWA)
+
+on:
+  push:
+    branches: [play-store-app]
+    paths: ['twa/**', '.github/workflows/play-store.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build unsigned release bundle (AAB) and APK
+        working-directory: twa
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coolfix-twa-unsigned
+          path: |
+            twa/app/build/outputs/bundle/release/*.aab
+            twa/app/build/outputs/apk/release/*.apk
