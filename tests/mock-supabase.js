@@ -43,6 +43,7 @@ const RPC={tech_reviews:a=>DB.bookings.filter(b=>b.tech_id==a.t&&b.rating).map(b
  avatars_of:a=>DB.profiles.filter(p=>a.ids.includes(p.id)&&p.avatar).map(p=>({id:p.id,avatar:p.avatar})),
  my_profile:()=>{const p=DB.profiles.find(x=>x.id==uid);return p?{...p}:null},
  admin_profiles:()=>DB.profiles.map(x=>({...x})),
+ admin_delete_tech:({t})=>{const p=DB.profiles.find(x=>x.id==t);if(!p)throw 'Wala nang ganitong account';if(p.role!='technician'||p.doc_status=='aprubado')throw 'Hindi pwedeng burahin';if(DB.bookings.some(b=>b.tech_id==t))throw 'May booking na ang technician na ito, kaya hindi ito pwedeng burahin';DB.profiles.splice(DB.profiles.indexOf(p),1);const i=users.findIndex(u=>u.id==t);if(i>=0)users.splice(i,1);return null},
  tech_busy:a=>DB.bookings.filter(x=>x.tech_id==a.t&&x.sched_at&&ACT.includes(x.status)).map(x=>x.sched_at),
  tech_stats:()=>{const m={};DB.bookings.filter(b=>b.status=='Natapos').forEach(b=>{const o=m[b.tech_id]=m[b.tech_id]||{tech_id:b.tech_id,s:0,reviews:0,done:0};o.done++;if(b.rating){o.s+=b.rating;o.reviews++}});return Object.values(m).map(o=>({...o,rating:o.reviews?Math.round(o.s/o.reviews*10)/10:null}))},
  send_quote:a=>{const b=bk(a.bid);if(b.status!='Dumating na')throw 'Pwede lang mag-quote pagdating sa customer';Object.assign(b,{q_amt:a.amount,q_note:a.why,q_status:'hinihintay'});upd(b)},
@@ -73,7 +74,7 @@ const auth={
  onAuthStateChange(cb){listeners.push(cb);return{data:{subscription:{unsubscribe(){}}}}},
  async resetPasswordForEmail(){return{error:null}},async updateUser(){return{error:null}},async signInWithOAuth(){return{error:{message:'no google'}}}};
 const FILES={};window.__FILES=FILES;
-const PURL={};const storage={from:b=>({async upload(path,f){FILES[b+'/'+path]=f;return{data:{path},error:null}},getPublicUrl(path){const k=b+'/'+path,f=FILES[k];return{data:{publicUrl:f?(PURL[k]=PURL[k]||URL.createObjectURL(f)):'https://x/'+k}}},async remove(ps){ps.forEach(q=>delete FILES[b+'/'+q]);return{data:[],error:null}},async createSignedUrl(path){const f=FILES[b+'/'+path];return f?{data:{signedUrl:URL.createObjectURL(f)},error:null}:{data:null,error:{message:'not found'}}}})};
+const PURL={};const storage={from:b=>({async upload(path,f){FILES[b+'/'+path]=f;return{data:{path},error:null}},getPublicUrl(path){const k=b+'/'+path,f=FILES[k];return{data:{publicUrl:f?(PURL[k]=PURL[k]||URL.createObjectURL(f)):'https://x/'+k}}},async list(pre){return{data:Object.keys(FILES).filter(k=>k.startsWith(b+'/'+pre+'/')).map(k=>({name:k.split('/').pop()})),error:null}},async remove(ps){ps.forEach(q=>delete FILES[b+'/'+q]);return{data:[],error:null}},async createSignedUrl(path){const f=FILES[b+'/'+path];return f?{data:{signedUrl:URL.createObjectURL(f)},error:null}:{data:null,error:{message:'not found'}}}})};
 window.__DB=DB;window.__users=users;
 window.supabase={createClient(){return{auth,storage,from:t=>new Q(t),
  functions:{async invoke(fn,o){window.__INVOKED=[fn,o&&o.body];const r=window.__FN&&window.__FN[fn];return r?r(o&&o.body):{data:null,error:{message:'no fn',context:{json:async()=>({error:'Hindi pa naka-set up ang online na bayad.'})}}}}},

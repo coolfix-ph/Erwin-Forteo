@@ -108,3 +108,9 @@ Patakbuhin ang `supabase/021_service_reports.sql` bago i-deploy ang app.
 - Ang technician lang ng booking ang gagawa/mag-e-edit, kapag "Dumating na" o hanggang 7 araw pagka-Natapos.
 - Makikita ng customer, admin, at company (kung kumpirmadong under nito ang technician). May PDF download.
 - Private na bucket `service-photos` (`<tech id>/<booking id>/<file>.jpg`).
+
+## 022: Burahin ang hindi approved na technician
+Patakbuhin ang `supabase/022_admin_delete_tech.sql` bago i-deploy ang app.
+- Admin → Requirements: may "Burahin" sa technician na hindi pa aprubado (kulang, sinusuri, tinanggihan), may kumpirmasyon muna.
+- Binubura ang login (auth.users), profile at mga na-upload na dokumento, kaya pwede siyang mag-sign up ulit gamit ang parehong email.
+- Hindi pwede kung may booking na ang technician.
