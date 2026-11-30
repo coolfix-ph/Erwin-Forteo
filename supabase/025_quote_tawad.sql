@@ -1,5 +1,5 @@
--- 024: Quotation bago tanggapin ang booking, at bawas o tawad (custom na presyo) mula sa technician.
--- Patakbuhin sa Supabase SQL Editor pagkatapos ng 023. Ligtas itong patakbuhin ulit.
+-- 025: Quotation bago tanggapin ang booking, at bawas o tawad (custom na presyo) mula sa technician.
+-- Patakbuhin sa Supabase SQL Editor pagkatapos ng 024. Ligtas itong patakbuhin ulit.
 --
 -- 1) Pwede nang magpadala ng quote ang technician habang "Bago" pa ang booking (bago tanggapin),
 --    at habang "Tinanggap" o "Papunta na", hindi lang pagdating sa customer.

@@ -42,7 +42,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 3) Civil works: tiles kada sqm
   await p.click(`.cat[data-c="${await catIdx("Civil Works")}"]`); await p.waitForTimeout(200);
-  ok((await p.textContent("#panel")).includes("Labor lang. Hindi kasama ang piyesa o materyales"), "category shows labor-only note");
+  ok((await p.textContent("#panel")).includes("Labor lang. Hindi kasama ang parts o materials na bibilhin"), "category shows labor-only note");
   await p.click('.sv[data-g="0"][data-x="2"]'); await p.waitForTimeout(200);
   await p.fill(".qn", "45"); await p.dispatchEvent(".qn", "change"); await p.waitForTimeout(250);
   ok((await p.textContent("#cart")).includes("₱20,250") && (await p.textContent("#cart")).includes("kada sqm"), "45 sqm of tiles = ₱20,250");
