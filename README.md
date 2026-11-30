@@ -95,3 +95,9 @@ Sinusubok nito ang buong daloy (sign-up, booking, live status, chat at admin) ga
 - **Warranty**: cleaning 7 araw, repair 45 araw (`warranty_clean_days`, `warranty_repair_days`); iba pa, gaya ng install, ay `warranty_days`. Nababago sa admin tab na **Wallet**.
 - **Window type**: hiwalay na Inverter at Non-Inverter sa Aircon cleaning. Parehong presyo muna; palitan sa tab na **Serbisyo**.
 - Test: `node tests/company.js`
+
+## Iba pang serbisyo (020)
+- `supabase/020_more_services.sql`: idinadagdag ang Washing Machine, Electrician, Plumber, Civil Works, TV, Computer, Water Heater at Cellphone sa catalog. Labor lang ang presyo.
+- Serbisyong "(kada sqm/araw/point/piraso/tangke)": ita-type ng customer ang dami (hanggang 200).
+- FRP / Google account bypass: kailangang kumpirmahin ng customer na siya ang may-ari, at pinapaalalahanan ang technician na tingnan ang proof of ownership.
+- Test: `node tests/services.js`
