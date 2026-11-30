@@ -1,8 +1,8 @@
--- 025: Quotation bago tanggapin ang booking, at bawas o tawad (custom na presyo) mula sa technician.
+-- 025: Quote habang aktibo ang booking (dagdag na parts o bawas/tawad) mula sa technician.
 -- Patakbuhin sa Supabase SQL Editor pagkatapos ng 024. Ligtas itong patakbuhin ulit.
 --
--- 1) Pwede nang magpadala ng quote ang technician habang "Bago" pa ang booking (bago tanggapin),
---    at habang "Tinanggap" o "Papunta na", hindi lang pagdating sa customer.
+-- 1) Pwede nang magpadala ng quote ang technician habang "Tinanggap" o "Papunta na" ang booking,
+--    hindi lang pagdating sa customer. (Ang quotation bago mag-book ay nasa 027.)
 -- 2) Pwedeng negatibo ang quote: bawas o tawad para sa customer. Kapag inaprubahan ng customer,
 --    ibabawas ito sa extra_amt (kaya bababa ang final_amt at ang commission).
 
@@ -17,7 +17,7 @@ declare b public.bookings;
 begin
   select * into b from public.bookings where id = bid for update;
   if b.id is null or b.tech_id is distinct from auth.uid() then raise exception 'Hindi mo booking ito'; end if;
-  if b.status not in ('Bago', 'Tinanggap', 'Papunta na', 'Dumating na') then raise exception 'Hindi na pwedeng mag-quote sa booking na ito'; end if;
+  if b.status not in ('Tinanggap', 'Papunta na', 'Dumating na') then raise exception 'Hindi na pwedeng mag-quote sa booking na ito'; end if;
   if b.q_status = 'hinihintay' then raise exception 'May quote ka pang hinihintay ang sagot'; end if;
   if amount is null or amount = 0 or amount > 200000 then raise exception 'Maglagay ng tamang halaga'; end if;
   if amount < 0 and coalesce(b.amt, 0) + b.extra_amt + amount < greatest(b.discount, 1) then

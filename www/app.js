@@ -46,6 +46,8 @@ const ACTIVE = ["Bago", "Tinanggap", "Papunta na", "Dumating na"];
 // ---------- State ----------
 let USER = null, TECHS = [], TX = [], CONVS = [], PROFILES = [];
 let CAT = cl(DEFCAT), OC = cl(DEFOC), PRICES = { ...DEF };
+// Mga request ng quotation bago mag-book (quote_requests), at ang quotation na ibu-book ngayon.
+let QREQ = [], QBK = null;
 let mode = "login", role = "customer", err = "", sset = new Set();
 let TAB = "find", CUR = null, VIEW = "", TRACK = null, sel = null, cat = null;
 let channel = null, watchId = null, lastLoc = 0;
@@ -544,7 +546,12 @@ function techPoll() { clearInterval(pollT); if (USER.role == 'customer') pollT =
 document.addEventListener("visibilitychange", () => { if (!document.hidden) reTechs() });
 function subscribe() {
   if (channel) sb.removeChannel(channel);
+  loadQ().then(() => refresh('quote'));
   channel = sb.channel("coolfix-" + USER.id)
+    .on("postgres_changes", { event: "*", schema: "public", table: "quote_requests" }, p => { const r = p.new; if (!r || !r.id || !USER) return; const i = QREQ.findIndex(x => x.id == r.id), o = i >= 0 ? QREQ[i] : null; if (i >= 0) QREQ[i] = r; else QREQ.unshift(r);
+      if (USER.role == 'technician' && r.tech_id == USER.id && !o && r.status == 'hinihintay') toast({ t: 'Request ng quotation mula kay ' + first(r.cust_name), s: r.svc, qr: r.id });
+      else if (USER.role == 'customer' && r.customer_id == USER.id && r.status == 'may_presyo' && (!o || o.status != 'may_presyo' || o.price != r.price)) toast({ t: `May presyo na si ${first(r.tech_name)}: ${fmt(r.price)}`, s: r.svc + ' · I-tap para i-book', qr: r.id });
+      refresh('quote') })
     .on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, p => { if (p.new && p.new.id) { const pr = TX.find(x => x.id == p.new.id), was = pr && pr.st, wq = pr && pr.q_status, b = upsertTx(p.new); liveNote(b, pr ? was : null, wq); onBooking(b) } })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, async p => {
       const m = p.new, c = CONVS.find(x => x.id == m.conv_id);
@@ -586,7 +593,7 @@ function refresh(kind) {
   else if (VIEW == "dash" && kind != "tech") techDash();
   else if (VIEW == "wallet" && kind == "wallet") walletView();
   else if (VIEW == "track" && kind != "msg") trackView();
-  else if (VIEW == "home" && kind == "tech") home();
+  else if (VIEW == "home" && (kind == "tech" || kind == "quote")) home();
   else if (VIEW == "home") homeStats();
   else if (USER.role == "admin" && kind == "booking" && VIEW == "admin" && ["ov", "tx", "tt"].includes(TAB)) adminView();
 }
@@ -785,6 +792,7 @@ function bell() {
 }
 function openNotif(n) {
   if (n.rep) { TAB = 'cs'; CUR = null; show(); return }
+  if (n.qr) { TAB = USER.role == 'customer' ? 'find' : 'dash'; CUR = null; TRACK = null; show(); return }
   const b = TX.find(x => x.id == n.id); if (!b) return;
   if (USER.role == 'customer') { TAB = 'find'; TRACK = b; show() }
   else { TAB = 'dash'; CUR = null; show(); const c = $("job-" + b.id); if (c) { c.scrollIntoView({ behavior: "smooth", block: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1500) } }
@@ -889,13 +897,30 @@ function priceList() {
   const lo = c => { const a = c.g.flatMap(g => g[1].map(x => +x[1])).filter(n => n > 0); return a.length ? `<small>mula ${fmt(Math.min(...a))}</small>` : '' };
   return `<h3 style="margin:16px 0 2px">Mga presyo ng serbisyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">I-tap ang serbisyo para makita ang presyo.</p><div class="plist">${CAT.map(c => `<details class="pl"><summary><b>${esc(c.t)}</b>${lo(c)}</summary>${c.n ? `<p class="mute" style="margin:2px 0 4px;font-size:12px">${esc(c.n)}</p>` : ''}${c.g.map(g => `<p class="gh">${esc(g[0])}</p>${g[1].map(x => `<div class="plr"><span>${esc(x[0])}</span><b>${fmt(x[1])}</b></div>`).join('')}`).join('')}</details>`).join('')}</div>${MATNOTE}`;
 }
+async function loadQ() { if (!USER || USER.role == 'admin') return; const { data } = await sb.from('quote_requests').select('*').order('created_at', { ascending: false }).limit(50); QREQ = data || [] }
+const qOpen = q => ['hinihintay', 'may_presyo'].includes(q.status);
+const cartFrom = it => ((it && it.cart) || []).map(x => { const c = CAT.find(k => k.k == x.c) || { k: x.c, t: x.c }; const v = (c.g || []).flatMap(g => g[1]).find(y => y[0] == x.n); return { c: c.k, t: c.t, m: c.m || c.k, n: x.n, p: v ? v[1] : 0, q: x.q || 1 } });
+const techOf = (id, n) => { let t = TECHS.find(x => x.id == id); if (!t) { t = place({ id, n, s: [] }); TECHS.push(t) } return t };
+// Customer: mga bukas na quotation sa home.
+function qBoxC() {
+  const L = QREQ.filter(q => q.customer_id == USER.id && qOpen(q)); if (!L.length) return '';
+  return `<div class="qreq"><b>Mga quotation mo</b>${L.map(q => `<div class="qr"><p style="margin:6px 0 2px"><b>${esc(first(q.tech_name))}</b> · <span class="mute">${esc(q.svc)}</span></p>${q.status == 'hinihintay'
+    ? `<p class="mute" style="margin:2px 0 6px;font-size:13px">Hinihintay ang presyo mula kay ${esc(first(q.tech_name))}. Pwede kayong mag-usap sa chat.</p><div class="row2"><button class="btn alt" data-qmsg="${q.id}">Mag-message</button><button class="btn alt" data-qno="${q.id}">Kanselahin</button></div>`
+    : `<div class="ci tot big"><span>Presyo ni ${esc(first(q.tech_name))}</span><b>${fmt(q.price)}</b></div>${q.tech_note ? `<p class="mute" style="margin:2px 0 6px;font-size:13px">${esc(q.tech_note)}</p>` : ''}<p class="mute" style="font-size:12px;margin:0 0 6px">Ito ang magiging opisyal na presyo ng serbisyo sa booking. Hiwalay ang booking fee.</p><button class="btn" data-qbk="${q.id}">Payag ako · I-book sa ${fmt(q.price)}</button><div class="row2"><button class="btn alt" data-qmsg="${q.id}">Makipag-usap pa</button><button class="btn alt" data-qno="${q.id}">Tanggihan</button></div>`}</div>`).join('')}</div>`;
+}
+function bindQC() {
+  $("panel").querySelectorAll('[data-qmsg]').forEach(b => b.onclick = () => { const q = QREQ.find(x => x.id == b.dataset.qmsg); if (q) openChat(techOf(q.tech_id, q.tech_name)) });
+  $("panel").querySelectorAll('[data-qno]').forEach(b => b.onclick = async () => { b.disabled = true; const { error } = await sb.rpc('quote_answer', { qid: +b.dataset.qno, ok: false }); if (error) { b.disabled = false; return alertNote('Hindi na-save: ' + error.message) } await loadQ(); home() });
+  $("panel").querySelectorAll('[data-qbk]').forEach(b => b.onclick = () => { const q = QREQ.find(x => x.id == b.dataset.qbk); if (!q) return; QBK = q; CART = cartFrom(q.items); cat = null; pick(techOf(q.tech_id, q.tech_name)) });
+}
 function home() {
   VIEW = "home"; $("app").hidden = false; A.hidden = true;
   if (GL) gClear(); $("route").innerHTML = ""; sel = null;
   pins();
   const L = list(), act = myBookings().filter(x => ACTIVE.includes(x.st)), unr = myBookings().find(x => x.st == 'Natapos' && !x.rating && Date.now() - tms(x.done_at || x.updated_at) < 7 * 864e5), inCart = (c, x) => CART.find(y => y.c == c.k && y.n == x[0]);
   const tl = L.map(t => `<button class="t" data-i="${esc(t.id)}">${avH(t.n, t.av)}<div><b>${esc(t.n)}</b>${verified(t) ? CERT : ''}${stars(t.id)}<small>${t.yx ? esc(yrs(t.yx)) + ' · ' : ''}${esc(t.s.join(', '))}</small></div><div class="km">${kmTxt(t)}<span class="bkp">I-book</span></div></button>`).join("") || `<p class="mute">Wala pang online na technician na kaya ${CART.length > 1 ? 'lahat ng nasa cart mo' : 'ang serbisyong ito'}. ${CART.length > 1 ? 'Subukang hatiin sa dalawang booking, o ' : ''}subukan ulit mamaya.</p>`;
-  const hd = `<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${siteBox()}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}`;
+  QBK = null;
+  const hd = `<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${qBoxC()}${siteBox()}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}`;
   let body;
   if (!cat) body = `<h2>${CART.length ? 'Magdagdag pa ng serbisyo' : 'Anong serbisyo ang kailangan mo?'}</h2><div class="cats">${CAT.map((c, i) => `<button class="cat" data-c="${i}"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>`).join("")}</div><p class="mute" style="font-size:13px">Pwedeng magdagdag ng ilang serbisyo sa iisang booking.</p>${priceList()}`;
   else body = `<button class="chip" id="cb">‹ Lahat ng serbisyo</button><h2 style="margin:10px 0 2px">${esc(cat.t)}</h2><p class="mute" style="margin:0 0 4px;font-size:13px">${esc(cat.n)} I-tap para idagdag sa cart.</p>
@@ -919,6 +944,7 @@ function home() {
   document.querySelectorAll("[data-qn]").forEach(b => b.onchange = () => { const x = CART[b.dataset.qn]; x.q = Math.min(200, Math.max(1, Math.round(+b.value) || 1)); home(); const c = $("cart"); if (c) c.scrollIntoView({ block: "center" }) });
   document.querySelectorAll("[data-cq]").forEach(b => b.onclick = () => { const x = CART[b.dataset.cq]; x.q += +b.dataset.d; if (x.q < 1) CART.splice(b.dataset.cq, 1); home(); const c = $("cart"); if (c) c.scrollIntoView({ block: "nearest" }) });
   document.querySelectorAll(".t").forEach(c => c.onclick = () => pick(TECHS.find(t => t.id == c.dataset.i)));
+  bindQC();
 }
 // ---------- Schedule ----------
 // Pumipili ang customer ng petsa (14 na araw) at oras (8 AM hanggang 5 PM). Bawat booking ay may 2 oras na laan.
@@ -961,10 +987,11 @@ function pick(t) {
   if (!t) return;
   if (!CART.length) { sel = t; pins(); $("panel").insertAdjacentHTML("afterbegin", `<p class="note">Magdagdag muna ng serbisyo sa cart bago mag-book kay ${esc(first(t.n))}.</p>`); return }
   VIEW = "pick"; sel = t; pins();
+  const QQ = QBK && QBK.tech_id == t.id ? QBK : null;
   const au = OC.filter(o => o.a), opt = OC.map((o, i) => o.a ? '' : `<label class="ck"><input type="checkbox" data-oc="${i}"> ${esc(o.n)} <small>${ocs(o)}</small></label>`).join("");
   $("panel").innerHTML = `<div class="tph">${avH(t.n, t.av, 'big')}<div><h2 style="margin:0">${esc(t.n)}</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${esc(t.s.join(', '))} · ${hasLoc(t) ? dist(t).toFixed(1) + ' km ang layo' : 'hindi pa alam ang eksaktong lokasyon'}</p></div></div>${techAbout(t)}
- ${cartBox(false)}
- ${opt ? `<p class="gh">Dagdag na singil (kung kailangan)</p>${opt}` : ''}
+ ${QQ ? '' : cartBox(false)}
+ ${QQ ? `<p class="note wty"><b>Quotation ni ${esc(first(t.n))}:</b> ${fmt(QQ.price)} para sa ${esc(QQ.svc)}. Ito ang opisyal na presyo ng serbisyo sa booking na ito.</p>` : opt ? `<p class="gh">Dagdag na singil (kung kailangan)</p>${opt}` : ''}
  <label class="mute" style="display:block;margin-top:10px">Address<input id="ad" value="${esc(USER.addr || '')}" placeholder="Bahay/Unit, Kalye, Brgy., Lungsod"></label>${LF || GM ? `<button class="chip adb" id="adm" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg>Piliin sa mapa ang eksaktong lugar</button>` : ''}
  <p class="gh">Saan gagawin ang serbisyo?</p><div class="chips" id="site">${SITES.map(([k, l]) => `<button type="button" class="chip" data-site="${k}" aria-pressed="${k == 'bahay'}">${l}</button>`).join('')}</div><div id="sitex"></div>
  <p class="gh">Kailan mo kailangan?</p><div id="sc"></div>
@@ -977,16 +1004,16 @@ function pick(t) {
  ${CART.some(x => /FRP/i.test(x.n)) ? `<div class="note park"><b>Proof of ownership (FRP / Google account bypass)</b><br>Gagawin lang ito kung ikaw ang may-ari ng cellphone. Ipakita sa technician ang resibo o box na tugma ang IMEI, at valid ID.<label class="ck" style="border:0"><input type="checkbox" id="own"> Ako ang may-ari ng cellphone at ipapakita ko ang proof of ownership.</label></div>` : ''}
  <p class="note wty">May warranty ang trabahong naka-book at nabayaran ayon sa app: <b>${WCLEAN} araw sa cleaning</b> at <b>${WREPAIR} araw sa repair</b>. Huwag makipag-deal sa labas ng app para protektado ka.</p>
  <p class="err" id="be" role="alert"></p>
- <button class="btn" id="bk">I-book si ${esc(first(t.n))}</button><div id="rvw"></div>
+ <button class="btn" id="bk">${QQ ? `I-book sa napagkasunduang ${fmt(QQ.price)}` : `I-book si ${esc(first(t.n))}`}</button>${QQ ? '' : `<details class="qf qask"><summary>Ipa-quote muna kay ${esc(first(t.n))} (custom na presyo)</summary><p class="mute" style="font-size:13px;margin:0 0 6px">Para sa espesyal na trabaho o kung gusto mong tumawad. Ipapadala namin kay ${esc(first(t.n))} ang napili mong serbisyo, at siya ang maglalagay ng presyo. Kapag nagkasundo kayo, saka ka mag-book sa presyong iyon.</p><label>Mensahe sa technician<textarea id="qnote" maxlength="500" rows="3" placeholder="hal. 2 unit, may tagas ang isa. Pwede po bang tawaran?"></textarea></label><p class="err" id="qe" role="alert"></p><button class="btn alt" id="qask" type="button">Ipadala ang request ng quotation</button></details>`}<div id="rvw"></div>
  <button class="btn alt" id="mg">Mag-message kay ${esc(first(t.n))}</button>
  <button class="btn alt" id="bc">Bumalik at baguhin ang cart</button>`;
   const on = i => OC[i].a || !!document.querySelector(`[data-oc="${i}"]:checked`);
   // Bayad sa serbisyo = subtotal ng cart + fixed na singil, tapos dagdag ang porsyento. Hiwalay ang booking fee.
-  const est = () => { const base = cartSum(), sel = OC.filter((o, i) => on(i)), fx = sel.filter(o => o.k == 'fixed').reduce((n, o) => n + o.p, 0), p = sel.filter(o => o.k == 'pct').reduce((n, o) => n + o.p / 100, 0), cu = sel.some(o => o.k == 'custom');
+  const est = () => { if (QQ) return [QQ.price, false, []]; const base = cartSum(), sel = OC.filter((o, i) => on(i)), fx = sel.filter(o => o.k == 'fixed').reduce((n, o) => n + o.p, 0), p = sel.filter(o => o.k == 'pct').reduce((n, o) => n + o.p / 100, 0), cu = sel.some(o => o.k == 'custom');
     const lines = sel.map(o => o.k == 'fixed' ? [o.n, fmt(o.p)] : o.k == 'pct' ? [o.n + ' (+' + o.p + '%)', fmt(Math.round((base + fx) * o.p / 100))] : [o.n, 'Custom quotation']); return [Math.round((base + fx) * (1 + p)), cu, lines] },
     disc = v => { if (PROMO) return [Math.min(PROMO.d, v), 'Promo code ' + PROMO.code]; const c = credNext(); return c ? [Math.min(c.amt, v), 'Credit mo (awtomatiko)'] : [0, ''] },
     pmoF = () => SITE != 'bahay' && PMO == 'tech' ? PMOFEE : 0,
-    up = () => { const [v0, cu, lines] = est(), [dc, dl] = disc(v0), pf = pmoF(), v = v0 + pf; $("sum").innerHTML = `<div class="ci tot"><span>Subtotal ng serbisyo</span><b>${fmt(cartSum())}</b></div>${lines.map(l => `<div class="ci tot"><span>${esc(l[0])}</span><b>${l[1]}</b></div>`).join('')}${pf ? `<div class="ci tot"><span>PMO permit <small class="mute">(technician ang kukuha)</small></span><b>${fmt(pf)}</b></div>` : ''}${FEE ? `<div class="ci tot"><span>Booking fee <small class="mute">(para sa CoolFix app)</small></span><b>${fmt(FEE)}</b></div>` : ''}${dc ? `<div class="ci tot disc"><span>${esc(dl)}</span><b>−${fmt(dc)}</b></div>` : ''}<div class="ci tot big"><span>Tinatayang total</span><b id="pr">${fmt(v + FEE - dc)}${cu ? ' + custom' : ''}</b></div>` };
+    up = () => { const [v0, cu, lines] = est(), [dc, dl] = disc(v0), pf = pmoF(), v = v0 + pf; $("sum").innerHTML = `${QQ ? `<div class="ci tot"><span>Napagkasunduang presyo <small class="mute">(quotation)</small></span><b>${fmt(QQ.price)}</b></div>` : `<div class="ci tot"><span>Subtotal ng serbisyo</span><b>${fmt(cartSum())}</b></div>`}${lines.map(l => `<div class="ci tot"><span>${esc(l[0])}</span><b>${l[1]}</b></div>`).join('')}${pf ? `<div class="ci tot"><span>PMO permit <small class="mute">(technician ang kukuha)</small></span><b>${fmt(pf)}</b></div>` : ''}${FEE ? `<div class="ci tot"><span>Booking fee <small class="mute">(para sa CoolFix app)</small></span><b>${fmt(FEE)}</b></div>` : ''}${dc ? `<div class="ci tot disc"><span>${esc(dl)}</span><b>−${fmt(dc)}</b></div>` : ''}<div class="ci tot big"><span>Tinatayang total</span><b id="pr">${fmt(v + FEE - dc)}${cu ? ' + custom' : ''}</b></div>` };
   let PROMO = null, SITE = 'bahay', PMO = 'customer';
   const drawSite = () => {
     $("site").querySelectorAll("[data-site]").forEach(b => b.setAttribute("aria-pressed", b.dataset.site == SITE));
@@ -1012,6 +1039,18 @@ function pick(t) {
   drawSched();
   if (sb.rpc) sb.rpc("tech_busy", { t: t.id }).then(({ data }) => { BUSY = (data || []).map(x => new Date(typeof x == 'object' && x ? x.tech_busy : x).getTime()).filter(x => x); if (ST != 'now' && ST && !slotOk(ST, BUSY)) ST = null; drawSched() });
   $("bc").onclick = home; $("mg").onclick = () => openChat(t);
+  if ($("qask")) $("qask").onclick = async () => {
+    const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n), svc = CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), note = $("qnote").value.trim();
+    busy("qask", true);
+    const { error } = await sb.rpc("quote_ask", { p_tech: t.id, p_items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, p_svc: svc, p_amt: est()[0], p_note: note });
+    if (error) { busy("qask", false); $("qe").textContent = "Hindi naipadala: " + error.message; return }
+    // Ipadala rin sa chat para makapag-usap agad sila.
+    let c = CONVS.find(x => x.tech_id == t.id && x.customer_id == USER.id);
+    if (!c) { const { data } = await sb.from("conversations").upsert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n }, { onConflict: "customer_id,tech_id" }).select().single(); if (data) { c = { ...data, m: [] }; CONVS.push(c) } }
+    if (c) await sb.from("messages").insert({ conv_id: c.id, sender: 'c', body: `📋 Request ng quotation: ${svc}${note ? '\n' + note : ''}` });
+    CART = []; cat = null; await loadQ(); home();
+    $("panel").insertAdjacentHTML("afterbegin", `<p class="note wty" role="status">Naipadala ang request mo kay ${esc(first(t.n))}. Sasabihan ka namin kapag may presyo na.</p>`);
+  };
   if ($("adm")) $("adm").onclick = () => addressPicker(C, v => { if (!v) return; $("ad").value = v.text; C = { lat: v.lat, lng: v.lng }; CK = true; TECHS.forEach(place); if (GL) mapMe() });
   $("bk").onclick = async () => {
     const ad = $("ad").value.trim(); if (ad.length < 5) { $("be").textContent = "Ilagay ang buong address mo."; return }
@@ -1021,11 +1060,11 @@ function pick(t) {
     const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n);
     busy("bk", true);
     // Ang server ang nagkukuwenta ng presyo mula sa items; ang amt dito ay pantantiya lang.
-    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(CK ? { cust_lat: C.lat, cust_lng: C.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}) }).select().single();
+    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(CK ? { cust_lat: C.lat, cust_lng: C.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}) }).select().single();
     busy("bk", false);
     if (error) { $("be").textContent = "Hindi na-book: " + error.message; return }
     if (!USER.addr) { USER.addr = ad; sb.from("profiles").update({ addr: ad }).eq("id", USER.id) }
-    CART = []; cat = null;
+    CART = []; cat = null; if (QQ) { QBK = null; loadQ() }
     if (data.promo == 'CREDIT') { const c = credNext(); if (c) c.booking_id = data.id }
     TRACK = upsertTx(data); trackView(); loadMine();
   };
@@ -1171,6 +1210,23 @@ function techCal(J) {
   <p class="gh">${esc(dlabel(kdate(TD)))}</p>${L.length ? L.map(b => `<button type="button" class="ag" data-job="${b.id}"><span class="agt">${tlabel(b.sched_at)}</span><span class="agd"><b>${esc(b.svc)}</b><small>${esc(b.cust_name)} · ${esc(b.address)}</small></span><span class="pill">${esc(b.st)}</span></button>`).join('') : `<p class="mute" style="margin:0;font-size:14px">Walang naka-schedule sa araw na ito.</p>`}</div>`;
 }
 let locTry = false;
+// Technician: mga request ng quotation. Pwedeng i-edit ang serbisyo at ilagay ang napagkasunduang presyo.
+function qBoxT(u) {
+  const L = QREQ.filter(q => q.tech_id == u.id && qOpen(q)); if (!L.length) return '';
+  return `<h3 style="margin:16px 0 4px">Mga request ng quotation</h3>${L.map(q => `<div class="jb qrq" id="qr-${q.id}"><b>${esc(q.cust_name)}</b> <span class="pill">${q.status == 'hinihintay' ? 'Bagong request' : 'Naipadala na ang presyo'}</span>${q.note ? `<p class="note" style="margin:6px 0">Mensahe: ${esc(q.note)}</p>` : ''}<p class="mute" style="margin:4px 0;font-size:13px">Ayon sa rate guide: ${fmt(q.cat_amt)}. Ikaw ang magpapasya ng presyo.</p>
+  <label>Serbisyo (pwede mong i-edit)<textarea id="qs-${q.id}" rows="2" maxlength="500">${esc(q.svc)}</textarea></label><label>Napagkasunduang presyo ng serbisyo (₱)<input type="number" min="1" inputmode="numeric" id="qp-${q.id}" value="${q.price || ''}" placeholder="hal. ${q.cat_amt || 1500}"></label><label>Paliwanag sa customer (opsyonal)<input id="qt-${q.id}" maxlength="500" value="${esc(q.tech_note || '')}" placeholder="hal. Kasama na ang 2 unit. Hindi kasama ang parts."></label>
+  <button class="btn" data-qrs="${q.id}">${q.status == 'hinihintay' ? 'Ipadala ang presyo sa customer' : 'I-update ang presyo'}</button><button class="btn alt" data-qrc="${q.id}">Mag-message sa customer</button></div>`).join('')}`;
+}
+function bindQT() {
+  A.querySelectorAll('[data-qrs]').forEach(b => b.onclick = async () => {
+    const id = +b.dataset.qrs, pr = Math.round(Number($('qp-' + id).value)), sv = $('qs-' + id).value.trim(), nt = $('qt-' + id).value.trim();
+    if (!(pr > 0)) { $('de').textContent = 'Ilagay ang presyo.'; return } if (sv.length < 3) { $('de').textContent = 'Ilagay ang serbisyo.'; return }
+    b.disabled = true; const { error } = await sb.rpc('quote_reply', { qid: id, p_price: pr, p_svc: sv, p_note: nt });
+    if (error) { b.disabled = false; $('de').textContent = 'Hindi naipadala: ' + error.message; return }
+    await loadQ(); techDash();
+  });
+  A.querySelectorAll('[data-qrc]').forEach(b => b.onclick = () => { const q = QREQ.find(x => x.id == b.dataset.qrc); if (q) openChatWithCustomer({ customer_id: q.customer_id, cust_name: q.cust_name }) });
+}
 function techDash() {
   if (USER.online && USER.lat == null && !locTry) { locTry = true; getLoc().then(p => { if (p) sb.from("profiles").update({ lat: p.lat, lng: p.lng }).eq("id", USER.id).select(PUB).single().then(({ data }) => { if (data) USER = { ...USER, ...data } }) }) }
   VIEW = "dash"; const u = USER, J = myJobs();
@@ -1182,11 +1238,11 @@ function techDash() {
   ${['Tinanggap', 'Papunta na', 'Dumating na'].includes(b.st) ? `<div class="jmap" data-jm="${b.id}"></div>` : ''}
   ${b.extra_amt ? `<p class="mute" style="margin:0 0 6px;font-size:13px">Kasama ang aprubadong dagdag: ${fmt(b.extra_amt)} (${esc(b.extra_note)})</p>` : ''}
   ${b.st == 'Bago' && low ? `<p class="note">Kulang ang wallet mo para tanggapin ito. <button class="chip" data-gowl>Mag-top up</button></p>` : ''}
-  ${b.st == 'Bago' && b.sched_at ? acc(b.id, 'Tinanggap', 'Tanggapin ang schedule') + `<button class="btn alt" data-s="Tinanggihan" data-b="${b.id}">Tanggihan</button>` + qBox(b) : b.st == 'Bago' ? acc(b.id, 'Papunta na', 'Tanggapin at pumunta') + `<button class="btn alt" data-s="Tinanggihan" data-b="${b.id}">Tanggihan</button>` + qBox(b) : b.st == 'Tinanggap' ? `<button class="btn" data-s="Papunta na" data-b="${b.id}">Papunta na ako</button>` + qBox(b) : b.st == 'Papunta na' ? `<button class="btn" data-s="Dumating na" data-b="${b.id}">Dumating na ako</button>` + qBox(b) : jobEnd(b)}
+  ${b.st == 'Bago' && b.sched_at ? acc(b.id, 'Tinanggap', 'Tanggapin ang schedule') + `<button class="btn alt" data-s="Tinanggihan" data-b="${b.id}">Tanggihan</button>` : b.st == 'Bago' ? acc(b.id, 'Papunta na', 'Tanggapin at pumunta') + `<button class="btn alt" data-s="Tinanggihan" data-b="${b.id}">Tanggihan</button>` : b.st == 'Tinanggap' ? `<button class="btn" data-s="Papunta na" data-b="${b.id}">Papunta na ako</button>` + qBox(b) : b.st == 'Papunta na' ? `<button class="btn" data-s="Dumating na" data-b="${b.id}">Dumating na ako</button>` + qBox(b) : jobEnd(b)}
   ${['Tinanggap', 'Papunta na', 'Dumating na'].includes(b.st) ? `<button class="btn alt mapb" data-map="${b.id}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg> Mapa at direksyon papunta kay ${esc(first(b.cust_name))}</button>` : ''}
   ${b.st == 'Dumating na' ? `<button class="btn alt" data-srf="${b.id}">${SRS[b.id] ? '✓ I-edit ang service report' : 'Gumawa ng service report'}</button>` : ''}
   <button class="btn alt" data-c="${b.id}">Mag-message sa customer</button></div>`;
-  // Quote: pwedeng ipadala bago tanggapin ang booking (quotation) o habang ginagawa (dagdag na parts). Pwede ring bawas o tawad (custom na presyo).
+  // Quote habang aktibo ang booking: dagdag na parts o gawa, o bawas/tawad. (Ang quotation bago mag-book ay nasa quote_requests.)
   const qBox = b => b.q_status == 'hinihintay' ? `<div class="quote"><b>Hinihintay ang sagot ng customer sa ${b.st == 'Bago' ? 'quotation' : 'quote'} mo</b><p class="mute" style="margin:4px 0">${qsg(b.q_amt)} · ${esc(b.q_note)}</p><p class="mute" style="font-size:13px;margin:0">${b.st == 'Bago' ? 'Pwede mo pa ring tanggapin o tanggihan ang booking habang naghihintay.' : b.q_amt < 0 ? 'Bababa ang singil kapag inaprubahan ng customer.' : 'Huwag munang ituloy ang dagdag na gawa hangga\'t hindi inaaprubahan.'}</p></div>`
     : `${b.q_status == 'tinanggihan' ? `<p class="note">Hindi inaprubahan ng customer ang quote na ${qsg(b.q_amt)}. Hindi ito kasama sa singil.</p>` : ''}<details class="qf"><summary>${b.st == 'Bago' ? 'Magpadala muna ng quotation bago tanggapin' : 'May dagdag na parts, gawa o tawad? Magpadala ng quote'}</summary><p class="mute" style="font-size:13px;margin:0 0 6px">Presyo ngayon: <b>${fmt(total(b))}</b>. Magbabago lang ito kapag inaprubahan ng customer.</p><label>Uri ng quote<select id="qk-${b.id}"><option value="1">Dagdag na singil (+)</option><option value="-1">Bawas o tawad para sa customer (−)</option></select></label><label>Halaga (₱)<input type="number" min="1" inputmode="numeric" id="qa-${b.id}" placeholder="hal. 800"></label><label>Para saan?<input id="qn-${b.id}" maxlength="300" placeholder="hal. Bagong capacitor, o Tawad para sa suki"></label><button class="btn alt" data-q="${b.id}">Ipadala ang quote sa customer</button></details>`;
   // Pagdating sa customer: quote kung kailangan, tapos tapusin ang trabaho at singilin ang halagang nasa app.
@@ -1197,7 +1253,7 @@ function techDash() {
     : `<div class="jb doc ${ds}"><b>${noId && ds != "kulang" ? "Kailangan na rin ng Valid ID" : ds == "aprubado" ? "Palitan ang dokumento" : ds == "sinusuri" ? "Sinusuri na ng admin ang dokumento mo" : ds == "tinanggihan" ? "Hindi naaprubahan ang dokumento mo" : "Kailangan ng dokumento bago makatanggap ng booking"}</b>
     <p class="mute" style="margin:4px 0">${noId && ds != "kulang" ? `Bagong requirement ang valid ID para sa lahat ng technician. I-upload ito sa ibaba.${ds == "aprubado" ? " Susuriin ulit ito ng admin, kaya hindi ka muna makakapag-online hangga't hindi naaaprubahan." : ""}` : ds == "sinusuri" && !RE ? `${ctName(u.cert_type)} · ${REQ ? "Makakapag-online ka kapag naaprubahan na ng admin." : "Pwede ka nang mag-online habang sinusuri."}` : ds == "tinanggihan" ? `Dahilan: ${esc(u.doc_note || "—")}. Mag-upload ulit ng malinaw na kopya.` : ds == "aprubado" ? "Kapag nagpalit ka, susuriin ulit ito ng admin at hindi ka muna makakapag-online." : "I-upload ang valid ID mo. Kung may NC II o training certificate ka, i-upload din para sa Certified and Verified Technician badge."}</p>
     ${form ? `<div id="dz"></div><p class="err" id="dze" role="alert"></p><button class="btn" id="dsub">I-submit ang dokumento</button>${RE ? `<button class="btn alt" id="dcx">Huwag na</button>` : ""}` : `<button class="chip" id="reup">Palitan ang dokumento</button>`}</div>`;
-  A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2><p class="mute" style="margin:0">${esc((u.services || []).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. I-tap para mag-offline." : lock ? (!dlock ? `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.` : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>${pushBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div>${srBox(J)}${earnBox(J)}<div id="myrv"></div>${commBox(u)}<p class="err" id="pe" role="alert"></p></div>`;
+  A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2><p class="mute" style="margin:0">${esc((u.services || []).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. I-tap para mag-offline." : lock ? (!dlock ? `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.` : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>${pushBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}${qBoxT(u)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div>${srBox(J)}${earnBox(J)}<div id="myrv"></div>${commBox(u)}<p class="err" id="pe" role="alert"></p></div>`;
   if ($("dz")) { if (!CT) CT = u.cert_type || null; mountDocs($("dz")) }
   bindCertBox();
   if ($("reup")) $("reup").onclick = () => { RE = true; techDash() };
@@ -1228,7 +1284,7 @@ function techDash() {
     const { data } = await sb.from("bookings").select("*").eq("id", id).single(); if (data) upsertTx(data); techDash();
   });
   A.querySelectorAll("[data-s]").forEach(b => b.onclick = async () => { b.disabled = true; const r = await setStatus(+b.dataset.b, b.dataset.s); if (r) { $("de").textContent = r; b.disabled = false } else if (b.dataset.s == 'Papunta na') { const j = TX.find(x => x.id == +b.dataset.b); if (j) techMap(j) } });
-  miniMaps(); bindComm(); bindPush(); bindSR(techDash); reviewsInto($("myrv"), u.id, null); if ($("gopf")) $("gopf").onclick = () => { TAB = 'me'; show(); const h = A.querySelector('.pform'); if (h) h.scrollIntoView({ block: 'start' }) };
+  miniMaps(); bindComm(); bindPush(); bindSR(techDash); bindQT(); reviewsInto($("myrv"), u.id, null); if ($("gopf")) $("gopf").onclick = () => { TAB = 'me'; show(); const h = A.querySelector('.pform'); if (h) h.scrollIntoView({ block: 'start' }) };
   A.querySelectorAll("[data-map]").forEach(b => b.onclick = () => { const j = TX.find(x => x.id == +b.dataset.map); if (j) techMap(j) });
   A.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const j = TX.find(x => x.id == b.dataset.c); openChatWithCustomer(j) });
   A.querySelectorAll("#tcal [data-day]").forEach(b => b.onclick = () => { TD = b.dataset.day; techDash(); const c = $("tcal"); if (c) c.scrollIntoView({ block: "nearest" }) });
