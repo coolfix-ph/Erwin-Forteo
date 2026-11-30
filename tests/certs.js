@@ -22,13 +22,18 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   await p.goto(url); await p.waitForTimeout(300);
   await p.evaluate(async b64 => {
     const T = new Date().toISOString(), P = (id, role, name, x = {}) => ({ id, role, name, email: id + "@test.com", phone: "09171234567", addr: "Quezon City", services: role == "technician" ? ["Aircon cleaning", "Aircon repair"] : [], cert_type: role == "technician" ? "nc2" : null, docs: role == "technician" ? { vid: { path: "rodel/vid.png", type: "image/png" }, nc2: { path: "rodel/nc2.png", type: "image/png" } } : {}, doc_status: role == "technician" ? "aprubado" : "kulang", doc_note: "", online: role == "technician", lat: 14.681, lng: 121.052, google: false, created_at: T, avatar: null, bio: "8 taon na akong aircon technician.", years_exp: 8, brands: ["Carrier"], gallery: [], ...x });
-    __DB.profiles.push(P("rodel", "technician", "Rodel Santos"), P("maria", "customer", "Maria Reyes"), P("admin", "admin", "Admin"));
+    const dti = { cert_type: "dti_bir", docs: { vid: { path: "x/v" }, dti: { path: "x/d" }, bir: { path: "x/b" } } };
+    __DB.profiles.push(P("rodel", "technician", "Rodel Santos"), P("jun", "technician", "Jun Dela Cruz", { ...dti, lat: 14.682, years_exp: 3 }), P("ben", "technician", "Ben Ramos", { ...dti, lat: 14.683, years_exp: 2 }), P("maria", "customer", "Maria Reyes"), P("admin", "admin", "Admin"));
+    // Si Jun: walang NC II pero may aprubadong training certificate. Si Ben: wala.
+    __DB.tech_certs.push({ id: 900, tech_id: "jun", kind: "training", title: "Aircon Servicing Training", issuer: "Koppel Service Academy", issued_year: 2024, path: "jun/koppel.png", mime: "image/png", status: "aprubado", note: "", created_at: T });
+    __FILES["tech-certs/jun/koppel.png"] = await (await fetch("data:image/png;base64," + b64)).blob();
     ["rodel", "maria", "admin"].forEach(id => __users.push({ id, email: id + "@test.com", password: "password123" }));
     __FILES["tech-docs/rodel/nc2.png"] = await (await fetch("data:image/png;base64," + b64)).blob();
     __FILES["tech-docs/rodel/vid.png"] = new Blob(["valid id"], { type: "image/png" });
   }, nc2);
   const login = async who => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) } await p.fill("#f_e", who + "@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(700) };
-  const certs = () => p.evaluate(() => __DB.tech_certs.map(c => ({ ...c })));
+  const certs = () => p.evaluate(() => __DB.tech_certs.filter(c => c.tech_id == "rodel").map(c => ({ ...c })));
+  const badge = async name => (await p.locator("#panel .t", { hasText: name }).locator(".cert").count()) > 0;
 
   // 1) Technician: ipakita ang NC II mula sa sign-up, at magdagdag ng training certificate
   await login("rodel");
@@ -50,8 +55,9 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   // 2) Customer: wala pang aprubado, kaya walang lumalabas
   await login("maria");
   await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200);
-  ok(!(await p.locator("#panel .ctag").count()), "customer list shows no certificate tag before approval");
-  await p.click("#panel .t"); await p.waitForTimeout(400); ok(!(await p.locator("#panel .tcrt").count()), "customer does not see pending certificates");
+  ok(await badge("Rodel") && await badge("Jun") && !(await badge("Ben")), "badge: NC II holder and training-cert holder yes, no certificate no");
+  ok((await p.textContent("#panel")).includes("Certified and Verified Technician"), "badge reads Certified and Verified Technician");
+  await p.locator("#panel .t", { hasText: "Rodel" }).click(); await p.waitForTimeout(400); ok(!(await p.locator("#panel .tcrt").count()), "customer does not see pending certificates");
 
   // 3) Admin: aprubahan ang dalawa, tanggihan ang malabo
   await login("admin"); await p.click("[data-t=rq]"); await p.waitForTimeout(400);
@@ -68,11 +74,10 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   // 4) Customer: nakikita ang aprubadong certificate na may Verified
   await login("maria");
   await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
-  ok((await p.textContent("#panel .t")).includes("2 verified na certificate"), "technician list shows the verified certificate count");
-  await p.locator("#panel .t").scrollIntoViewIfNeeded(); await shot("cert-3-customer-list");
-  await p.click("#panel .t"); await p.waitForTimeout(600);
+  await p.locator("#panel .t").first().scrollIntoViewIfNeeded(); await shot("cert-3-customer-list");
+  await p.locator("#panel .t", { hasText: "Rodel" }).click(); await p.waitForTimeout(600);
   const pt = await p.textContent("#panel");
-  ok(await p.locator("#panel .tcrt").count() == 2 && pt.includes("Verified ng CoolFix") && pt.includes("Carrier Philippines") && !pt.includes("Aircon Cleaning Seminar"), "customer sees only approved certificates, marked Verified");
+  ok(await p.locator("#panel .tph .cert").count() == 1 && await p.locator("#panel .tcrt").count() == 2 && pt.includes("Verified ng CoolFix") && pt.includes("Carrier Philippines") && !pt.includes("Aircon Cleaning Seminar"), "customer sees only approved certificates, marked Verified");
   ok(await p.locator("#panel .tcrt a.tci[href] img").count() == 2, "customer can open each certificate");
   await p.locator("#panel .tcrts").scrollIntoViewIfNeeded(); await shot("cert-4-customer-profile");
 
