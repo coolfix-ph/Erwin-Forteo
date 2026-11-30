@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" role="img" aria-labelledby="t">
+  <title id="t">Filipinong technician na nag-aayos ng aircon</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCEBFC"/><stop offset="1" stop-color="#C4DBF5"/></linearGradient>
+    <linearGradient id="ac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E4ECF7"/></linearGradient>
+  </defs>
+  <!-- Background: pader at sahig -->
+  <rect width="400" height="240" rx="22" fill="url(#bg)"/>
+  <rect x="0" y="196" width="400" height="44" fill="#AFCBEF"/>
+  <path d="M0 196h400" stroke="#8FB3E6" stroke-width="2"/>
+  <!-- Bintana na may araw sa likod -->
+  <rect x="26" y="34" width="70" height="78" rx="6" fill="#FFF6DC" stroke="#8FB3E6" stroke-width="3"/>
+  <circle cx="74" cy="60" r="12" fill="#FFC94D"/>
+  <path d="M61 34v78M26 73h70" stroke="#8FB3E6" stroke-width="3"/>
+  <!-- Halaman -->
+  <rect x="338" y="168" width="28" height="28" rx="4" fill="#14378F"/>
+  <path d="M352 168c-4-16-16-22-22-20 4 8 10 14 22 20zM352 168c2-18 12-26 20-26-2 10-8 18-20 26zM352 168c0-14-2-24-6-30" fill="#3FA16A" stroke="#2E8A55" stroke-width="1.5"/>
+
+  <!-- Split-type aircon sa pader -->
+  <g>
+    <rect x="200" y="40" width="168" height="54" rx="12" fill="url(#ac)" stroke="#9FB7DA" stroke-width="2.5"/>
+    <rect x="212" y="78" width="144" height="8" rx="4" fill="#C9D8EE"/>
+    <circle cx="346" cy="54" r="3" fill="#3FA16A"/>
+    <text x="226" y="60" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#2F7FE0">INVERTER</text>
+    <!-- Nakabukas na front panel -->
+    <path d="M212 40l-10-18h150l12 18" fill="#F4F8FD" stroke="#9FB7DA" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M222 30h120" stroke="#D3DEF2" stroke-width="2"/>
+    <!-- Malamig na hangin -->
+    <g fill="none" stroke="#2F7FE0" stroke-width="3" stroke-linecap="round" opacity=".55">
+      <path d="M236 104c6 8 0 14 6 22"/><path d="M270 104c6 8 0 14 6 22"/><path d="M304 104c6 8 0 14 6 22"/><path d="M338 104c6 8 0 14 6 22"/>
+    </g>
+    <!-- Snowflake -->
+    <g stroke="#2F7FE0" stroke-width="2" stroke-linecap="round" opacity=".7">
+      <path d="M378 120v16M370 128h16M372 122l12 12M384 122l-12 12"/>
+    </g>
+  </g>
+
+  <!-- Hagdan (A-frame ladder) -->
+  <g stroke="#E3A21A" stroke-width="6" stroke-linecap="round">
+    <path d="M130 196l26-104M196 196l-26-104"/>
+  </g>
+  <g stroke="#E3A21A" stroke-width="4" stroke-linecap="round">
+    <path d="M140 160h48M146 132h36M151 110h26"/>
+  </g>
+  <rect x="150" y="86" width="26" height="8" rx="3" fill="#C98A10"/>
+
+  <!-- Toolbox sa sahig -->
+  <g>
+    <rect x="232" y="172" width="58" height="26" rx="4" fill="#D93A3A"/>
+    <rect x="232" y="172" width="58" height="8" rx="3" fill="#B92E2E"/>
+    <path d="M250 172v-8h22v8" fill="none" stroke="#7A1F1F" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="256" y="182" width="10" height="6" rx="1.5" fill="#F4C542"/>
+  </g>
+  <!-- Wrench sa sahig -->
+  <path d="M300 200l30-6" stroke="#8193B5" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="332" cy="193.6" r="5" fill="none" stroke="#8193B5" stroke-width="3.5"/>
+
+  <!-- Technician -->
+  <g>
+    <!-- Binti at sapatos (nakatayo sa hagdan) -->
+    <path d="M152 132l-4 30" stroke="#22315F" stroke-width="13" stroke-linecap="round"/>
+    <path d="M172 132l6 28" stroke="#22315F" stroke-width="13" stroke-linecap="round"/>
+    <path d="M140 163h16" stroke="#1A1A1A" stroke-width="8" stroke-linecap="round"/>
+    <path d="M174 161h16" stroke="#1A1A1A" stroke-width="8" stroke-linecap="round"/>
+    <!-- Katawan: navy na uniporme -->
+    <path d="M142 84c0-8 6-14 14-14h14c8 0 14 6 14 14v50h-42z" fill="#14378F"/>
+    <!-- Tool belt -->
+    <rect x="140" y="124" width="46" height="9" rx="2" fill="#6B4A2B"/>
+    <rect x="144" y="126" width="12" height="14" rx="2" fill="#8A6239"/>
+    <rect x="162" y="126" width="5" height="5" fill="#E3B341"/>
+    <!-- Kwelyo at logo patch -->
+    <path d="M154 70l9 10 9-10" fill="#FFFFFF"/>
+    <circle cx="174" cy="94" r="6" fill="#2F7FE0"/>
+    <path d="M171 94l2 2 4-4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Kaliwang braso (nakahawak sa hagdan) -->
+    <path d="M146 84c-10 10-12 24-8 36" stroke="#14378F" stroke-width="11" stroke-linecap="round" fill="none"/>
+    <circle cx="139" cy="122" r="5.5" fill="#9A6440"/>
+    <!-- Kanang braso (umaabot sa aircon, may screwdriver) -->
+    <path d="M178 82c10-8 20-18 28-28" stroke="#14378F" stroke-width="11" stroke-linecap="round" fill="none"/>
+    <path d="M200 60l8-10" stroke="#9A6440" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="209" cy="48" r="5.5" fill="#9A6440"/>
+    <!-- Screwdriver -->
+    <path d="M211 45l10-12" stroke="#F4C542" stroke-width="5" stroke-linecap="round"/>
+    <path d="M220 34l6-7" stroke="#8193B5" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- Watawat ng Pilipinas sa dibdib -->
+    <g transform="translate(149 90)">
+      <rect width="11" height="7" fill="#0038A8"/><rect y="3.5" width="11" height="3.5" fill="#CE1126"/>
+      <path d="M0 0l5 3.5L0 7z" fill="#fff"/><circle cx="1.8" cy="3.5" r=".9" fill="#FCD116"/>
+    </g>
+    <!-- Leeg at ulo -->
+    <rect x="157" y="60" width="12" height="12" rx="3" fill="#8D5A3B"/>
+    <ellipse cx="163" cy="50" rx="14" ry="15" fill="#9A6440"/>
+    <!-- Tainga -->
+    <ellipse cx="149.5" cy="52" rx="3" ry="4" fill="#8D5A3B"/>
+    <!-- Buhok sa ilalim ng cap -->
+    <path d="M149 48c0-6 4-10 9-11" stroke="#1B1310" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <!-- Cap -->
+    <path d="M148 44c0-11 7-17 16-17s15 6 15 15z" fill="#2F7FE0"/>
+    <path d="M176 41c6 0 12 1 15 3-4 2-10 2-16 1z" fill="#1F5FB0"/>
+    <circle cx="163" cy="28" r="2" fill="#1F5FB0"/>
+    <!-- Mukha: nakangiti, nakatingala sa aircon -->
+    <circle cx="170" cy="49" r="1.8" fill="#1B1310"/>
+    <path d="M166 45.5l6-1.2" stroke="#1B1310" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M166 57c3 2.6 7 2.4 9-.6" stroke="#5A2E1A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M175 50l2 4-2 .6" stroke="#7A4A2E" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Sparkle: malinis na -->
+  <g fill="#FFC94D">
+    <path d="M226 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+    <path d="M380 30l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z"/>
+  </g>
+</svg>

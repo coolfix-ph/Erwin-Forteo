@@ -86,3 +86,12 @@ Sinusubok nito ang buong daloy (sign-up, booking, live status, chat at admin) ga
 - **Referral at promo**: ₱50 sa bagong customer at ₱50 sa nag-imbita (palitan sa admin tab na **Promo**). Doon din gumagawa ng promo code. Sagot ng CoolFix ang discount: ibinabalik ito sa wallet ng technician pagka-Natapos.
 - **Paulit-ulit na cleaning**: tuwing 3 o 6 na buwan; kusang nagbu-book 3 araw bago ang petsa.
 - Test: `node tests/engage.js`
+
+## Company, condo/PMO, warranty at inverter (018)
+- `supabase/018_company_site.sql`: patakbuhin sa SQL Editor pagkatapos ng 017.
+- **Company account**: "Company / Business owner" sa sign-up. Inaaprubahan ng admin sa tab na **Company**. May sariling dashboard ang company: mga technician nila at mga natapos na trabaho (mula nang kinumpirma nila ang technician).
+- **Technician na under ng company**: pinipili sa sign-up o sa Account. Kailangang kumpirmahin ng company.
+- **Condo, subdivision, commercial**: sagot ng customer ang parking fee (hindi kasama sa total). PMO permit: customer ang kukuha, o technician na may dagdag na ₱150 (`pmo_fee`, walang commission).
+- **Warranty**: cleaning 7 araw, repair 45 araw (`warranty_clean_days`, `warranty_repair_days`); iba pa, gaya ng install, ay `warranty_days`. Nababago sa admin tab na **Wallet**.
+- **Window type**: hiwalay na Inverter at Non-Inverter sa Aircon cleaning. Parehong presyo muna; palitan sa tab na **Serbisyo**.
+- Test: `node tests/company.js`

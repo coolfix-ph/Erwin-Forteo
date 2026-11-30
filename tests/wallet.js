@@ -52,7 +52,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 4) Customer: mag-book (Split 1.5 HP cleaning)
   await login("maria");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.click("#panel .t"); await p.waitForTimeout(200);
+  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#panel .t"); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("Cash o GCash sa technician"), "customer sees payment options");
   await shot("wallet-4-cust-booking");
   await p.click("#bk"); await p.waitForTimeout(400);
