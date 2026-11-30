@@ -63,7 +63,7 @@ const ac = (bg, label) => `<svg width="1000" height="750" viewBox="0 0 200 150">
   await shot("pp-3-customer-account");
   await p.click("[data-t=find]"); await p.waitForTimeout(400);
   ok(await p.locator("#hav img.av").count() == 1, "customer home shows their profile pic");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200);
+  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.waitForTimeout(200);
   ok(await p.locator("#panel .t img.av").count() == 1 && (await p.textContent("#panel .t")).includes("8 taon"), "technician list shows photo and years of experience");
   await p.locator("#panel .t").scrollIntoViewIfNeeded(); await shot("pp-4-tech-list");
   await p.click("#panel .t"); await p.waitForTimeout(400);

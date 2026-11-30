@@ -40,7 +40,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent("#auth")).includes("Credits mo"), "account shows the credit");
 
   // 3) Ana: mag-book; kusang ibinabawas ang credit
-  await tab("find"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="0"]'); await p.click("#panel .t"); await p.waitForTimeout(300);
+  await tab("find"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="0"]'); await p.click("#panel .t"); await p.waitForTimeout(300);
   ok((await p.textContent("#sum")).includes("Credit mo") && (await p.textContent("#pr")).includes("₱1,249"), "booking summary subtracts the ₱50 credit (950+300+49-50)");
   await shot("eng-2-credit-booking");
   await p.click("#bk"); await p.waitForTimeout(400);
