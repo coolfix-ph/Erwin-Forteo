@@ -271,7 +271,7 @@ async function fillCerts() {
     el.href = u.url; i.innerHTML = /^image\//.test(el.dataset.cm) ? `<img src="${esc(u.url)}" alt="" loading="lazy">` : `<span class="pdf">PDF</span>`;
   }
 }
-const certPill = c => c.status == 'aprubado' ? `<span class="pill ok">Verified</span>` : c.status == 'tinanggihan' ? `<span class="pill no">Tinanggihan</span>` : `<span class="pill wt">Sinusuri</span>`;
+const certPill = c => c.status == 'aprubado' ? `<span class="pill ok">${PUBK.includes(c.kind) ? 'Verified' : 'Natanggap'}</span>` : c.status == 'tinanggihan' ? `<span class="pill no">Tinanggihan</span>` : `<span class="pill wt">Sinusuri</span>`;
 let CFM = { kind: 'nc2', t: '', i: '', y: '' }, CFILE = null;
 // Sa Tech dashboard: listahan ng certificate, pagdagdag, at shortcut para gamitin ang NC II na na-upload sa sign-up.
 function certBox() {
@@ -1701,18 +1701,30 @@ async function fillTiles(view) {
   }
 }
 let RQF = 'sinusuri';
+// Naghihintay na puwedeng aprubahan nang sabay-sabay: technician na kumpleto ang dokumento, at mga certificate/dokumento.
+const rqPend = T => [T.filter(u => (u.doc_status || 'kulang') == 'sinusuri' && docKeys(u.cert_type).every(k => u.docs && u.docs[k])), CERTS.filter(c => c.status == 'sinusuri')];
 function admRq() {
   VIEW = 'rq';
   const T = PROFILES.filter(u => u.role == 'technician'), st = u => u.doc_status || 'kulang', cnt = s => T.filter(u => st(u) == s).length;
   const F = [['sinusuri', 'Naghihintay'], ['tinanggihan', 'Tinanggihan'], ['kulang', 'Kulang pa'], ['aprubado', 'Aprubado'], ['Lahat', 'Lahat']];
   const L = T.filter(u => RQF == 'Lahat' || st(u) == RQF).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-  A.innerHTML = `<div class='dash'><div class='dh'><div><h2>Requirements ng technician</h2><p class='mute'>${REQ ? 'Valid ID (kailangan), at NC II o training certificate kung meron. Suriin bago payagang tumanggap ng booking.' : 'Auto-approved ang bagong technician: makakapag-online agad pagka-sign up gamit ang Valid ID. Suriin pa rin ang mga dokumento. Kapag tinanggihan, mag-o-offline siya.'}</p></div></div>
+  A.innerHTML = `<div class='dash'><div class='dh'><div><h2>Requirements ng technician</h2><p class='mute'>${REQ ? 'Valid ID (kailangan), at NC II o training certificate kung meron. Suriin bago payagang tumanggap ng booking.' : 'Automatic na naaaprubahan ang technician na Valid ID lang, at ang Brgy Clearance, NBI at COE. Ang NC II at training certificate lang ang naghihintay sa iyo. Gamitin ang Aprubahan lahat para hindi isa-isa.'}</p></div></div>
+  ${(() => { const [PP, PC] = rqPend(T); return PP.length + PC.length ? `<section class='card rqall'><div><b>${PP.length + PC.length} ang naghihintay ng pag-apruba</b><small class='mute'>${PP.length} technician at ${PC.length} certificate o dokumento. Kasama ang NC II: kapag inaprubahan, makakatanggap sila ng installation at major repair at magkakaroon ng Certified and Verified badge.</small></div><button class='btn' id='rqall' type='button'>Aprubahan lahat</button><p class='err' id='rqae' role='alert'></p></section>` : '' })()}
   ${(() => { const P = CERTS.filter(c => c.status == 'sinusuri'); return `<section class='card rq' id='crq'><div class='ch'><div><h3>Certificate at dokumento na susuriin ${P.length ? `<span class='pill wt'>${P.length} naghihintay</span>` : ''}</h3><span class='mute'>NC II at training certificate: ang aprubado ay makikita ng customer, at magkakaroon ang technician ng Certified and Verified badge. Brgy Clearance, NBI at COE: pribado, admin lang ang nakakakita.</span></div></div>${P.length ? certAdmH(P, true) : `<p class='mute' style='margin:0'>Walang naghihintay na certificate o dokumento ngayon.</p>`}</section>` })()}
   <div class='chips' role='group' aria-label='Status'>${F.map(([k, l]) => `<button class='chip' aria-pressed='${RQF == k}' data-rf='${k}'>${l} <b>${k == 'Lahat' ? T.length : cnt(k)}</b></button>`).join('')}</div>
   ${L.length ? L.map(u => `<section class='card rq'><div class='ch'><div><h3>${esc(u.name)} ${dpill(st(u))}</h3><span class='mute'>${esc(u.email || '')} · ${esc(u.phone || '')} · ${ctName(u.cert_type)}</span></div><div class='cact'><button class='chip' data-rv='${esc(u.id)}'>Suriin at aprubahan</button>${st(u) != 'aprubado' ? `<button class='chip del' data-del='${esc(u.id)}'>Burahin</button>` : ''}</div></div><div class='delc' id='del-${esc(u.id)}' hidden></div>${u.doc_note && st(u) == 'tinanggihan' ? `<p class='mute' style='margin:0 0 8px'>Dahilan: ${esc(u.doc_note)}</p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div></section>`).join('') : `<section class='card'><p class='mute'>${RQF == 'sinusuri' ? 'Walang naghihintay na requirement ngayon.' : 'Walang technician dito.'}</p></section>`}</div>`;
   A.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { RQF = b.dataset.rf; admRq() });
   A.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => admDoc(b.dataset.rv));
   A.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delTech(b.dataset.del));
+  if ($('rqall')) { let armed = 0; $('rqall').onclick = async () => {
+    const [PP, PC] = rqPend(T), b = $('rqall');
+    // Unang pindot: magtanong muna. Pangalawang pindot sa loob ng 6 segundo: aprubahan lahat.
+    if (!armed) { armed = setTimeout(() => { armed = 0; if (b.isConnected) { b.textContent = 'Aprubahan lahat'; b.classList.remove('warn') } }, 6000); b.textContent = `Sigurado? I-tap ulit para aprubahan ang ${PP.length + PC.length}`; b.classList.add('warn'); return }
+    clearTimeout(armed); armed = 0; busy('rqall', true); b.textContent = 'Inaaprubahan…';
+    if (PP.length) { const { data, error } = await sb.from('profiles').update({ doc_status: 'aprubado', doc_note: '' }).in('id', PP.map(u => u.id)).select(PUB); if (error) { busy('rqall', false); b.textContent = 'Aprubahan lahat'; $('rqae').textContent = 'Hindi na-save: ' + error.message; return } (data || []).forEach(d => { const i = PROFILES.findIndex(p => p.id == d.id); if (i >= 0) PROFILES[i] = { ...PROFILES[i], doc_note: '', ...d } }) }
+    if (PC.length) { const { data, error } = await sb.from('tech_certs').update({ status: 'aprubado', note: '' }).in('id', PC.map(c => c.id)).select('*'); if (error) { busy('rqall', false); b.textContent = 'Aprubahan lahat'; $('rqae').textContent = 'Hindi na-save: ' + error.message; return } (data || []).forEach(d => { const i = CERTS.findIndex(c => c.id == d.id); if (i >= 0) CERTS[i] = d }) }
+    RQF = 'aprubado'; adminView();
+  } }
   fillTiles('rq');
   bindCertAdm(admRq);
 }
