@@ -1495,10 +1495,32 @@ function admRq() {
   const L = T.filter(u => RQF == 'Lahat' || st(u) == RQF).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
   A.innerHTML = `<div class='dash'><div class='dh'><div><h2>Requirements ng technician</h2><p class='mute'>Valid ID, at NC II o DTI Permit + BIR COR. Suriin bago payagang tumanggap ng booking.</p></div></div>
   <div class='chips' role='group' aria-label='Status'>${F.map(([k, l]) => `<button class='chip' aria-pressed='${RQF == k}' data-rf='${k}'>${l} <b>${k == 'Lahat' ? T.length : cnt(k)}</b></button>`).join('')}</div>
-  ${L.length ? L.map(u => `<section class='card rq'><div class='ch'><div><h3>${esc(u.name)} ${dpill(st(u))}</h3><span class='mute'>${esc(u.email || '')} · ${esc(u.phone || '')} · ${ctName(u.cert_type)}</span></div><button class='chip' data-rv='${esc(u.id)}'>Suriin at aprubahan</button></div>${u.doc_note && st(u) == 'tinanggihan' ? `<p class='mute' style='margin:0 0 8px'>Dahilan: ${esc(u.doc_note)}</p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div></section>`).join('') : `<section class='card'><p class='mute'>${RQF == 'sinusuri' ? 'Walang naghihintay na requirement ngayon.' : 'Walang technician dito.'}</p></section>`}</div>`;
+  ${L.length ? L.map(u => `<section class='card rq'><div class='ch'><div><h3>${esc(u.name)} ${dpill(st(u))}</h3><span class='mute'>${esc(u.email || '')} · ${esc(u.phone || '')} · ${ctName(u.cert_type)}</span></div><div class='cact'><button class='chip' data-rv='${esc(u.id)}'>Suriin at aprubahan</button>${st(u) != 'aprubado' ? `<button class='chip del' data-del='${esc(u.id)}'>Burahin</button>` : ''}</div></div><div class='delc' id='del-${esc(u.id)}' hidden></div>${u.doc_note && st(u) == 'tinanggihan' ? `<p class='mute' style='margin:0 0 8px'>Dahilan: ${esc(u.doc_note)}</p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div></section>`).join('') : `<section class='card'><p class='mute'>${RQF == 'sinusuri' ? 'Walang naghihintay na requirement ngayon.' : 'Walang technician dito.'}</p></section>`}</div>`;
   A.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { RQF = b.dataset.rf; admRq() });
   A.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => admDoc(b.dataset.rv));
+  A.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delTech(b.dataset.del));
   fillTiles('rq');
+}
+// Burahin ang technician na hindi naaprubahan, para makagawa siya ulit ng account (022_admin_delete_tech.sql)
+function delTech(id) {
+  const u = PROFILES.find(x => x.id == id), box = $('del-' + id); if (!u || !box) return;
+  const hasB = TX.some(x => x.tech_id == id);
+  box.hidden = false;
+  box.innerHTML = hasB ? `<p class='note'>May booking na si ${esc(u.name)}, kaya hindi na ito pwedeng burahin. Tanggihan na lang ang dokumento niya.</p><button class='chip' data-dx>Isara</button>`
+    : `<p class='note'><b>Burahin ang account ni ${esc(u.name)}?</b> Mabubura ang login, profile at mga na-upload na dokumento niya (${esc(u.email || '')}). Hindi na ito maibabalik. Pwede siyang mag-sign up ulit gamit ang parehong email.</p><div class='cact'><button class='btn danger' data-dok>Oo, burahin</button><button class='btn alt' data-dx>Huwag</button></div><p class='err' role='alert'></p>`;
+  box.querySelector('[data-dx]').onclick = () => { box.hidden = true; box.innerHTML = '' };
+  const ok = box.querySelector('[data-dok]'); if (!ok) return;
+  ok.onclick = async () => {
+    ok.disabled = true; ok.textContent = 'Binubura…'; const er = box.querySelector('.err');
+    const st = sb.storage.from('tech-docs'); let ps = [];
+    if (st.list) { const { data } = await st.list(id, { limit: 100 }); ps = (data || []).filter(f => f.name).map(f => id + '/' + f.name) }
+    ps.push(...Object.values(u.docs || {}).map(d => d && d.path).filter(Boolean)); ps = [...new Set(ps)];
+    if (ps.length && st.remove) await st.remove(ps).catch(() => { });
+    const { error } = await sb.rpc('admin_delete_tech', { t: id });
+    if (error) { ok.disabled = false; ok.textContent = 'Oo, burahin'; er.textContent = 'Hindi nabura: ' + error.message; return }
+    PROFILES = PROFILES.filter(x => x.id != id); TECHS = TECHS.filter(x => x.id != id); tabsBar(); admRq();
+    A.firstElementChild.insertAdjacentHTML('afterbegin', `<p class='note wty'>Nabura na ang account ni ${esc(u.name)}. Pwede na siyang mag-sign up ulit.</p>`);
+  };
 }
 async function admDoc(id) {
   VIEW = 'doc'; const u = PROFILES.find(p => p.id == id); if (!u) return adminView();
