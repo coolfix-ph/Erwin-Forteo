@@ -101,3 +101,10 @@ Sinusubok nito ang buong daloy (sign-up, booking, live status, chat at admin) ga
 - Serbisyong "(kada sqm/araw/point/piraso/tangke)": ita-type ng customer ang dami (hanggang 200).
 - FRP / Google account bypass: kailangang kumpirmahin ng customer na siya ang may-ari, at pinapaalalahanan ang technician na tingnan ang proof of ownership.
 - Test: `node tests/services.js`
+
+## 021: Service reports
+Patakbuhin ang `supabase/021_service_reports.sql` bago i-deploy ang app.
+- Table `service_reports` (isa kada booking): nakita, ginawa, piyesa, rekomendasyon, at hanggang 4 na before at 4 na after na litrato.
+- Ang technician lang ng booking ang gagawa/mag-e-edit, kapag "Dumating na" o hanggang 7 araw pagka-Natapos.
+- Makikita ng customer, admin, at company (kung kumpirmadong under nito ang technician). May PDF download.
+- Private na bucket `service-photos` (`<tech id>/<booking id>/<file>.jpg`).
