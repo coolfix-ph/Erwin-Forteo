@@ -27,6 +27,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
     // Si Jun: walang NC II pero may aprubadong training certificate. Si Ben: wala.
     __DB.tech_certs.push({ id: 900, tech_id: "jun", kind: "training", title: "Aircon Servicing Training", issuer: "Koppel Service Academy", issued_year: 2024, path: "jun/koppel.png", mime: "image/png", status: "aprubado", note: "", created_at: T });
     __FILES["tech-certs/jun/koppel.png"] = await (await fetch("data:image/png;base64," + b64)).blob();
+    __DB.settings.push({ key: "require_doc_approval", value: false }); // auto-approved na account (024)
     ["rodel", "maria", "admin"].forEach(id => __users.push({ id, email: id + "@test.com", password: "password123" }));
     __FILES["tech-docs/rodel/nc2.png"] = await (await fetch("data:image/png;base64," + b64)).blob();
     __FILES["tech-docs/rodel/vid.png"] = new Blob(["valid id"], { type: "image/png" });
@@ -98,6 +99,28 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   await p.locator("#cbox").scrollIntoViewIfNeeded(); await shot("cert-5-tech-verified");
   await p.click(`[data-cx="${all[2].id}"]`); await p.waitForTimeout(400); ok((await certs()).length == 2, "technician removes the rejected certificate");
   await p.click("[data-t=me]"); await p.waitForTimeout(300); ok(await p.locator(".ppv .tcrt").count() == 2, "profile preview shows the verified certificates");
+
+  // 6) Auto-approved: si Leo (Valid ID lang) ay makakapag-online agad, at nag-a-upload ng pribadong dokumento
+  await login("leo");
+  ok(!(await p.isDisabled("#ol")), "ID-only technician can go online right away (auto-approved)");
+  await p.click("#ol"); await p.waitForTimeout(400); ok((await p.textContent("#ol")).includes("Online ka"), "ID-only technician is online");
+  await p.setInputFiles("[data-xd=nbi]", training); await p.waitForTimeout(900);
+  await p.setInputFiles("[data-xd=brgy]", training); await p.waitForTimeout(900);
+  let X = await p.evaluate(() => __DB.tech_certs.filter(c => c.tech_id != "rodel" && c.tech_id != "jun").map(c => c.kind).sort().join());
+  ok(X == "brgy,nbi", "technician uploads Barangay Clearance and NBI Clearance (" + X + ")");
+  ok(await p.locator(".xdoc .pill.wt").count() == 2 && (await p.textContent(".xdocs")).includes("COE"), "dashboard shows Brgy, NBI (Sinusuri) and COE upload");
+  await p.setInputFiles("[data-xd=nbi]", training); await p.waitForTimeout(900);
+  X = await p.evaluate(() => __DB.tech_certs.filter(c => c.kind == "nbi").length); ok(X == 1, "replacing NBI keeps only the newest file");
+  await p.locator(".xdocs").scrollIntoViewIfNeeded(); await shot("cert-6-tech-dokumento");
+  await login("admin"); await p.click("[data-t=rq]"); await p.waitForTimeout(400);
+  ok(await p.locator("#crq .pill", { hasText: "Pribado" }).count() == 2, "admin sees Brgy and NBI marked Pribado");
+  const nbi = await p.evaluate(() => __DB.tech_certs.find(c => c.kind == "nbi").id);
+  await p.click(`[data-ca="${nbi}"]`); await p.waitForTimeout(300);
+  await shot("cert-7-admin-dokumento");
+  await login("maria"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
+  ok(!(await badge("Leo")), "technician with only ID / NBI / Brgy has no Certified badge");
+  await p.locator("#panel .t", { hasText: "Leo" }).click(); await p.waitForTimeout(400);
+  ok(!(await p.locator("#panel .tcrt").count()) && !(await p.textContent("#panel")).includes("NBI"), "customer never sees NBI or Barangay Clearance");
   ok(errs.length == 0, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });

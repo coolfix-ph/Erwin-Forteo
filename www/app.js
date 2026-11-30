@@ -59,7 +59,7 @@ let FEE = 49, NC2 = [...DEFNC2];
 const isNC2 = it => !!it && (/^aircon install/i.test(it.t || '') || NC2.some(x => (it.t + ': ' + it.n).toLowerCase().includes(String(x).toLowerCase())));
 const certified = t => t && t.cert == 'nc2' && t.ds == 'aprubado';
 // Badge na "Certified and Verified Technician": may aprubadong NC II (sign-up) o kahit isang aprubadong certificate.
-const verified = t => certified(t) || (t && t.cert == 'training' && t.ds == 'aprubado') || CERTS.some(c => c.tech_id == t.id && c.status == 'aprubado');
+const verified = t => certified(t) || (t && t.cert == 'training' && t.ds == 'aprubado') || CERTS.some(c => c.tech_id == t.id && c.status == 'aprubado' && PUBK.includes(c.kind));
 const CERT = `<span class="cert" title="May NC II o training certificate na sinuri at inaprubahan ng CoolFix"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2l2.6 2.2 3.4-.3.9 3.3 2.9 1.8-1.3 3.2 1.3 3.2-2.9 1.8-.9 3.3-3.4-.3L12 22l-2.6-2.2-3.4.3-.9-3.3-2.9-1.8L3.5 12 2.2 8.8l2.9-1.8.9-3.3 3.4.3z" fill="currentColor"/><path d="M8 12.5l2.6 2.5L16 9.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Certified and Verified Technician</span>`;
 const total = b => gross(b) + (b.booking_fee || 0) - (b.discount || 0);
 
@@ -69,7 +69,7 @@ const docKeys = ct => ['vid', ...(ct == 'nc2' ? ['nc2'] : ct == 'training' ? ['t
 const HINT = { vid: 'Government ID na may litrato: PhilSys/National ID, UMID, Driver’s License, Passport, PRC ID, Postal ID o Voter’s ID.' };
 // Naka-upload na ba ang dokumentong ito (para hindi na kailangang ulitin)?
 const have = k => USER && USER.role == 'technician' && USER.docs && USER.docs[k] && (k == 'vid' || USER.cert_type == CT);
-const ctName = ct => ct == 'nc2' ? 'NC II Certificate' : ct == 'training' ? 'Training Certificate' : ct == 'dti_bir' ? 'DTI Permit + BIR COR' : '—';
+const ctName = ct => ct == 'nc2' ? 'NC II Certificate' : ct == 'training' ? 'Training Certificate' : ct == 'dti_bir' ? 'DTI Permit + BIR COR' : 'Valid ID';
 const DST = { kulang: ['Kulang pa', 'no'], sinusuri: ['Sinusuri', 'wt'], aprubado: ['Aprubado', 'ok'], tinanggihan: ['Tinanggihan', 'no'] };
 const dpill = s => { const d = DST[s] || DST.kulang; return `<span class='pill ${d[1]}'>${d[0]}</span>` };
 function mountDocs(el) {
@@ -242,11 +242,14 @@ function techAbout(t, me) {
 }
 // ---------- Certificate ng technician na nakikita ng customer (023_tech_certs.sql) ----------
 // Nasa pribadong bucket na 'tech-certs'. Ang aprubado ng admin lang ang nakikita ng customer, gamit ang pansamantalang link.
-const CRB = 'tech-certs', CKIND = { nc2: 'NC II', training: 'Training certificate' }, CSURL = {};
+const CRB = 'tech-certs', CKIND = { nc2: 'NC II', training: 'Training certificate', brgy: 'Barangay Clearance', nbi: 'NBI Clearance', coe: 'Certificate of Employment (COE)' }, CSURL = {};
+// Ipinapakita sa customer (kapag aprubado). Ang Brgy Clearance, NBI at COE ay pribado: technician at admin lang.
+const PUBK = ['nc2', 'training'], XDOC = { brgy: ['Barangay Clearance', 'Mula sa barangay kung saan ka nakatira.'], nbi: ['NBI Clearance (pinakabago)', 'Ang pinakabago mong NBI Clearance na hindi pa expired.'], coe: ['COE (kung meron)', 'Certificate of Employment mula sa dati o kasalukuyang pinagtatrabahuhan.'] };
 let CERTS = [], CERT_AT = 0;
 async function loadCerts() { const { data } = await sb.from('tech_certs').select('*').order('created_at'); CERTS = data || []; CERT_AT = Date.now() }
-const certsOf = (id, all) => CERTS.filter(c => c.tech_id == id && (all || c.status == 'aprubado'));
-const cmeta = c => [CKIND[c.kind], c.issuer, c.issued_year].filter(Boolean).map(x => esc(String(x))).join(' · ');
+const certsOf = (id, all) => CERTS.filter(c => c.tech_id == id && PUBK.includes(c.kind) && (all || c.status == 'aprubado'));
+const xdocOf = (id, k) => CERTS.filter(c => c.tech_id == id && c.kind == k).slice(-1)[0] || null;
+const cmeta = c => [CKIND[c.kind], c.issuer, c.issued_year].filter(x => x && x != c.title).map(x => esc(String(x))).join(' · ');
 const VCHK = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // Tile ng certificate (litrato o PDF). Pinupunan ng fillCerts() ang link at thumbnail.
 const certTile = (c, x = '') => `<div class="tcrt"><a class="tci" data-cp="${esc(c.path)}" data-cm="${esc(c.mime)}" target="_blank" rel="noopener" aria-label="Buksan ang ${esc(c.title)}"><span class="mute">Naglo-load…</span></a><span class="tct"><b>${esc(c.title)}</b><small>${cmeta(c)}</small>${c.status == 'aprubado' ? `<span class="vbd">${VCHK}Verified ng CoolFix</span>` : ''}${x}</span></div>`;
@@ -269,17 +272,20 @@ let CFM = { kind: 'nc2', t: '', i: '', y: '' }, CFILE = null;
 // Sa Tech dashboard: listahan ng certificate, pagdagdag, at shortcut para gamitin ang NC II na na-upload sa sign-up.
 function certBox() {
   const u = USER, L = certsOf(u.id, true), sk = u.cert_type == 'nc2' ? 'nc2' : u.cert_type == 'training' ? 'tr' : '', sig = sk && u.docs && u.docs[sk] && !L.some(c => c.kind == (sk == 'tr' ? 'training' : 'nc2')), full = L.length >= 8;
-  return `<div class="jb cbox" id="cbox"><b>Mga certificate mo para sa customer</b><p class="mute" style="margin:4px 0 8px;font-size:14px">Ipakita ang NC II o training certificate mo para makita ng customer na legit ka. Susuriin muna ito ng admin. Kapag naaprubahan, magkakaroon ka ng badge na <b>Certified and Verified Technician</b> at lalabas ang certificate sa profile mo. Kung wala kang NC II o training certificate, walang badge.</p>
+  return `<div class="jb cbox" id="cbox"><b>Mga certificate at dokumento mo</b><p class="mute" style="margin:4px 0 8px;font-size:14px">Ipakita ang NC II o training certificate mo para makita ng customer na legit ka. Susuriin muna ito ng admin. Kapag naaprubahan, magkakaroon ka ng badge na <b>Certified and Verified Technician</b> at lalabas ang certificate sa profile mo. Kung wala kang NC II o training certificate, walang badge.</p>
   ${L.length ? `<div class="tcrts">${L.map(c => certTile(c, `<span class="tcs">${certPill(c)}${c.status == 'tinanggihan' && c.note ? `<small>Dahilan: ${esc(c.note)}</small>` : ''}<button type="button" class="chip" data-cx="${c.id}">Alisin</button></span>`)).join('')}</div>` : `<p class="mute" style="font-size:13px;margin:0 0 6px">Wala ka pang certificate na nakalagay.</p>`}
   ${sig && !full ? `<button class="btn alt" id="csig" type="button">Ipakita ang ${sk == 'tr' ? 'training certificate' : 'NC II'} na na-upload ko sa sign-up</button>` : ''}
   ${full ? `<p class="mute" style="font-size:13px">Hanggang 8 na certificate lang. Alisin muna ang isa para magdagdag.</p>` : `<details class="cadd" id="cadd"${CFILE || CFM.t ? ' open' : ''}><summary>+ Magdagdag ng certificate</summary>
-  <label>Uri<select id="cf_k">${Object.entries(CKIND).map(([k, v]) => `<option value="${k}" ${CFM.kind == k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+  <label>Uri<select id="cf_k">${PUBK.map(k => `<option value="${k}" ${CFM.kind == k ? 'selected' : ''}>${CKIND[k]}</option>`).join('')}</select></label>
   <label>Pangalan ng certificate<input id="cf_t" maxlength="80" value="${esc(CFM.t)}" placeholder="hal. RAC Servicing (DomRAC) NC II"></label>
   <label>Nagbigay (school, TESDA, brand)<input id="cf_i" maxlength="80" value="${esc(CFM.i)}" placeholder="hal. TESDA, Carrier Philippines"></label>
   <label>Taon<input id="cf_y" type="number" min="1970" max="2100" inputmode="numeric" value="${esc(CFM.y)}" placeholder="hal. 2021"></label>
   <label class="fl">Litrato o PDF ng certificate<input type="file" id="cf_f" accept="image/*,application/pdf"></label>${CFILE ? `<p class="mute" style="font-size:13px;margin:4px 0">📎 ${esc(CFILE.name)}</p>` : ''}
   <p class="mute" style="font-size:12px;margin:4px 0">Siguraduhing malinaw at buo ang litrato. Huwag isama ang valid ID o ibang pribadong dokumento.</p>
-  <button class="btn" id="cf_s" type="button">I-submit para masuri</button></details>`}<p class="err" id="cfe" role="alert"></p></div>`;
+  <button class="btn" id="cf_s" type="button">I-submit para masuri</button></details>`}
+  <p class="gh" style="margin-top:16px">Iba pang dokumento</p><p class="mute" style="margin:0 0 6px;font-size:13px">Pribado ito: ikaw at ang CoolFix admin lang ang makakakita. Hindi ito kailangan para makapag-online, pero nakakatulong ito sa pagsusuri ng admin.</p>
+  <div class="xdocs">${Object.entries(XDOC).map(([k, [n, h]]) => { const d = xdocOf(u.id, k); return `<div class="xdoc"><div class="xdt"><b>${n}</b><small class="mute">${d ? 'Na-upload ' + dstr(d.created_at) : h}</small>${d && d.status == 'tinanggihan' && d.note ? `<small class="err">Dahilan: ${esc(d.note)}</small>` : ''}</div>${d ? certPill(d) : ''}<label class="chip">${d ? 'Palitan' : 'I-upload'}<input type="file" data-xd="${k}" accept="image/*,application/pdf" hidden></label></div>` }).join('')}</div>
+  <p class="err" id="cfe" role="alert"></p></div>`;
 }
 async function addCert(kind, title, issuer, year, blob, mime) {
   const ext = mime == 'application/pdf' ? 'pdf' : mime == 'image/png' ? 'png' : mime == 'image/webp' ? 'webp' : 'jpg';
@@ -314,6 +320,16 @@ function bindCertBox() {
     if (e) { busy('csig', false); $('csig').textContent = lbl; return er(e) }
     rer();
   };
+  box.querySelectorAll('[data-xd]').forEach(i => i.onchange = async () => {
+    const f = i.files[0], k = i.dataset.xd; if (!f) return; er('');
+    if (!/^image\//.test(f.type) && f.type != 'application/pdf') return er('Litrato o PDF lang ang pwede.');
+    if (f.type == 'application/pdf' && f.size > 5e6) return er('Masyadong malaki ang PDF (max 5 MB).');
+    const lb = i.parentElement; lb.firstChild.textContent = 'Ina-upload…'; const old = xdocOf(USER.id, k);
+    let blob = f, mime = f.type; if (mime != 'application/pdf') { try { blob = await shrink(f, 1800, false); mime = 'image/jpeg' } catch (e) { rer(); return er(e.message) } }
+    const e = await addCert(k, CKIND[k], '', null, blob, mime); if (e) { rer(); return er(e) }
+    if (old) { await sb.from('tech_certs').delete().eq('id', old.id); CERTS = CERTS.filter(c => c.id != old.id) }
+    rer();
+  });
   box.querySelectorAll('[data-cx]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     const { error } = await sb.from('tech_certs').delete().eq('id', +b.dataset.cx);
@@ -326,7 +342,7 @@ function bindCertBox() {
 }
 // Admin: pag-apruba ng certificate. rer() = i-render ulit ang screen.
 function certAdmH(L, who) {
-  return L.length ? `<div class="tcrts">${L.map(c => { const u = who && PROFILES.find(p => p.id == c.tech_id); return certTile(c, `<span class="tcs">${u ? `<small>${esc(u.name)}</small>` : ''}${certPill(c)}${c.note ? `<small>Dahilan: ${esc(c.note)}</small>` : ''}${c.status != 'tinanggihan' ? `<input data-cn="${c.id}" maxlength="300" placeholder="Dahilan kung tatanggihan">` : ''}<span class="row2 cra"><button type="button" class="chip" data-ca="${c.id}" ${c.status == 'aprubado' ? 'disabled' : ''}>Aprubahan</button><button type="button" class="chip" data-cr="${c.id}" ${c.status == 'tinanggihan' ? 'disabled' : ''}>Tanggihan</button></span></span>`) }).join('')}</div><p class="err" id="cae" role="alert"></p>` : `<p class="mute">Walang certificate.</p>`;
+  return L.length ? `<div class="tcrts">${L.map(c => { const u = who && PROFILES.find(p => p.id == c.tech_id); return certTile(c, `<span class="tcs">${u ? `<small>${esc(u.name)}</small>` : ''}${PUBK.includes(c.kind) ? '' : `<span class="pill">Pribado</span>`}${certPill(c)}${c.note ? `<small>Dahilan: ${esc(c.note)}</small>` : ''}${c.status != 'tinanggihan' ? `<input data-cn="${c.id}" maxlength="300" placeholder="Dahilan kung tatanggihan">` : ''}<span class="row2 cra"><button type="button" class="chip" data-ca="${c.id}" ${c.status == 'aprubado' ? 'disabled' : ''}>Aprubahan</button><button type="button" class="chip" data-cr="${c.id}" ${c.status == 'tinanggihan' ? 'disabled' : ''}>Tanggihan</button></span></span>`) }).join('')}</div><p class="err" id="cae" role="alert"></p>` : `<p class="mute">Walang certificate.</p>`;
 }
 function bindCertAdm(rer) {
   const set = async (b, st) => {
@@ -1597,8 +1613,8 @@ function admRq() {
   const T = PROFILES.filter(u => u.role == 'technician'), st = u => u.doc_status || 'kulang', cnt = s => T.filter(u => st(u) == s).length;
   const F = [['sinusuri', 'Naghihintay'], ['tinanggihan', 'Tinanggihan'], ['kulang', 'Kulang pa'], ['aprubado', 'Aprubado'], ['Lahat', 'Lahat']];
   const L = T.filter(u => RQF == 'Lahat' || st(u) == RQF).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-  A.innerHTML = `<div class='dash'><div class='dh'><div><h2>Requirements ng technician</h2><p class='mute'>Valid ID, at NC II o DTI Permit + BIR COR. Suriin bago payagang tumanggap ng booking.</p></div></div>
-  ${(() => { const P = CERTS.filter(c => c.status == 'sinusuri'); return `<section class='card rq' id='crq'><div class='ch'><div><h3>Certificate na ipapakita sa customer ${P.length ? `<span class='pill wt'>${P.length} naghihintay</span>` : ''}</h3><span class='mute'>NC II o training certificate na ipinasa ng technician. Ang aprubado lang ang makikita ng customer, na may tatak na Verified.</span></div></div>${P.length ? certAdmH(P, true) : `<p class='mute' style='margin:0'>Walang naghihintay na certificate ngayon.</p>`}</section>` })()}
+  A.innerHTML = `<div class='dash'><div class='dh'><div><h2>Requirements ng technician</h2><p class='mute'>${REQ ? 'Valid ID (kailangan), at NC II o training certificate kung meron. Suriin bago payagang tumanggap ng booking.' : 'Auto-approved ang bagong technician: makakapag-online agad pagka-sign up gamit ang Valid ID. Suriin pa rin ang mga dokumento. Kapag tinanggihan, mag-o-offline siya.'}</p></div></div>
+  ${(() => { const P = CERTS.filter(c => c.status == 'sinusuri'); return `<section class='card rq' id='crq'><div class='ch'><div><h3>Certificate at dokumento na susuriin ${P.length ? `<span class='pill wt'>${P.length} naghihintay</span>` : ''}</h3><span class='mute'>NC II at training certificate: ang aprubado ay makikita ng customer, at magkakaroon ang technician ng Certified and Verified badge. Brgy Clearance, NBI at COE: pribado, admin lang ang nakakakita.</span></div></div>${P.length ? certAdmH(P, true) : `<p class='mute' style='margin:0'>Walang naghihintay na certificate o dokumento ngayon.</p>`}</section>` })()}
   <div class='chips' role='group' aria-label='Status'>${F.map(([k, l]) => `<button class='chip' aria-pressed='${RQF == k}' data-rf='${k}'>${l} <b>${k == 'Lahat' ? T.length : cnt(k)}</b></button>`).join('')}</div>
   ${L.length ? L.map(u => `<section class='card rq'><div class='ch'><div><h3>${esc(u.name)} ${dpill(st(u))}</h3><span class='mute'>${esc(u.email || '')} · ${esc(u.phone || '')} · ${ctName(u.cert_type)}</span></div><div class='cact'><button class='chip' data-rv='${esc(u.id)}'>Suriin at aprubahan</button>${st(u) != 'aprubado' ? `<button class='chip del' data-del='${esc(u.id)}'>Burahin</button>` : ''}</div></div><div class='delc' id='del-${esc(u.id)}' hidden></div>${u.doc_note && st(u) == 'tinanggihan' ? `<p class='mute' style='margin:0 0 8px'>Dahilan: ${esc(u.doc_note)}</p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div></section>`).join('') : `<section class='card'><p class='mute'>${RQF == 'sinusuri' ? 'Walang naghihintay na requirement ngayon.' : 'Walang technician dito.'}</p></section>`}</div>`;
   A.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { RQF = b.dataset.rf; admRq() });
@@ -1634,7 +1650,7 @@ async function admDoc(id) {
   A.innerHTML = `<div class='panel au wide'><button class='chip' id='bk'>← Bumalik</button><h2 style='margin-top:12px'>${esc(u.name)}</h2><p class='mute' style='margin:0'>${esc(u.email || '')} · ${esc(u.phone || '')}<br>${esc((u.services || []).join(', '))} · ${esc(u.addr || '—')}</p>
   <p>Uri ng dokumento: <b>${ctName(u.cert_type)}</b> ${dpill(u.doc_status)}</p>
   ${miss.length ? `<p class='note'>Kulang pa: <b>${miss.join(', ')}</b></p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div>
-  <h3 style='margin:16px 0 4px'>Certificate na ipapakita sa customer</h3>${certAdmH(certsOf(u.id, true), false)}
+  <h3 style='margin:16px 0 4px'>Certificate at iba pang dokumento</h3><p class='mute' style='margin:0 0 6px;font-size:13px'>Ang aprubadong NC II at training certificate lang ang nakikita ng customer. Pribado ang Brgy Clearance, NBI at COE.</p>${certAdmH(CERTS.filter(c => c.tech_id == u.id), false)}
   ${u.doc_note ? `<p class='mute'>Huling dahilan ng pagtanggi: ${esc(u.doc_note)}</p>` : ''}
   <label>Dahilan kung tatanggihan (makikita ito ng technician)<input id='dn' placeholder='hal. Malabo ang litrato ng NC II'></label><p class='err' id='dre' role='alert'></p>
   <div class='row2'><button class='btn' id='dok' ${miss.length ? 'disabled title="Kulang pa ang requirements"' : ''}>Aprubahan</button><button class='btn alt' id='dno'>Tanggihan</button></div></div>`;
