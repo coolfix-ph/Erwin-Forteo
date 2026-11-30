@@ -42,7 +42,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   if (SHOTS) { await p.locator("#fd_vid").scrollIntoViewIfNeeded(); await shot("cert-0-signup-id-required") }
   await p.setInputFiles("#fd_vid", { name: "id.png", mimeType: "image/png", buffer: Buffer.from(nc2, "base64") }); await p.click("#go"); await p.waitForTimeout(700);
   const leo = await p.evaluate(() => { const x = __DB.profiles.find(x => x.name == "Leo Cruz"); return x && { ...x } });
-  ok(leo && leo.doc_status == "sinusuri" && !leo.cert_type && Object.keys(leo.docs).join() == "vid", "technician can register with valid ID only");
+  ok(leo && leo.doc_status == "aprubado" && !leo.cert_type && Object.keys(leo.docs).join() == "vid", "technician can register with valid ID only, and is approved automatically");
   await p.click("#lo"); await p.waitForTimeout(300);
   const certs = () => p.evaluate(() => __DB.tech_certs.filter(c => c.tech_id == "rodel").map(c => ({ ...c })));
   const badge = async name => (await p.locator("#panel .t", { hasText: name }).locator(".cert").count()) > 0;
@@ -108,15 +108,25 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   await p.setInputFiles("[data-xd=brgy]", training); await p.waitForTimeout(900);
   let X = await p.evaluate(() => __DB.tech_certs.filter(c => c.tech_id != "rodel" && c.tech_id != "jun").map(c => c.kind).sort().join());
   ok(X == "brgy,nbi", "technician uploads Barangay Clearance and NBI Clearance (" + X + ")");
-  ok(await p.locator(".xdoc .pill.wt").count() == 2 && (await p.textContent(".xdocs")).includes("COE"), "dashboard shows Brgy, NBI (Sinusuri) and COE upload");
+  ok(await p.locator(".xdoc .pill.ok").count() == 2 && !(await p.locator(".xdoc .pill.wt").count()) && (await p.textContent(".xdocs")).includes("COE"), "Brgy and NBI are approved automatically; COE upload is offered");
   await p.setInputFiles("[data-xd=nbi]", training); await p.waitForTimeout(900);
   X = await p.evaluate(() => __DB.tech_certs.filter(c => c.kind == "nbi").length); ok(X == 1, "replacing NBI keeps only the newest file");
   await p.locator(".xdocs").scrollIntoViewIfNeeded(); await shot("cert-6-tech-dokumento");
+  // 7) Admin: "Aprubahan lahat" para sa natitirang naghihintay (NC II ng technician at certificate)
+  await p.evaluate(() => {
+    const T = new Date().toISOString();
+    __DB.profiles.push({ id: "nico", role: "technician", name: "Nico Bautista", email: "nico@test.com", phone: "09171112222", addr: "Pasig", services: ["Aircon cleaning"], cert_type: "nc2", docs: { vid: { path: "nico/v" }, nc2: { path: "nico/n" } }, doc_status: "sinusuri", doc_note: "", online: false, lat: 14.6, lng: 121.08, google: false, created_at: T, avatar: null, bio: "", years_exp: null, brands: [], gallery: [] });
+    __DB.tech_certs.push({ id: 950, tech_id: "jun", kind: "nc2", title: "RAC Servicing NC II", issuer: "TESDA", issued_year: 2022, path: "jun/koppel.png", mime: "image/png", status: "sinusuri", note: "", created_at: T });
+  });
   await login("admin"); await p.click("[data-t=rq]"); await p.waitForTimeout(400);
-  ok(await p.locator("#crq .pill", { hasText: "Pribado" }).count() == 2, "admin sees Brgy and NBI marked Pribado");
-  const nbi = await p.evaluate(() => __DB.tech_certs.find(c => c.kind == "nbi").id);
-  await p.click(`[data-ca="${nbi}"]`); await p.waitForTimeout(300);
-  await shot("cert-7-admin-dokumento");
+  ok(!(await p.locator("#crq .pill", { hasText: "Pribado" }).count()), "private documents no longer wait for the admin");
+  ok((await p.textContent(".rqall")).includes("2 ang naghihintay"), "admin sees how many are waiting");
+  await shot("cert-7-admin-approve-all");
+  await p.click("#rqall"); await p.waitForTimeout(150);
+  ok((await p.textContent("#rqall")).includes("Sigurado") && await p.evaluate(() => __DB.profiles.find(x => x.id == "nico").doc_status) == "sinusuri", "first tap only asks to confirm");
+  await p.click("#rqall"); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => __DB.profiles.find(x => x.id == "nico").doc_status == "aprubado" && __DB.tech_certs.find(c => c.id == 950).status == "aprubado"), "second tap approves every waiting technician and certificate");
+  ok(!(await p.locator(".rqall").count()), "nothing left waiting after Aprubahan lahat");
   await login("maria"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
   ok(!(await badge("Leo")), "technician with only ID / NBI / Brgy has no Certified badge");
   await p.locator("#panel .t", { hasText: "Leo" }).click(); await p.waitForTimeout(400);
