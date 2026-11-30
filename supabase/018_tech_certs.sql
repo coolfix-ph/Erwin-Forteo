@@ -10,6 +10,11 @@
 --    ng certificate pagkatapos itong aprubahan. Kung may mali, buburahin ang certificate at mag-a-upload ng bago.
 --  * Hindi ginagalaw ang 'tech-docs' (valid ID, NC II, DTI, BIR sa sign-up). Pribado pa rin iyon.
 
+-- Sign-up ng technician: valid ID lang ang kailangan. Optional ang NC II o training certificate.
+-- Hindi na hinihingi ang DTI Permit + BIR COR (nananatili ang 'dti_bir' para sa mga dati nang naka-register).
+alter table public.profiles drop constraint if exists profiles_cert_type_check;
+alter table public.profiles add constraint profiles_cert_type_check check (cert_type in ('nc2', 'dti_bir', 'training'));
+
 create table if not exists public.tech_certs (
   id bigint generated always as identity primary key,
   tech_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,

@@ -32,6 +32,17 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
     __FILES["tech-docs/rodel/vid.png"] = new Blob(["valid id"], { type: "image/png" });
   }, nc2);
   const login = async who => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) } await p.fill("#f_e", who + "@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(700) };
+  // 0) Sign-up ng technician: valid ID lang ang kailangan, optional ang NC II o training certificate
+  await p.click("[data-m=signup]"); await p.click("[data-r=technician]");
+  await p.fill("#f_n", "Leo Cruz"); await p.fill("#f_p", "917 555 1234"); await p.fill("#f_e", "leo@test.com"); await p.fill("#f_w", "password123");
+  await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Quezon City"); await p.click("#go"); await p.waitForTimeout(200);
+  ok((await p.textContent("#er")).includes("Valid ID"), "sign-up is blocked without a valid ID");
+  ok((await p.textContent("#auth")).includes("hindi kailangan"), "NC II / training certificate is marked optional");
+  if (SHOTS) { await p.locator("#fd_vid").scrollIntoViewIfNeeded(); await shot("cert-0-signup-id-required") }
+  await p.setInputFiles("#fd_vid", { name: "id.png", mimeType: "image/png", buffer: Buffer.from(nc2, "base64") }); await p.click("#go"); await p.waitForTimeout(700);
+  const leo = await p.evaluate(() => { const x = __DB.profiles.find(x => x.name == "Leo Cruz"); return x && { ...x } });
+  ok(leo && leo.doc_status == "sinusuri" && !leo.cert_type && Object.keys(leo.docs).join() == "vid", "technician can register with valid ID only");
+  await p.click("#lo"); await p.waitForTimeout(300);
   const certs = () => p.evaluate(() => __DB.tech_certs.filter(c => c.tech_id == "rodel").map(c => ({ ...c })));
   const badge = async name => (await p.locator("#panel .t", { hasText: name }).locator(".cert").count()) > 0;
 

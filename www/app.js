@@ -55,29 +55,29 @@ let FEE = 49, NC2 = [...DEFNC2];
 const isNC2 = it => !!it && (/^aircon install/i.test(it.t || '') || NC2.some(x => (it.t + ': ' + it.n).toLowerCase().includes(String(x).toLowerCase())));
 const certified = t => t && t.cert == 'nc2' && t.ds == 'aprubado';
 // Badge na "Certified and Verified Technician": may aprubadong NC II (sign-up) o kahit isang aprubadong certificate.
-const verified = t => certified(t) || CERTS.some(c => c.tech_id == t.id && c.status == 'aprubado');
+const verified = t => certified(t) || (t && t.cert == 'training' && t.ds == 'aprubado') || CERTS.some(c => c.tech_id == t.id && c.status == 'aprubado');
 const CERT = `<span class="cert" title="May NC II o training certificate na sinuri at inaprubahan ng CoolFix"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2l2.6 2.2 3.4-.3.9 3.3 2.9 1.8-1.3 3.2 1.3 3.2-2.9 1.8-.9 3.3-3.4-.3L12 22l-2.6-2.2-3.4.3-.9-3.3-2.9-1.8L3.5 12 2.2 8.8l2.9-1.8.9-3.3 3.4.3z" fill="currentColor"/><path d="M8 12.5l2.6 2.5L16 9.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Certified and Verified Technician</span>`;
 const total = b => gross(b) + (b.booking_fee || 0) - (b.discount || 0);
 
-// ---------- Technician documents (NC II, o DTI Permit + BIR COR) ----------
-const DOCS = { vid: 'Valid ID', nc2: 'NC II Certificate', dti: 'DTI Business Permit', bir: 'BIR COR (Form 2303)' };
-const docKeys = ct => ['vid', ...(ct == 'nc2' ? ['nc2'] : ct == 'dti_bir' ? ['dti', 'bir'] : [])];
+// ---------- Technician documents: Valid ID + NC II o training certificate (dating opsyon: DTI Permit + BIR COR) ----------
+const DOCS = { vid: 'Valid ID', nc2: 'NC II Certificate', tr: 'Training Certificate', dti: 'DTI Business Permit', bir: 'BIR COR (Form 2303)' };
+const docKeys = ct => ['vid', ...(ct == 'nc2' ? ['nc2'] : ct == 'training' ? ['tr'] : ct == 'dti_bir' ? ['dti', 'bir'] : [])];
 const HINT = { vid: 'Government ID na may litrato: PhilSys/National ID, UMID, Driver’s License, Passport, PRC ID, Postal ID o Voter’s ID.' };
 // Naka-upload na ba ang dokumentong ito (para hindi na kailangang ulitin)?
 const have = k => USER && USER.role == 'technician' && USER.docs && USER.docs[k] && (k == 'vid' || USER.cert_type == CT);
-const ctName = ct => ct == 'nc2' ? 'NC II Certificate' : ct == 'dti_bir' ? 'DTI Permit + BIR COR' : '—';
+const ctName = ct => ct == 'nc2' ? 'NC II Certificate' : ct == 'training' ? 'Training Certificate' : ct == 'dti_bir' ? 'DTI Permit + BIR COR' : '—';
 const DST = { kulang: ['Kulang pa', 'no'], sinusuri: ['Sinusuri', 'wt'], aprubado: ['Aprubado', 'ok'], tinanggihan: ['Tinanggihan', 'no'] };
 const dpill = s => { const d = DST[s] || DST.kulang; return `<span class='pill ${d[1]}'>${d[0]}</span>` };
 function mountDocs(el) {
+  if (CT == 'dti_bir') CT = null; // Hindi na hinihingi ang DTI Permit + BIR COR. Valid ID lang ang kailangan.
   const fl = k => `<label class="fl">${DOCS[k]} <b>(kailangan)</b>${HINT[k] ? `<small class="mute">${HINT[k]}</small>` : ''}<input type="file" id="fd_${k}" data-fk="${k}" accept="image/jpeg,image/png,application/pdf"><small class="${FILES[k] || have(k) ? 'okt' : 'mute'}">${FILES[k] ? '✓ ' + esc(FILES[k].name) : have(k) ? '✓ Naka-upload na. Pumili lang ng bago kung papalitan.' : 'Litrato (JPG/PNG) o PDF, hanggang 5 MB'}</small></label>`;
-  el.innerHTML = `<p class="mute" style="margin:14px 0 0">Mga requirement ng technician</p>${fl('vid')}<p class="mute" style="margin:12px 0 6px">May NC II certificate ka ba? <b>(kailangan)</b></p><div class="chips"><button class="chip" type="button" data-ct="nc2" aria-pressed="${CT == 'nc2'}">May NC II ako</button><button class="chip" type="button" data-ct="dti_bir" aria-pressed="${CT == 'dti_bir'}">Wala (DTI Permit + BIR COR)</button></div>
+  el.innerHTML = `<p class="mute" style="margin:14px 0 0">Mga requirement ng technician</p>${fl('vid')}<p class="mute" style="margin:12px 0 6px">May NC II o training certificate ka ba? <b>(hindi kailangan)</b><small style="display:block">Kapag naaprubahan, magkakaroon ka ng badge na Certified and Verified Technician. NC II ang kailangan para sa installation at major repair.</small></p><div class="chips"><button class="chip" type="button" data-ct="nc2" aria-pressed="${CT == 'nc2'}">May NC II ako</button><button class="chip" type="button" data-ct="training" aria-pressed="${CT == 'training'}">Training certificate</button><button class="chip" type="button" data-ct="" aria-pressed="${!CT}">Wala</button></div>
   ${docKeys(CT).slice(1).map(fl).join('')}`;
-  el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { CT = b.dataset.ct; mountDocs(el) });
+  el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { CT = b.dataset.ct || null; mountDocs(el) });
   el.querySelectorAll('[data-fk]').forEach(i => i.onchange = () => { const f = i.files[0], s = i.nextElementSibling; if (f) FILES[i.dataset.fk] = f; s.className = f ? 'okt' : 'mute'; s.textContent = f ? '✓ ' + f.name : 'Litrato (JPG/PNG) o PDF, hanggang 5 MB' });
 }
 function docErr() {
   if (!FILES.vid && !have('vid')) return "I-upload ang Valid ID mo.";
-  if (!CT) return "Piliin kung may NC II ka, o DTI Permit at BIR COR.";
   for (const k of docKeys(CT)) {
     const f = FILES[k];
     if (!f && have(k)) continue;
@@ -264,10 +264,10 @@ const cpill = c => c.status == 'aprubado' ? `<span class="pill ok">Verified</spa
 let CFM = { kind: 'nc2', t: '', i: '', y: '' }, CFILE = null;
 // Sa Tech dashboard: listahan ng certificate, pagdagdag, at shortcut para gamitin ang NC II na na-upload sa sign-up.
 function certBox() {
-  const u = USER, L = certsOf(u.id, true), sig = u.cert_type == 'nc2' && u.docs && u.docs.nc2 && !L.some(c => c.kind == 'nc2'), full = L.length >= 8;
+  const u = USER, L = certsOf(u.id, true), sk = u.cert_type == 'nc2' ? 'nc2' : u.cert_type == 'training' ? 'tr' : '', sig = sk && u.docs && u.docs[sk] && !L.some(c => c.kind == (sk == 'tr' ? 'training' : 'nc2')), full = L.length >= 8;
   return `<div class="jb cbox" id="cbox"><b>Mga certificate mo para sa customer</b><p class="mute" style="margin:4px 0 8px;font-size:14px">Ipakita ang NC II o training certificate mo para makita ng customer na legit ka. Susuriin muna ito ng admin. Kapag naaprubahan, magkakaroon ka ng badge na <b>Certified and Verified Technician</b> at lalabas ang certificate sa profile mo. Kung wala kang NC II o training certificate, walang badge.</p>
   ${L.length ? `<div class="tcrts">${L.map(c => certTile(c, `<span class="tcs">${cpill(c)}${c.status == 'tinanggihan' && c.note ? `<small>Dahilan: ${esc(c.note)}</small>` : ''}<button type="button" class="chip" data-cx="${c.id}">Alisin</button></span>`)).join('')}</div>` : `<p class="mute" style="font-size:13px;margin:0 0 6px">Wala ka pang certificate na nakalagay.</p>`}
-  ${sig && !full ? `<button class="btn alt" id="csig" type="button">Ipakita ang NC II na na-upload ko sa sign-up</button>` : ''}
+  ${sig && !full ? `<button class="btn alt" id="csig" type="button">Ipakita ang ${sk == 'tr' ? 'training certificate' : 'NC II'} na na-upload ko sa sign-up</button>` : ''}
   ${full ? `<p class="mute" style="font-size:13px">Hanggang 8 na certificate lang. Alisin muna ang isa para magdagdag.</p>` : `<details class="cadd" id="cadd"${CFILE || CFM.t ? ' open' : ''}><summary>+ Magdagdag ng certificate</summary>
   <label>Uri<select id="cf_k">${Object.entries(CKIND).map(([k, v]) => `<option value="${k}" ${CFM.kind == k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
   <label>Pangalan ng certificate<input id="cf_t" maxlength="80" value="${esc(CFM.t)}" placeholder="hal. RAC Servicing (DomRAC) NC II"></label>
@@ -304,10 +304,10 @@ function bindCertBox() {
     CFM = { kind: 'training', t: '', i: '', y: '' }; CFILE = null; rer();
   };
   if ($('csig')) $('csig').onclick = async () => {
-    busy('csig', true); $('csig').textContent = 'Kinokopya…'; const d = USER.docs.nc2;
+    const tr = USER.cert_type == 'training', d = USER.docs[tr ? 'tr' : 'nc2'], lbl = $('csig').textContent; busy('csig', true); $('csig').textContent = 'Kinokopya…';
     const { data, error } = await sb.storage.from('tech-docs').download(d.path);
-    const e = error || !data ? 'Hindi makuha ang NC II mo: ' + (error ? error.message : 'walang file') : await addCert('nc2', 'NC II Certificate', 'TESDA', null, data, d.type || data.type || 'image/jpeg');
-    if (e) { busy('csig', false); $('csig').textContent = 'Ipakita ang NC II na na-upload ko sa sign-up'; return er(e) }
+    const e = error || !data ? 'Hindi makuha ang file mo: ' + (error ? error.message : 'walang file') : await addCert(tr ? 'training' : 'nc2', tr ? 'Training Certificate' : 'NC II Certificate', tr ? '' : 'TESDA', null, data, d.type || data.type || 'image/jpeg');
+    if (e) { busy('csig', false); $('csig').textContent = lbl; return er(e) }
     rer();
   };
   box.querySelectorAll('[data-cx]').forEach(b => b.onclick = async () => {
@@ -684,7 +684,7 @@ async function start(session) {
     USER = p;
     if (p.role == "technician" && (p.doc_status || "kulang") == "kulang" && p.email) {
       const st = await takeDocs(p.email);
-      if (st && st.ct && st.files) { const e = await uploadDocs(st.ct, st.files); if (e) console.error(e); else dropDocs(p.email) }
+      if (st && st.files && (st.ct || st.files.vid)) { const e = await uploadDocs(st.ct, st.files); if (e) console.error(e); else dropDocs(p.email) }
     }
     await Promise.all([loadSettings(), loadTX(), loadConvs()]);
     await loadAvs().catch(() => {});
@@ -1120,7 +1120,7 @@ function techDash() {
   const ds = u.doc_status || "kulang", dlock = !u.online && (REQ ? ds != "aprubado" : !["sinusuri", "aprubado"].includes(ds)), lock = dlock || (!u.online && low), noId = !(u.docs && u.docs.vid), form = ds != "sinusuri" || RE || noId;
   const docBox = ds == "aprubado" && !RE && !noId ? `<p class="mute" style="margin:6px 0 0">Dokumento: ${ctName(u.cert_type)} ${dpill(ds)} <button class="chip" id="reup" style="padding:2px 9px;font-size:12px">Palitan</button></p>${u.cert_type == 'nc2' ? `<p class="note">${CERT} Makikita ng mga customer ang badge mo, at pwede kang tumanggap ng installation at major repair.</p>` : verified(toTech(u)) ? `<p class="note">${CERT} Makikita ng mga customer ang badge mo. Mag-upload ng <b>NC II</b> bilang dokumento para makatanggap din ng installation at major repair (hal. compressor, refrigerant).</p>` : `<p class="note">Wala ka pang <b>Certified and Verified Technician</b> badge. Magdagdag ng NC II o training certificate sa ibaba para magkaroon nito. Kailangan din ang NC II para makatanggap ng installation at major repair.</p>`}`
     : `<div class="jb doc ${ds}"><b>${noId && ds != "kulang" ? "Kailangan na rin ng Valid ID" : ds == "aprubado" ? "Palitan ang dokumento" : ds == "sinusuri" ? "Sinusuri na ng admin ang dokumento mo" : ds == "tinanggihan" ? "Hindi naaprubahan ang dokumento mo" : "Kailangan ng dokumento bago makatanggap ng booking"}</b>
-    <p class="mute" style="margin:4px 0">${noId && ds != "kulang" ? `Bagong requirement ang valid ID para sa lahat ng technician. I-upload ito sa ibaba.${ds == "aprubado" ? " Susuriin ulit ito ng admin, kaya hindi ka muna makakapag-online hangga't hindi naaaprubahan." : ""}` : ds == "sinusuri" && !RE ? `${ctName(u.cert_type)} · ${REQ ? "Makakapag-online ka kapag naaprubahan na ng admin." : "Pwede ka nang mag-online habang sinusuri."}` : ds == "tinanggihan" ? `Dahilan: ${esc(u.doc_note || "—")}. Mag-upload ulit ng malinaw na kopya.` : ds == "aprubado" ? "Kapag nagpalit ka, susuriin ulit ito ng admin at hindi ka muna makakapag-online." : "I-upload ang valid ID at NC II certificate mo. Kung walang NC II, ang DTI Business Permit at BIR COR (Form 2303)."}</p>
+    <p class="mute" style="margin:4px 0">${noId && ds != "kulang" ? `Bagong requirement ang valid ID para sa lahat ng technician. I-upload ito sa ibaba.${ds == "aprubado" ? " Susuriin ulit ito ng admin, kaya hindi ka muna makakapag-online hangga't hindi naaaprubahan." : ""}` : ds == "sinusuri" && !RE ? `${ctName(u.cert_type)} · ${REQ ? "Makakapag-online ka kapag naaprubahan na ng admin." : "Pwede ka nang mag-online habang sinusuri."}` : ds == "tinanggihan" ? `Dahilan: ${esc(u.doc_note || "—")}. Mag-upload ulit ng malinaw na kopya.` : ds == "aprubado" ? "Kapag nagpalit ka, susuriin ulit ito ng admin at hindi ka muna makakapag-online." : "I-upload ang valid ID mo. Kung may NC II o training certificate ka, i-upload din para sa Certified and Verified Technician badge."}</p>
     ${form ? `<div id="dz"></div><p class="err" id="dze" role="alert"></p><button class="btn" id="dsub">I-submit ang dokumento</button>${RE ? `<button class="btn alt" id="dcx">Huwag na</button>` : ""}` : `<button class="chip" id="reup">Palitan ang dokumento</button>`}</div>`;
   A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2><p class="mute" style="margin:0">${esc((u.services || []).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. I-tap para mag-offline." : lock ? (!dlock ? `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.` : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>${pushBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div>${earnBox(J)}<div id="myrv"></div>${commBox(u)}<p class="err" id="pe" role="alert"></p></div>`;
   if ($("dz")) { if (!CT) CT = u.cert_type || null; mountDocs($("dz")) }
@@ -1547,7 +1547,7 @@ async function admDoc(id) {
   const ks = docKeys(u.cert_type).filter(k => u.docs && u.docs[k]), miss = docKeys(u.cert_type).filter(k => !(u.docs && u.docs[k])).map(k => DOCS[k]);
   A.innerHTML = `<div class='panel au wide'><button class='chip' id='bk'>← Bumalik</button><h2 style='margin-top:12px'>${esc(u.name)}</h2><p class='mute' style='margin:0'>${esc(u.email || '')} · ${esc(u.phone || '')}<br>${esc((u.services || []).join(', '))} · ${esc(u.addr || '—')}</p>
   <p>Uri ng dokumento: <b>${ctName(u.cert_type)}</b> ${dpill(u.doc_status)}</p>
-  ${miss.length ? `<p class='note'>Kulang pa: <b>${miss.join(', ')}</b>${u.cert_type ? '' : ' (hindi pa pumipili ng NC II o DTI + BIR COR)'}</p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div>
+  ${miss.length ? `<p class='note'>Kulang pa: <b>${miss.join(', ')}</b></p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div>
   <h3 style='margin:16px 0 4px'>Certificate na ipapakita sa customer</h3>${certAdmH(certsOf(u.id, true), false)}
   ${u.doc_note ? `<p class='mute'>Huling dahilan ng pagtanggi: ${esc(u.doc_note)}</p>` : ''}
   <label>Dahilan kung tatanggihan (makikita ito ng technician)<input id='dn' placeholder='hal. Malabo ang litrato ng NC II'></label><p class='err' id='dre' role='alert'></p>
