@@ -126,6 +126,11 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // Mensahe: walang tunog kapag naka-OFF
   await p.evaluate(() => localStorage.setItem("cf_voice", "0")); const n3 = (await said()).length; await p.clock.fastForward(120000); await p.waitForTimeout(50);
   ok((await said()).length == n3, "no voice when the toggle is OFF");
+  await p.evaluate(() => closeTM()); await p.click("[data-t=rg]"); await p.waitForTimeout(300);
+  const rgT = await p.textContent("#auth"); ok(!rgT.includes("Market reference") && rgT.includes("Rate guide ng CoolFix"), "technician rate guide has no market reference");
+  await p.evaluate(() => scrollTo(0, 0)); await shot("rv-12-tech-rate-guide", false);
+  await login("maria@test.com"); await p.click("[data-t=rg]"); await p.waitForTimeout(300);
+  ok((await p.textContent("#auth")).includes("Market reference"), "customer rate guide still has the market reference");
   ok(errs.length == 0, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });

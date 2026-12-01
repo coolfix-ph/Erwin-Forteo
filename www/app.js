@@ -1733,7 +1733,8 @@ function profile() {
 
 // ---------- Rate guide ----------
 function rateGuide() {
-  rateMarket();
+  // Wala na ang market reference sa technician; rate guide ng CoolFix na lang.
+  if (USER.role == 'technician') A.innerHTML = ''; else rateMarket();
   const tb = (h, r) => `<div class='tw'><table style='min-width:420px'><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(a => `<tr>${a.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   A.insertAdjacentHTML('afterbegin', `<div class='panel au wide'><h2>Rate guide ng CoolFix</h2><p class='mute' style='margin:0'>Suggested starting rates para sa CoolFix catalog. Hindi ito verified na pambansang standard na presyo.</p>${CAT.map(c => `<h3 style='margin:18px 0 0'>${esc(c.t)}</h3><p class='mute' style='margin:0;font-size:13px'>${esc(c.n)}</p>${tb(['Serbisyo', 'Presyo'], c.g.flatMap(g => g[1].map(x => [esc(x[0]), fmt(x[1])])))}`).join('')}<h3 style='margin:18px 0 0'>Iba pang singil</h3>${tb(['Serbisyo', 'Presyo'], [...OC.map(o => [esc(o.n), ocs(o)]), ['PMO permit (kapag technician ang kukuha)', fmt(PMOFEE)], ['Parking fee sa condo o commercial', 'Sagot ng customer, babayaran sa lugar']])}${MATNOTE}<p class='mute' style='font-size:13px'>Ito ay suggested app pricing rules, hindi fixed industry rates.</p></div>`);
 }
