@@ -63,6 +63,11 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await login("jun@test.com");
   ok(await p.isVisible("#acct"), "tech dashboard has the account section");
   await p.click("#acct summary"); await p.waitForTimeout(150);
+  await p.fill("#aph", "0917 12"); await p.click("#aphb"); await p.waitForTimeout(200);
+  ok((await p.textContent("#ace")).includes("Mali ang mobile number"), "bad contact number is refused");
+  await p.fill("#aph", "0998 765 4321"); await p.click("#aphb"); await p.waitForTimeout(300);
+  ok((await p.textContent("#acm")).includes("09987654321") && await p.evaluate(() => __DB.profiles.find(x => x.id == "jun").phone == "09987654321"), "contact number saved");
+  await p.evaluate(() => document.querySelector("#acct").scrollIntoView()); await shot("ac-0-tech-phone", false);
   await p.fill("#apo", "mali"); await p.fill("#apn", "bagongpass1"); await p.fill("#apn2", "bagongpass1"); await p.click("#apb"); await p.waitForTimeout(300);
   ok((await p.textContent("#ace")).includes("Mali ang kasalukuyang password"), "wrong current password is refused");
   await p.fill("#apo", "password123"); await p.click("#apb"); await p.waitForTimeout(300);
