@@ -1066,8 +1066,8 @@ if (canVoice()) { try { speechSynthesis.getVoices() } catch (e) { } document.add
 // Technician: uulit kada 2 minuto hangga't may bagong booking na hindi pa tinatanggap/tinatanggihan, o mensaheng hindi pa nababasa.
 let NAG = null;
 const techPending = () => !USER || USER.role != 'technician' ? '' : myJobs().some(b => b.st == 'Bago') || QREQ.some(q => q.tech_id == USER.id && q.status == 'hinihintay') ? 'job' : unreadN() ? 'msg' : '';
-function nagTick() { const k = techPending(); if (k) say(VT[k]); else stopNag() }
-function nag(k) { if (!USER || USER.role != 'technician') return; say(VT[k]); clearInterval(NAG); NAG = setInterval(nagTick, 120000) }
+function nagTick() { const k = USER && USER.online ? techPending() : ''; if (k) say(VT[k]); else stopNag() }
+function nag(k) { if (!USER || USER.role != 'technician' || !USER.online) return; say(VT[k]); clearInterval(NAG); NAG = setInterval(nagTick, 120000) }
 function stopNag() { clearInterval(NAG); NAG = null }
 // Customer: "Malapit na" kapag nasa loob ng 500 metro ang technician na papunta.
 function nearCheck() {
@@ -1083,7 +1083,7 @@ function nearCheck() {
 function voiceBox() {
   if (!canVoice()) return '';
   const t = USER.role == 'technician', on = voiceOn();
-  return `<div class="vbox"><span><b>🔊 Boses ng alerto</b><small>${t ? 'Magsasalita ang app kapag may bagong customer o mensahe, at uulit kada 2 minuto hangga\'t hindi mo binubuksan.' : 'Magsasalita ang app kapag tinanggap, malapit na, o dumating na ang technician.'} Gumagana habang bukas ang app.</small></span><span class="vbtn"><button type="button" class="chip" data-vtog aria-pressed="${on}">${on ? 'ON' : 'OFF'}</button><button type="button" class="chip" data-vtest>▶ Subukan</button></span></div>`;
+  return `<div class="vbox"><span><b>🔊 Boses ng alerto</b><small>${t ? 'Habang naka-Online ka, magsasalita ang app kapag may bagong customer o mensahe, at uulit kada 2 minuto hangga\'t hindi mo binubuksan.' : 'Magsasalita ang app kapag tinanggap, malapit na, o dumating na ang technician.'} Gumagana habang bukas ang app.</small></span><span class="vbtn"><button type="button" class="chip" data-vtog aria-pressed="${on}">${on ? 'ON' : 'OFF'}</button><button type="button" class="chip" data-vtest>▶ Subukan</button></span></div>`;
 }
 function bindVoice(root, re) {
   root.querySelectorAll('[data-vtog]').forEach(b => b.onclick = () => { localStorage.setItem(VKEY, voiceOn() ? '0' : '1'); if (!voiceOn()) { stopNag(); try { speechSynthesis.cancel() } catch (e) { } } re() });
@@ -1457,6 +1457,7 @@ function techDash() {
     const { data, error } = await sb.from("profiles").update(upd).eq("id", u.id).select(PUB).single();
     if (error) { busy("ol", false); $("de").textContent = "Hindi na-update: " + error.message; return }
     USER = { ...USER, ...data }; techDash();
+    if (USER.online) { const k = techPending(); if (k) nag(k) } else stopNag();
   };
   A.querySelectorAll("[data-gowl]").forEach(b => b.onclick = () => { TAB = 'wl'; show() });
   A.querySelectorAll("[data-q]").forEach(b => b.onclick = async () => {

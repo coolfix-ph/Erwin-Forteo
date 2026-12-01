@@ -118,6 +118,10 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(async () => { const c = CONVS[0] || (await sb.from("conversations").insert({ customer_id: "maria", tech_id: "jun", cust_name: "Maria Reyes", tech_name: "Jun Bautista" }).select().single()).data; await sb.from("messages").insert({ conv_id: c.id, sender: "c", body: "Kuya, nasaan na po kayo?" }) });
   await p.waitForTimeout(200);
   ok((await said()).includes("Kuys, may customer na nag-message."), "technician hears: Kuys may customer na nag-message");
+  await p.click("#ol"); await p.waitForTimeout(300); const n4 = (await said()).length; await p.clock.fastForward(120000); await p.waitForTimeout(50);
+  ok((await said()).length == n4, "no voice while the technician is offline");
+  await p.click("#ol"); await p.waitForTimeout(300);
+  ok((await said()).length > n4, "voice resumes when the technician goes online");
   // Mensahe: walang tunog kapag naka-OFF
   await p.evaluate(() => localStorage.setItem("cf_voice", "0")); const n3 = (await said()).length; await p.clock.fastForward(120000); await p.waitForTimeout(50);
   ok((await said()).length == n3, "no voice when the toggle is OFF");
