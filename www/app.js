@@ -14,7 +14,7 @@ const fee = a => Math.round(a * RATE);
 const gross = x => x.final_amt ?? ((x.amt || 0) + (x.extra_amt || 0));
 const comm = x => x.commission ?? Math.round((gross(x) - (x.pmo_fee || 0)) * (x.rate ?? RATE * 100) / 100);
 // Tech Wallet (prepaid credits) at iba pang setting ng bayad.
-let WMIN = 200, WREQ = false, PMON = false, PMT = [], PMRET = '', WDAYS = 30, WCLEAN = 7, WREPAIR = 45, PMOFEE = 150, TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' } };
+let WMIN = 200, WREQ = false, PMON = false, PMT = [], OPROV = 'xendit', PMRET = '', WDAYS = 30, WCLEAN = 7, WREPAIR = 45, PMOFEE = 150, TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' } };
 let WAL = null, WTX = [], TOPS = [], STATS = {};
 const wLow = () => WREQ && (WAL ? WAL.balance : 0) < WMIN;
 const dstr = t => new Date(t).toLocaleDateString("en-PH", { month: "short", day: "numeric" });
@@ -501,6 +501,7 @@ async function loadSettings() {
   WREQ = m.wallet_required === true;
   PMON = m.paymongo_on === true;
   PMT = Array.isArray(m.paymongo_testers) ? m.paymongo_testers : [];
+  if (m.online_provider == 'paymongo' || m.online_provider == 'xendit') OPROV = m.online_provider;
   if (typeof m.warranty_days == "number") WDAYS = m.warranty_days;
   if (typeof m.warranty_clean_days == "number") WCLEAN = m.warranty_clean_days;
   if (typeof m.warranty_repair_days == "number") WREPAIR = m.warranty_repair_days;
@@ -1432,10 +1433,10 @@ function bindAcct() {
 // Prepaid credits: dito ibinabawas ang commission at booking fee ng bawat cash na job. Hindi ito ma-withdraw.
 const WK = { topup: 'Top-up', commission: 'Commission', booking_fee: 'Booking fee', bonus: 'Bonus mula sa CoolFix', adjust: 'Adjustment', promo: 'Discount na sagot ng CoolFix' };
 const TST = { sinusuri: ['Sinusuri', 'wt'], aprubado: ['Pumasok na', 'ok'], tinanggihan: ['Tinanggihan', 'no'], naghihintay: ['Hindi pa bayad', 'wt'], expired: ['Hindi natuloy', 'no'] };
-const TMTH = { gcash: 'GCash', maya: 'Maya', paymongo: 'Online', qrph: 'QR Ph', card: 'Card' };
+const TMTH = { gcash: 'GCash', maya: 'Maya', paymongo: 'Online', xendit: 'Online', qrph: 'QR Ph', card: 'Card', credit_card: 'Card', paymaya: 'Maya' };
 // Naka-on para sa lahat, o para lang sa mga sumusubok (paymongo_testers)
 const pmOn = () => PMON || (USER && PMT.includes(USER.id));
-const tmine = x => x.method != 'paymongo' || x.status != 'expired';
+const tmine = x => !['paymongo', 'xendit'].includes(x.method) || x.status != 'expired';
 const tpill = s => { const d = TST[s] || TST.sinusuri; return `<span class='pill ${d[1]}'>${d[0]}</span>` };
 function walletMini() {
   const b = WAL ? WAL.balance : 0, low = wLow(), pend = TOPS.filter(x => x.status == 'sinusuri').length;
@@ -1448,7 +1449,7 @@ function walletView() {
   <div class="wbig${low ? ' low' : ''}"><small>Balance (credits)</small><b>${fmt(b)}</b><span>${low ? `Kulang ang balance mo. Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job.` : WREQ ? `Minimum na balance: ${fmt(WMIN)}` : 'Hindi pa required ang minimum balance.'}</span></div>
   <p class="mute" style="font-size:13px">Sa bawat <b>cash</b> na job na natapos, awtomatikong ibinabawas dito ang ${PCT} commission ng CoolFix at ang ${fmt(FEE)} booking fee na sinisingil mo sa customer. Credits ito para sa app at hindi ma-withdraw.</p>
   <h3 style="margin:16px 0 4px">Mag-top up</h3>
-  ${pmOn() ? `<div class="pmbox"><b>Bayad online</b><p class="mute" style="margin:2px 0 8px;font-size:13px">I-scan ang QR Ph gamit ang GCash, Maya o bank app mo. Awtomatikong papasok ang credits pagkabayad, hindi na kailangang hintayin ang admin.</p>
+  ${pmOn() ? `<div class="pmbox"><b>Bayad online</b><p class="mute" style="margin:2px 0 8px;font-size:13px">GCash, Maya, QR Ph o card. Awtomatikong papasok ang credits pagkabayad, hindi na kailangang hintayin ang admin.</p>
   <div class="chips" role="group" aria-label="Halaga">${[100, 200, 500, 1000, 2000].map(v => `<button type="button" class="chip" data-pa="${v}">${fmt(v)}</button>`).join('')}</div>
   <label>Halaga (₱)<input type="number" id="pa" min="100" max="50000" step="1" inputmode="numeric" placeholder="hal. 500"></label>
   <p class="err" id="pae" role="alert"></p><button class="btn" id="pas">Magbayad online</button></div>
@@ -1460,7 +1461,7 @@ function walletView() {
   <label>Reference number<input id="tref" maxlength="40" placeholder="Nasa resibo ng GCash/Maya"></label>
   <label>Screenshot ng resibo<input type="file" id="tpf" accept="image/jpeg,image/png"></label>
   <p class="err" id="tpe" role="alert"></p><button class="btn" id="tps">I-submit ang top-up</button>` : pmOn() ? '' : `<p class="note">Wala pang nakalagay na GCash o Maya number ng CoolFix para sa top-up. Makipag-ugnayan sa admin.</p>`}
-  ${TOPS.filter(tmine).length ? `<h3 style="margin:18px 0 4px">Mga top-up mo</h3>${TOPS.filter(tmine).map(x => `<div class="row"><span>${fmt(x.amt)} · ${TMTH[x.method] || x.method}${x.paid_with ? ' (' + esc(TMTH[x.paid_with] || x.paid_with) + ')' : ''}<br><small class="mute">${x.method == 'paymongo' ? 'PayMongo' : 'Ref ' + esc(x.ref)} · ${dstr(x.created_at)}${x.status == 'tinanggihan' && x.note ? ' · ' + esc(x.note) : ''}</small></span>${tpill(x.status)}</div>`).join('')}` : ''}
+  ${TOPS.filter(tmine).length ? `<h3 style="margin:18px 0 4px">Mga top-up mo</h3>${TOPS.filter(tmine).map(x => `<div class="row"><span>${fmt(x.amt)} · ${TMTH[x.method] || x.method}${x.paid_with ? ' (' + esc(TMTH[x.paid_with] || x.paid_with) + ')' : ''}<br><small class="mute">${x.method == 'paymongo' ? 'PayMongo' : x.method == 'xendit' ? 'Xendit' : 'Ref ' + esc(x.ref)} · ${dstr(x.created_at)}${x.status == 'tinanggihan' && x.note ? ' · ' + esc(x.note) : ''}</small></span>${tpill(x.status)}</div>`).join('')}` : ''}
   <h3 style="margin:18px 0 4px">Mga galaw ng wallet</h3>${WTX.length ? WTX.map(x => `<div class="row"><span>${esc(WK[x.kind] || x.kind)}<br><small class="mute">${esc(x.note)} · ${dstr(x.created_at)}</small></span><span style="text-align:right"><b class="${x.amt < 0 ? 'neg' : 'pos'}">${x.amt < 0 ? '−' : '+'}${fmt(Math.abs(x.amt))}</b><br><small class="mute">${fmt(x.balance_after)}</small></span></div>`).join('') : '<p class="mute">Wala pang galaw. Lalabas dito ang mga top-up at ang commission na ibinawas.</p>'}</div>`;
   A.querySelectorAll("[data-ta]").forEach(x => x.onclick = () => { $("ta").value = x.dataset.ta });
   A.querySelectorAll("[data-pa]").forEach(x => x.onclick = () => { $("pa").value = x.dataset.pa });
@@ -1468,7 +1469,7 @@ function walletView() {
     const a = Math.round(Number($("pa").value)), e = $("pae");
     if (!(a >= 100 && a <= 50000)) return e.textContent = "Ilagay ang halaga (₱100 hanggang ₱50,000).";
     e.textContent = ""; busy("pas", true); $("pas").textContent = "Binubuksan ang PayMongo…";
-    const { data, error } = await sb.functions.invoke("paymongo-checkout", { body: { amt: a } });
+    const { data, error } = await sb.functions.invoke(OPROV == "paymongo" ? "paymongo-checkout" : "xendit-checkout", { body: { amt: a } });
     let msg = data && data.error;
     if (error) { msg = "Hindi makakonekta. Subukan ulit."; try { const j = await error.context.json(); if (j && j.error) msg = j.error } catch (_) { } }
     if (msg || !data || !data.checkout_url) { busy("pas", false); $("pas").textContent = "Magbayad online"; return e.textContent = msg || "Hindi makakonekta. Subukan ulit." }
@@ -1756,13 +1757,13 @@ function admWl() {
    <label class='prow'><span>Minimum na balance</span><span>₱ <input type='number' id='wmin' min='0' step='50' value='${WMIN}'></span></label>
    <label class='prow'><span>Commission ng CoolFix</span><span><input type='number' id='wpct' min='0' max='50' step='1' value='${Math.round(RATE * 100)}'> %</span></label>
    <label class='prow'><span>Warranty ng cleaning (araw)</span><span><input type='number' id='wdc' min='0' max='365' step='1' value='${WCLEAN}'></span></label><label class='prow'><span>Warranty ng repair (araw)</span><span><input type='number' id='wdr' min='0' max='365' step='1' value='${WREPAIR}'></span></label><label class='prow'><span>Warranty ng iba pa, hal. install (araw)</span><span><input type='number' id='wday' min='0' max='365' step='1' value='${WDAYS}'></span></label><label class='prow'><span>PMO permit kapag technician ang kukuha (₱)</span><span><input type='number' id='wpmo' min='0' max='5000' step='1' value='${PMOFEE}'></span></label>
-   <label class='ck'><input type='checkbox' id='pmon' ${PMON ? 'checked' : ''}> Online na top-up gamit ang PayMongo (GCash, Maya, card). Awtomatikong pumapasok ang credits.</label>
+   <label class='ck'><input type='checkbox' id='pmon' ${PMON ? 'checked' : ''}> Online na top-up (Xendit: GCash, Maya, QR Ph, card). Awtomatikong pumapasok ang credits.</label>
    <p class='gh'>Saan magpapadala ng top-up ang technician (mano-mano, may resibo)</p>
    ${['gcash', 'maya'].map(m => `<div class='row2'><label style='flex:1'>${mth(m)} number<input id='n_${m}' inputmode='tel' value='${E(TOPUP[m] && TOPUP[m].number)}' placeholder='09XXXXXXXXX'></label><label style='flex:1'>Account name<input id='a_${m}' value='${E(TOPUP[m] && TOPUP[m].name)}' placeholder='hal. CoolFix'></label></div>`).join('')}
    <p class='mute' id='wse' role='status'></p><button class='btn' id='wss'>I-save</button>
    <p class='mute' style='font-size:12px'>Ang bagong commission % ay para lang sa mga bagong booking.</p>
   </section></div>
-  ${done.length ? `<section class='card'><div class='ch'><h3>Mga nasuring top-up</h3></div>${done.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b><small>${fmt(x.amt)} · ${mth(x.method)}${x.paid_with ? ' (' + E(mth(x.paid_with)) + ')' : ''} · ${x.method == 'paymongo' ? 'PayMongo, awtomatiko' : 'Ref ' + E(x.ref)} · ${dstr(x.created_at)}${x.note ? ' · ' + E(x.note) : ''}</small></div><div class='km'>${tpill(x.status)}</div></div>`).join('')}</section>` : ''}</div>`;
+  ${done.length ? `<section class='card'><div class='ch'><h3>Mga nasuring top-up</h3></div>${done.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b><small>${fmt(x.amt)} · ${mth(x.method)}${x.paid_with ? ' (' + E(mth(x.paid_with)) + ')' : ''} · ${x.method == 'paymongo' ? 'PayMongo, awtomatiko' : x.method == 'xendit' ? 'Xendit, awtomatiko' : 'Ref ' + E(x.ref)} · ${dstr(x.created_at)}${x.note ? ' · ' + E(x.note) : ''}</small></div><div class='km'>${tpill(x.status)}</div></div>`).join('')}</section>` : ''}</div>`;
   // Litrato ng resibo (pansamantalang link)
   (async () => { for (const el of [...A.querySelectorAll('[data-tp]')]) { const x = TOPS.find(t => t.id == el.dataset.tp); if (!x || !x.proof) { el.innerHTML = `<span class='mute'>Walang screenshot</span>`; continue } const { data } = await sb.storage.from('topup-proofs').createSignedUrl(x.proof, 600); if (!el.isConnected) return; const u = data && data.signedUrl; el.innerHTML = u ? `<a href='${esc(u)}' target='_blank' rel='noopener'><img src='${esc(u)}' alt='Resibo ng top-up ni ${esc(nm(x.tech_id))}'></a>` : `<span class='err'>Hindi mabuksan</span>` } })();
   const review = async (id, ok) => {
