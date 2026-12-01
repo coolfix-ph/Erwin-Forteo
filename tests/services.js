@@ -36,7 +36,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 2) Customer: bagong kategorya sa home
   await login("maria@test.com");
   const home = await p.textContent("#panel");
-  ok(["Washing Machine", "Electrician", "Plumber", "Civil Works", "TV Technician", "Computer Technician", "Water Heater Technician", "Cellphone Technician"].every(x => home.includes(x)), "home lists the new categories");
+  ok(["Washing Machine", "Electrician", "Plumber", "Civil Works", "TV Technician", "Laptop/Computer Repair", "Water Heater Technician", "Cellphone Technician"].every(x => home.includes(x)), "home lists the new categories");
   await p.evaluate(() => document.querySelector(".cats").scrollIntoView());
   await shot("svc-2-home-categories");
 
