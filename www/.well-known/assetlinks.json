@@ -1,10 +1,13 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "ph.coolfix.app",
       "sha256_cert_fingerprints": [
+        "88:FE:35:E2:E3:85:F3:53:5D:EF:6D:1D:D6:DF:B3:B6:6E:06:4A:A2:5C:06:89:B6:1D:8F:2D:98:B7:88:42:CE",
         "C0:D1:95:1D:5A:51:47:C8:60:60:75:D9:94:1F:BF:8B:FE:A7:B8:EC:70:08:50:E0:E3:AC:5E:7F:60:EC:4C:1B"
       ]
     }
