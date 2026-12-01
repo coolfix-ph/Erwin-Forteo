@@ -60,8 +60,8 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(d < 1, "customer in Pasig sees Jun less than 1 km away (" + d.toFixed(2) + " km)");
   await p.click(`.cat[data-c="${await p.evaluate(() => CAT.findIndex(c => c.t == "Aircon Cleaning"))}"]`); await p.waitForTimeout(200);
   await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(300);
-  const txt = await p.textContent("#panel"); ok(txt.includes("Pinakamalapit sa'yo") && txt.includes("Jun Bautista"), "Jun shows up as nearest technician for the customer in Pasig");
-  await p.evaluate(() => $("tlh").scrollIntoView({ block: "start" })); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => (autoList()[0] || {}).id == "jun"), "Jun is the nearest technician the app picks for the customer in Pasig");
+  await p.click("#bkgo"); await p.waitForTimeout(300); ok(await p.evaluate(() => VIEW == "pick" && sel.id == "jun"), "I-book ngayon picks Jun");
   await shot("ll-2-cust-near");
 
   ok(!errs.length, "no page errors " + errs.join(" | "));

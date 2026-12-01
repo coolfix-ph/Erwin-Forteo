@@ -36,7 +36,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 2) Customer: bagong kategorya sa home
   await login("maria@test.com");
   const home = await p.textContent("#panel");
-  ok(["Washing Machine", "Electrician", "Plumber", "Civil Works", "TV Technician", "Computer Technician", "Water Heater Technician", "Cellphone Technician"].every(x => home.includes(x)), "home lists the new categories");
+  ok(["Washing Machine", "Electrician", "Plumber", "Civil Works", "TV Technician", "Laptop/Computer Repair", "Water Heater Technician", "Cellphone Technician"].every(x => home.includes(x)), "home lists the new categories");
   await p.evaluate(() => document.querySelector(".cats").scrollIntoView());
   await shot("svc-2-home-categories");
 
@@ -47,15 +47,15 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.fill(".qn", "45"); await p.dispatchEvent(".qn", "change"); await p.waitForTimeout(250);
   ok((await p.textContent("#cart")).includes("₱20,250") && (await p.textContent("#cart")).includes("kada sqm"), "45 sqm of tiles = ₱20,250");
   await shot("svc-3-tiles-sqm");
-  ok((await p.textContent("#panel")).includes("Jun Bautista"), "civil works technician is listed");
-  await p.click("#panel .t"); await p.waitForTimeout(300); await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => autoList().some(t => t.n == "Jun Bautista")), "civil works technician is available");
+  await p.click("#bkgo"); await p.waitForTimeout(300); await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
   const t1 = await p.evaluate(() => __DB.bookings.at(-1)); ok(t1 && t1.items.cart[0].q == 45 && /×45/.test(t1.svc), "booking saved with 45 sqm");
 
   // 4) Cellphone: FRP bypass, kailangan ng proof of ownership
   await p.click("#bh"); await p.waitForTimeout(200); if (await p.isVisible("#cb")) { await p.click("#cb"); await p.waitForTimeout(150) }
   await p.click(`.cat[data-c="${await catIdx("Cellphone Technician")}"]`); await p.waitForTimeout(200);
   const frp = await p.evaluate(() => CAT.find(c => c.t == "Cellphone Technician").g[0][1].findIndex(x => /FRP/.test(x[0])));
-  await p.click(`.sv[data-g="0"][data-x="${frp}"]`); await p.click("#panel .t"); await p.waitForTimeout(300);
+  await p.click(`.sv[data-g="0"][data-x="${frp}"]`); await p.click("#bkgo"); await p.waitForTimeout(300);
   ok(await p.isVisible("#own"), "FRP bypass asks for proof of ownership");
   await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(300);
   ok((await p.textContent("#be")).includes("may-ari"), "cannot book FRP without confirming ownership");

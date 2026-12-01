@@ -92,7 +92,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click('.cat[data-c="0"]'); await p.waitForTimeout(200);
   const cl = await p.textContent("#panel"); ok(cl.includes("Window Type · Inverter") && cl.includes("Window Type · Non-Inverter"), "window type split into inverter and non-inverter");
   await shot("co-8-window-inverter");
-  await p.click('.sv[data-g="1"][data-x="1"]'); await p.click("#panel .t"); await p.waitForTimeout(300);
+  await p.click('.sv[data-g="1"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   await p.click('[data-site="condo"]'); await p.waitForTimeout(150);
   ok((await p.textContent("#sitex")).includes("Sagot ng customer ang parking fee"), "condo shows customer pays parking");
   await p.check('[name=pmo][value=tech]'); await p.waitForTimeout(150);
@@ -115,7 +115,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(done.commission == 310, "no commission on the PMO fee (20% of 1550 = 310, got " + done.commission + ")");
 
   // 8) Repair: 45 araw
-  await login("maria@test.com"); await p.click('.cat[data-c="1"]'); await p.click('.sv[data-g="1"][data-x="0"]'); await p.click("#panel .t"); await p.waitForTimeout(300);
+  await login("maria@test.com"); await p.click('.cat[data-c="1"]'); await p.click('.sv[data-g="1"][data-x="0"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
   await login("ben@test.com");
   for (const s of ["Papunta na", "Dumating na", "Natapos"]) { await p.click(`[data-s="${s}"]`); await p.waitForTimeout(300); if (await p.isVisible("#tmx")) { await p.click("#tmx"); await p.waitForTimeout(200) } }

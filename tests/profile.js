@@ -64,11 +64,11 @@ const ac = (bg, label) => `<svg width="1000" height="750" viewBox="0 0 200 150">
   await p.click("[data-t=find]"); await p.waitForTimeout(400);
   ok(await p.locator("#hav img.av").count() == 1, "customer home shows their profile pic");
   await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.waitForTimeout(200);
-  ok(await p.locator("#panel .t img.av").count() == 1 && (await p.textContent("#panel .t")).includes("8 taon"), "technician list shows photo and years of experience");
-  await p.locator("#panel .t").scrollIntoViewIfNeeded(); await shot("pp-4-tech-list");
-  await p.click("#panel .t"); await p.waitForTimeout(400);
+  // Wala nang listahan; bukas ang profile kapag naka-save o ibu-book ulit ang technician.
+  await p.evaluate(() => pick(TECHS.find(t => t.yx))); await p.waitForTimeout(400);
+  ok(await p.locator("#panel .tph img.av").count() == 1, "technician profile shows photo");
   const pt = await p.textContent("#panel");
-  ok(pt.includes("8 taon ng karanasan") && pt.includes("service center") && pt.includes("Koppel") && pt.includes("Marikina") && await p.locator("#panel .tgal img").count() == 2, "customer sees the technician profile before booking");
+  ok(pt.includes("8 taon ng karanasan") && pt.includes("service center") && pt.includes("Koppel") && pt.includes("Marikina") && await p.locator("#panel .tgal img").count() == 2, "customer sees the technician profile (saved / rebook)");
   await shot("pp-5-customer-sees-tech");
   await p.click("#mg"); await p.waitForTimeout(300); await p.fill("#mi", "Hello po"); await p.click("#sn"); await p.waitForTimeout(300);
   ok(await p.locator(".ch-h img.av").count() == 1, "chat header shows the technician photo");
