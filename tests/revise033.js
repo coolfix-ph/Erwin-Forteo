@@ -55,51 +55,64 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => document.querySelector(".clr").scrollIntoView({ block: "center" })); await shot("rv-1-cust-reminder", false);
   await p.evaluate(() => document.querySelector(".cats").scrollIntoView({ block: "center" })); await shot("rv-2-home-cctv-internet", false);
 
-  // 3) CCTV: kada camera, at pinakamalapit na technician lang
+  // 3) CCTV: kada camera. Walang listahan ng technician; ang app ang pipili ng pinakamalapit.
+  const addCctv = async () => { await p.evaluate(() => { cat = null; home() }); await p.click(`.cat[data-c="${await catIdx("CCTV Technician")}"]`); await p.waitForTimeout(200); await p.click('.sv[data-g="0"][data-x="1"]'); await p.waitForTimeout(200); await p.fill(".qn", "4"); await p.dispatchEvent(".qn", "change"); await p.waitForTimeout(250) };
   await p.click(`.cat[data-c="${await catIdx("CCTV Technician")}"]`); await p.waitForTimeout(200);
   await shot("rv-3-cctv-prices");
-  await p.click('.sv[data-g="0"][data-x="1"]'); await p.waitForTimeout(200);
-  await p.fill(".qn", "4"); await p.dispatchEvent(".qn", "change"); await p.waitForTimeout(250);
+  await p.evaluate(() => { cat = null; home() });
+  await addCctv();
   ok((await p.textContent("#cart")).includes("₱3,200") && (await p.textContent("#cart")).includes("kada camera"), "4 cameras x ₱800 = ₱3,200");
   home = await p.textContent("#panel");
-  ok(home.includes("Pinakamalapit sa'yo") && home.includes("Jun Bautista") && home.includes("Ana Cruz") && !home.includes("Ben Dela Paz") && !home.includes("Rico Santos"), "only nearby CCTV techs (within 10 km) are shown");
-  await p.evaluate(() => $("tlh").scrollIntoView({ block: "start" })); await shot("rv-4-nearest", false);
+  ok(await p.locator("#panel .t").count() == 0 && !/Jun Bautista|Ana Cruz|Rico Santos|Ben Dela Paz/.test(home), "no technician list or names on the customer dashboard");
+  ok(home.includes("Ang app ang pipili ng"), "customer is told the app picks the nearest technician");
+  ok(await p.evaluate(() => [...document.querySelectorAll("#pins text")].length == 0), "map pins show no technician initials");
+  await p.evaluate(() => $("bkgo").scrollIntoView({ block: "center" })); await shot("rv-4-auto-book", false);
+  await p.click("#bkgo"); await p.waitForTimeout(300);
+  let pk = await p.textContent("#panel");
+  ok(await p.evaluate(() => VIEW == "pick" && sel.id == "jun"), "app auto-picks the nearest technician (Jun, 0.2 km)");
+  ok(pk.includes("Pinakamalapit na technician") && !pk.includes("Jun") && !(await p.isVisible("#mg")), "booking form hides the technician's name");
+  await p.evaluate(() => scrollTo(0, 0)); await shot("rv-5-auto-form", false);
+  await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
+  const nb1 = await p.evaluate(() => __DB.bookings.at(-1)); ok(nb1.tech_id == "jun", "booking goes to Jun");
+  ok(!(await p.textContent("#panel")).includes("Jun"), "tracking hides the name while waiting");
 
-  // 4) I-save si Ana, tapos lalabas sa itaas bilang naka-save
-  await p.click('.t[data-i="ana"]'); await p.waitForTimeout(300);
+  // 4) Tumanggi si Jun: susunod na pinakamalapit (Ana) ang pipiliin
+  await p.evaluate(id => sb.from("bookings").update({ status: "Tinanggihan" }).eq("id", id), nb1.id); await p.waitForTimeout(200);
+  await p.evaluate(() => { TRACK = null; CART = []; cat = null; home() }); await addCctv();
+  await p.click("#bkgo"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => sel.id == "ana"), "after Jun declines, the app picks the next nearest (Ana)");
+  await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
+  const nb = await p.evaluate(() => __DB.bookings.at(-1)); ok(nb.tech_id == "ana", "booking goes to Ana");
+
+  // 5) Boses ng customer + i-save si Ana pagkatanggap
+  await p.evaluate(id => sb.from("bookings").update({ status: "Papunta na" }).eq("id", id), nb.id); await p.waitForTimeout(200);
+  ok((await said()).includes("Tinanggap ni CoolGuys ang booking mo."), "customer hears: Tinanggap ni CoolGuys ang booking mo");
+  await p.evaluate(id => { TRACK = TX.find(b => b.id == id); trackView() }, nb.id); await p.waitForTimeout(200);
+  ok((await p.textContent("#panel")).includes("Tingnan ang profile ni Ana"), "name and profile show after the technician accepts");
   await p.click('[data-sv="ana"]'); await p.waitForTimeout(250);
-  ok(await p.evaluate(() => __DB.saved_techs.some(x => x.customer_id == "maria" && x.tech_id == "ana")), "customer saved Ana");
-  ok((await p.textContent('[data-sv="ana"]')).includes("Naka-save"), "heart button shows Naka-save");
-  await p.evaluate(() => scrollTo(0, 0)); await shot("rv-5-save-tech", false);
-  await p.click("#bc"); await p.waitForTimeout(250);
-  ok((await p.textContent("#panel")).includes("Naka-save mong technician"), "saved section shows in tech list");
-  await p.evaluate(() => $("tlh").scrollIntoView({ block: "start" })); await shot("rv-6-saved-on-top", false);
+  ok(await p.evaluate(() => __DB.saved_techs.some(x => x.customer_id == "maria" && x.tech_id == "ana")), "customer saved Ana from the tracking screen");
+  await p.evaluate(() => scrollTo(0, 0)); await shot("rv-6-save-after-accept", false);
+  await p.evaluate(() => sb.from("profiles").update({ lat: 14.6815, lng: 121.0505 }).eq("id", "ana")); await p.waitForTimeout(200);
+  ok((await said()).includes("Malapit na ang technician sa location mo."), "customer hears: Malapit na ang technician");
+  await shot("rv-8-cust-near", false);
+  await p.evaluate(id => sb.from("bookings").update({ status: "Dumating na" }).eq("id", id), nb.id); await p.waitForTimeout(200);
+  ok((await said()).includes("Dumating na ang technician, bess. Labasin mo na."), "customer hears: Dumating na ang technician, bess");
+  await p.evaluate(id => sb.from("bookings").update({ status: "Natapos" }).eq("id", id), nb.id); await p.waitForTimeout(200);
 
-  // 5) Home na walang cart: naka-save, at I-book ulit
-  await p.evaluate(() => { CART = []; cat = null; home() }); await p.waitForTimeout(200);
+  // 6) Home: naka-save at paalala; I-book ulit kay Jun mula sa paalala
+  await p.evaluate(() => { TRACK = null; CART = []; cat = null; home() }); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("I-book ulit"), "home lists saved techs with I-book ulit");
   await p.evaluate(() => document.querySelector(".savd").scrollIntoView({ block: "center" })); await shot("rv-7-home-saved", false);
-
-  // 6) I-book ulit mula sa paalala: parehong serbisyo kay Jun
   await p.click("[data-clb]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => VIEW == "pick" && sel && sel.id == "jun" && CART.length == 1 && CART[0].q == 2 && /Window Non-Inverter 1.0 HP/.test(CART[0].n)), "reminder rebooks the same cleaning with Jun");
   await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
-  const nb = await p.evaluate(() => __DB.bookings.at(-1)); ok(nb.tech_id == "jun" && /Aircon Cleaning/.test(nb.svc), "rebooked cleaning saved");
-
-  // 7) Boses ng customer: tinanggap, malapit na, dumating na
-  await p.evaluate(id => sb.from("bookings").update({ status: "Papunta na" }).eq("id", id), nb.id); await p.waitForTimeout(150);
-  ok((await said()).includes("Tinanggap ni CoolGuys ang booking mo."), "customer hears: Tinanggap ni CoolGuys ang booking mo");
-  await p.evaluate(() => sb.from("profiles").update({ lat: 14.6815, lng: 121.0505 }).eq("id", "jun")); await p.waitForTimeout(150);
-  ok((await said()).includes("Malapit na ang technician sa location mo."), "customer hears: Malapit na ang technician");
-  await shot("rv-8-cust-near", false);
-  await p.evaluate(id => sb.from("bookings").update({ status: "Dumating na" }).eq("id", id), nb.id); await p.waitForTimeout(150);
-  ok((await said()).includes("Dumating na ang technician, bess. Labasin mo na."), "customer hears: Dumating na ang technician, bess");
+  const nb3 = await p.evaluate(() => __DB.bookings.at(-1)); ok(nb3.tech_id == "jun" && /Aircon Cleaning/.test(nb3.svc), "rebooked cleaning saved");
   await p.click("[data-t=me]"); await p.waitForTimeout(200);
   ok((await p.textContent("#auth")).includes("Boses ng alerto"), "customer account has the voice toggle");
   await p.evaluate(() => document.querySelector(".vbox").scrollIntoView({ block: "center" })); await shot("rv-9-cust-account", false);
 
   // 8) Technician: paalala sa customer at boses na umuulit kada 2 minuto
-  await p.evaluate(id => { const x = __DB.bookings.find(b => b.id == id); x.status = "Kinansela" }, nb.id);
+  await p.evaluate(id => { const x = __DB.bookings.find(b => b.id == id); x.status = "Kinansela" }, nb3.id);
   await login("jun@test.com");
   const dash = await p.textContent("#auth");
   ok(dash.includes("kailangan na ulit ipalinis") && dash.includes("Maria Reyes"), "technician sees customers due for cleaning");

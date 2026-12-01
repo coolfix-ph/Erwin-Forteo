@@ -63,7 +63,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click(`.cat[data-c="${await catIdx("Aircon Dismantling")}"]`); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("Split Type 0.8-3 HP") && (await p.textContent("#panel")).includes("₱2,500"), "Aircon Dismantling is its own category");
   await p.click('.sv[data-g="0"][data-x="1"]'); await p.waitForTimeout(200);
-  ok((await p.textContent("#panel")).includes("Jun Bautista") && (await p.textContent("#cart")).includes("NC II lang"), "install technician can do dismantling, NC II only");
+  ok(await p.evaluate(() => autoList().some(t => t.n == "Jun Bautista")) && (await p.textContent("#cart")).includes("NC II lang"), "install technician can do dismantling, NC II only");
   ok((await p.textContent("#cb")).includes("Select service"), "back button says Select service");
   await p.evaluate(() => scrollTo(0, document.querySelector("#cb").getBoundingClientRect().top + scrollY - 200));
   if (SHOTS) { for (let i = 0; i < 12; i++) { await p.screenshot({ path: path.join(SHOTS, `ss-${String(i).padStart(2, "0")}.png`), clip: { x: 0, y: 200 - 30, width: 420, height: 230 } }); await p.waitForTimeout(140) } }

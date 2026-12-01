@@ -32,7 +32,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await shot("qt-1-home-prices", "#panel");
   await p.click(".plist .pl summary"); await p.waitForTimeout(100);
   await p.click('.cat[data-c="0"]'); ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "note also shows inside a category");
-  await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#panel .t"); await p.waitForTimeout(200);
+  await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(200);
 
   // 2) Customer: ipa-quote muna bago mag-book. Kasama na ang mga napiling serbisyo.
   await p.click(".qask summary"); await p.waitForTimeout(100);

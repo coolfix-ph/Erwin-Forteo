@@ -793,7 +793,7 @@ const unreadOf = c => c.m.filter(m => m.f != rk() && m.ts > myRead(c)).length;
 const unreadN = () => USER && USER.role != 'admin' ? CONVS.reduce((n, c) => n + unreadOf(c), 0) : 0;
 // ---------- Notifications ----------
 // Galing sa mga booking mismo ang listahan (walang hiwalay na table). Naka-save sa device kung hanggang kailan nabasa.
-const NMSG = { Tinanggap: b => `Tinanggap ni ${first(b.tech_name)} ang booking mo`, 'Papunta na': b => `Papunta na si ${first(b.tech_name)}`, 'Dumating na': b => `Dumating na si ${first(b.tech_name)}`, Natapos: b => `Tapos na ang trabaho ni ${first(b.tech_name)}`, Tinanggihan: b => `Hindi available si ${first(b.tech_name)}. Pumili ng ibang technician.` };
+const NMSG = { Tinanggap: b => `Tinanggap ni ${first(b.tech_name)} ang booking mo`, 'Papunta na': b => `Papunta na si ${first(b.tech_name)}`, 'Dumating na': b => `Dumating na si ${first(b.tech_name)}`, Natapos: b => `Tapos na ang trabaho ni ${first(b.tech_name)}`, Tinanggihan: b => 'Hindi available ang technician. I-book ulit at hahanap ang app ng iba.' };
 const NKEY = () => 'cf_nread_' + USER.id, tms = x => new Date(x).getTime();
 function notifs() {
   if (!USER || USER.role == 'admin') return [];
@@ -914,8 +914,8 @@ function cartBox(editable) {
   <div class="ci tot big"><span>Tinatayang total</span><b>${fmt(cartSum() + FEE)}</b></div>${editable ? `<p class="mute" style="font-size:12px;margin:4px 0 0">Idadagdag ang Home Service fee at iba pang singil sa susunod na hakbang.</p>` : ''}</div>`;
 }
 function pins() {
-  $("pins").innerHTML = list().map((t, i) => `<g class="pin" tabindex="0" data-i="${esc(t.id)}"><circle cx="${t.x}" cy="${t.y}" r="${sel === t ? 4.4 : 3.4}" fill="var(--orange)" stroke="#fff" stroke-width="1"/><text x="${t.x}" y="${t.y + 1.2}" text-anchor="middle" font-size="3" font-weight="700" fill="#fff">${esc(ini(t.n)[0])}</text></g>`).join("");
-  document.querySelectorAll(".pin").forEach(p => { p.onclick = () => pick(TECHS.find(t => t.id == p.dataset.i)); p.onkeydown = e => { if (e.key == "Enter") p.onclick() } }); if (GL) gpins();
+  $("pins").innerHTML = list().map((t, i) => `<g class="pin" tabindex="0" data-i="${esc(t.id)}"><circle cx="${t.x}" cy="${t.y}" r="${sel === t ? 4.4 : 3.4}" fill="var(--orange)" stroke="#fff" stroke-width="1"/>${USER && USER.role == 'customer' ? '' : `<text x="${t.x}" y="${t.y + 1.2}" text-anchor="middle" font-size="3" font-weight="700" fill="#fff">${esc(ini(t.n)[0])}</text>`}</g>`).join("");
+  if (!USER || USER.role != 'customer') document.querySelectorAll(".pin").forEach(p => { p.onclick = () => pick(TECHS.find(t => t.id == p.dataset.i)); p.onkeydown = e => { if (e.key == "Enter") p.onclick() } }); if (GL) gpins();
 }
 const myBookings = () => TX.filter(x => x.customer_id == USER.id);
 function homeStats() { const s = $("hstats"); if (s) s.innerHTML = statsHtml() }
@@ -949,24 +949,21 @@ function home() {
   if (GL) gClear(); $("route").innerHTML = ""; sel = null;
   pins();
   const L = list(), act = myBookings().filter(x => ACTIVE.includes(x.st)), unr = myBookings().find(x => x.st == 'Natapos' && !x.rating && Date.now() - tms(x.done_at || x.updated_at) < 7 * 864e5), inCart = (c, x) => CART.find(y => y.c == c.k && y.n == x[0]);
-  const tRow = (t, tag) => `<button class="t" data-i="${esc(t.id)}">${avH(t.n, t.av)}<div><b>${esc(t.n)}</b>${tag || ''}${verified(t) ? CERT : ''}${stars(t.id)}<small>${t.yx ? esc(yrs(t.yx)) + ' · ' : ''}${esc(t.s.join(', '))}</small></div><div class="km">${kmTxt(t)}<span class="bkp">I-book</span></div></button>`;
-  // Naka-save muna, tapos ang pinakamalapit lang (hindi na ang buong listahan).
-  const SVL = L.filter(t => isSaved(t.id)), rest = L.filter(t => !isSaved(t.id)), inR = rest.filter(t => hasLoc(t) && dist(t) <= NEARKM).slice(0, NEARN), NR = inR.length ? inR : rest.slice(0, 3);
-  const tl = L.length ? `${SVL.length ? `<p class="gh">❤️ Naka-save mong technician</p>${SVL.map(t => tRow(t, ' <span class="pill sav">Naka-save</span>')).join('')}` : ''}${NR.length ? `<p class="gh">📍 Pinakamalapit sa'yo</p><p class="mute" style="margin:0 0 4px;font-size:13px">${inR.length ? `Mga technician sa loob ng ${NEARKM} km mula sa lokasyon mo` : `Walang technician sa loob ng ${NEARKM} km. Ito ang mga pinakamalapit:`}</p>${NR.map((t, i) => tRow(t, i == 0 ? ' <span class="pill near">Pinakamalapit</span>' : '')).join('')}` : ''}` : `<p class="mute">Wala pang online na technician na kaya ${CART.length > 1 ? 'lahat ng nasa cart mo' : 'ang serbisyong ito'}. ${CART.length > 1 ? 'Subukang hatiin sa dalawang booking, o ' : ''}subukan ulit mamaya.</p>`;
   QBK = null;
-  const hd = `<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox()}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${!cat && !CART.length ? savedBox() : ''}`;
+  const hd = `<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox()}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${!cat ? savedBox() : ''}`;
   let body;
   if (!cat) body = `<h2>${CART.length ? 'Magdagdag pa ng serbisyo' : 'Anong serbisyo ang kailangan mo?'}</h2><div class="cats">${CAT.map((c, i) => `<button class="cat" data-c="${i}"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>`).join("")}</div><p class="mute" style="font-size:13px">Pwedeng magdagdag ng ilang serbisyo sa iisang booking.</p>${priceList()}`;
   else body = `<button class="selsvc" id="cb"><span class="hand" aria-hidden="true">👉</span>Select service</button><h2 style="margin:10px 0 2px">${esc(cat.t)}</h2><p class="mute" style="margin:0 0 4px;font-size:13px">${esc(cat.n)} I-tap ang Add to cart.</p>
  ${cat.g.map((g, gi) => `<p class="gh">${esc(g[0])}</p>${g[1].map((x, xi) => { const c = inCart(cat, x); return `<button class="sv" aria-pressed="${!!c}" data-g="${gi}" data-x="${xi}"><span>${esc(x[0])}${isNC2({ t: cat.t, n: x[0] }) ? ' <small class="nct">NC II lang</small>' : ''}</span><span class="sva"><b>${fmt(x[1])}</b><i>${c ? '✓ ' + c.q : '+ Add to cart'}</i></span></button>` }).join("")}`).join("")}${MATNOTE}`;
-  const tech = CART.length ? `<h3 style="margin:16px 0 4px" id="tlh" tabindex="-1">Pumili ng technician</h3>${cartNC2() ? `<p class="note">Para sa kaligtasan, <b>NC II certified</b> na technician lang ang pwede sa ${esc(CART.filter(isNC2).map(x => x.n).join(', '))}.</p>` : ''}${tl}`
+  // Wala nang listahan ng technician: ang app mismo ang pipili ng pinakamalapit.
+  const AL = autoList(), tech = CART.length ? `${cartNC2() ? `<p class="note">Para sa kaligtasan, <b>NC II certified</b> na technician lang ang pwede sa ${esc(CART.filter(isNC2).map(x => x.n).join(', '))}.</p>` : ''}${AL.length ? `<p class="mute" style="font-size:13px;margin:6px 0 0">📍 Ang app ang pipili ng <b>pinakamalapit na technician</b> sa lugar mo na kaya ang lahat ng nasa cart.</p>` : ''}`
     : cat ? `<h3 style="margin:16px 0 4px">Pumili muna ng serbisyo sa itaas</h3>` : '';
-  const bar = cat && CART.length ? `<div class="cartbar" role="status"><span>${cartN()} sa cart · ${fmt(cartSum() + FEE)}</span><button id="gocart">${L.length ? 'I-book' : 'Tingnan ang cart'}</button></div>` : '';
-  const bkb = CART.length ? (L.length ? `<button class="btn" id="bkgo">I-book ngayon · pumili ng technician</button>` : `<button class="btn" disabled>Walang available na technician ngayon</button><p class="mute" style="font-size:13px;margin:6px 0 0">Nasa cart pa rin ang mga serbisyo mo. Subukan ulit mamaya kapag may naka-online na technician.</p>`) : '';
+  const bar = cat && CART.length ? `<div class="cartbar" role="status"><span>${cartN()} sa cart · ${fmt(cartSum() + FEE)}</span><button id="gocart">${AL.length ? 'I-book' : 'Tingnan ang cart'}</button></div>` : '';
+  const bkb = CART.length ? (AL.length ? `<button class="btn" id="bkgo">I-book ngayon</button>` : `<button class="btn" disabled>Walang available na technician ngayon</button><p class="mute" style="font-size:13px;margin:6px 0 0">Nasa cart pa rin ang mga serbisyo mo. Subukan ulit mamaya kapag may naka-online na technician.</p>`) : '';
   $("panel").innerHTML = hd + body + bar + cartBox(true) + bkb + tech;
-  const goT = () => { const h = $("tlh"); h.scrollIntoView({ behavior: "smooth", block: "start" }); h.focus({ preventScroll: true }) };
+  const goT = () => { const t = AL[0]; if (t) pick(t, true) };
   if ($("bkgo")) $("bkgo").onclick = goT;
-  if ($("gocart")) $("gocart").onclick = () => L.length ? goT() : $("cart").scrollIntoView({ behavior: "smooth", block: "start" });
+  if ($("gocart")) $("gocart").onclick = () => AL.length ? goT() : $("cart").scrollIntoView({ behavior: "smooth", block: "start" });
   if ($("ab")) $("ab").onclick = () => { TRACK = act[0]; trackView() };
   $("hav").onclick = () => { TAB = 'me'; show() };
   if ($("rtb")) $("rtb").onclick = () => { TRACK = unr; trackView() };
@@ -978,11 +975,16 @@ function home() {
   }
   document.querySelectorAll("[data-qn]").forEach(b => b.onchange = () => { const x = CART[b.dataset.qn]; x.q = Math.min(200, Math.max(1, Math.round(+b.value) || 1)); home(); const c = $("cart"); if (c) c.scrollIntoView({ block: "center" }) });
   document.querySelectorAll("[data-cq]").forEach(b => b.onclick = () => { const x = CART[b.dataset.cq]; x.q += +b.dataset.d; if (x.q < 1) CART.splice(b.dataset.cq, 1); home(); const c = $("cart"); if (c) c.scrollIntoView({ block: "nearest" }) });
-  document.querySelectorAll(".t").forEach(c => c.onclick = () => pick(TECHS.find(t => t.id == c.dataset.i)));
   bindQC();
 }
 // ---------- Naka-save na technician (para ma-book ulit) ----------
-let SAVED = [], ALLT = [];
+let SAVED = [], ALLT = [], AUTO = null;
+// Pinakamalapit muna (sa loob ng 10 km). Hindi na isasama ang technician na tumanggi sa customer sa nakaraang 3 oras.
+function autoList() {
+  const no = new Set(myBookings().filter(b => b.st == 'Tinanggihan' && Date.now() - tms(b.updated_at) < 3 * 3600e3).map(b => b.tech_id));
+  const L = list().filter(t => !no.has(t.id)), near = L.filter(t => hasLoc(t) && dist(t) <= NEARKM);
+  return near.length ? near : L;
+}
 const NEARKM = 10, NEARN = 5;
 async function loadSaved() { if (!USER || USER.role != 'customer') return; const { data } = await sb.from('saved_techs').select('tech_id').eq('customer_id', USER.id); SAVED = (data || []).map(r => r.tech_id) }
 const isSaved = id => SAVED.includes(id);
@@ -1000,6 +1002,11 @@ function rebook(t, b) {
   if (!CART.length) { cat = null; home(); $("panel").insertAdjacentHTML("afterbegin", `<p class="note">Pumili muna ng serbisyo, tapos i-book si ${esc(first(t.n))} mula sa "Naka-save mong technician".</p>`); return }
   if (!TECHS.includes(t)) TECHS.push(t);
   pick(t);
+}
+// Profile ng technician sa tracking, kapag tinanggap na niya ang booking.
+function profBox(b) {
+  const t = ALLT.find(x => x.id == b.tech_id) || TECHS.find(x => x.id == b.tech_id && x.br); if (!t) return '';
+  return `<details class="qf tprof"><summary>Tingnan ang profile ni ${esc(first(t.n))}</summary><div class="tph">${avH(t.n, t.av, 'big')}<div><h2 style="margin:0">${esc(t.n)}</h2>${verified(t) ? CERT : ''}${stars(t.id)}</div></div>${techAbout(t)}</details>`;
 }
 function savedBox() {
   const L = savedList(); if (!L.length) return '';
@@ -1125,14 +1132,16 @@ const parkNote = k => k == 'bahay' ? '' : `<p class="note park"><b>Sagot ng cust
 const siteInfo = (b, tech) => !b.site || b.site == 'bahay' ? '' : `<div class="note park"><b>${esc(siteName(b.site))}</b> · Sagot ng customer ang parking fee.${b.pmo && b.pmo != 'wala' ? `<br>PMO permit: <b>${b.pmo == 'tech' ? (tech ? 'ikaw ang kukuha' : 'technician ang kukuha') + ` (+${fmt(b.pmo_fee || PMOFEE)}, kasama na sa presyo)` : (tech ? 'customer ang kukuha' : 'ikaw ang kukuha sa PMO')}</b>` : ''}</div>`;
 const siteBox = () => `<div class="note park sitebox"><b>Nasa condo, subdivision o commercial na lugar ka ba?</b><ul><li><b>Parking fee:</b> sagot ng customer ang parking ng technician kung may bayad ang parking sa condo o establishment.</li><li><b>PMO permit:</b> may mga condo at subdivision na kailangang kumuha ng work permit sa PMO (Property Management Office) bago makapasok ang technician. Ang customer ang kukuha nito. Kung ipapakuha mo sa technician, may dagdag na <b>${fmt(PMOFEE)}</b>.</li></ul></div>`;
 const ocs = o => o.k == 'pct' ? '+' + o.p + '%' : o.k == 'custom' ? 'Custom quotation' : fmt(o.p);
-function pick(t) {
-  setTimeout(() => reviewsInto($("rvw"), t.id, first(t.n)), 0);
+function pick(t, auto) {
+  setTimeout(() => { if (AUTO != t.id) reviewsInto($("rvw"), t.id, first(t.n)) }, 0);
   if (!t) return;
   if (!CART.length) { sel = t; pins(); $("panel").insertAdjacentHTML("afterbegin", `<p class="note">Magdagdag muna ng serbisyo sa cart bago mag-book kay ${esc(first(t.n))}.</p>`); return }
   VIEW = "pick"; sel = t; pins();
   const QQ = QBK && QBK.tech_id == t.id ? QBK : null;
   const au = OC.filter(o => o.a), opt = OC.map((o, i) => o.a ? '' : `<label class="ck"><input type="checkbox" data-oc="${i}"> ${esc(o.n)} <small>${ocs(o)}</small></label>`).join("");
-  $("panel").innerHTML = `<div class="tph">${avH(t.n, t.av, 'big')}<div><h2 style="margin:0">${esc(t.n)}</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${esc(t.s.join(', '))} · ${hasLoc(t) ? dist(t).toFixed(1) + ' km ang layo' : 'hindi pa alam ang eksaktong lokasyon'}</p>${heartBtn(t)}</div></div>${t.online ? '' : `<p class="note">Offline ngayon si ${esc(first(t.n))}. Pumili ng schedule sa ibang oras o araw, at aabisuhan siya.</p>`}${techAbout(t)}
+  if (auto) AUTO = t.id; else if (AUTO != t.id) AUTO = null; auto = AUTO == t.id;
+  const nm = auto ? 'technician' : first(t.n);
+  $("panel").innerHTML = (auto ? `<div class="tph"><div class="av big">🔧</div><div><h2 style="margin:0">Pinakamalapit na technician</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${hasLoc(t) ? dist(t).toFixed(1) + ' km mula sa lokasyon mo · ~' + eta(t) + ' min' : 'malapit sa lugar mo'}</p></div></div><p class="note">Ang app ang pumili ng pinakamalapit na technician na kaya ang serbisyo mo. Makikita mo ang pangalan at profile niya kapag tinanggap na niya ang booking.</p>` : `<div class="tph">${avH(t.n, t.av, 'big')}<div><h2 style="margin:0">${esc(t.n)}</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${esc(t.s.join(', '))} · ${hasLoc(t) ? dist(t).toFixed(1) + ' km ang layo' : 'hindi pa alam ang eksaktong lokasyon'}</p>${heartBtn(t)}</div></div>${t.online ? '' : `<p class="note">Offline ngayon si ${esc(first(t.n))}. Pumili ng schedule sa ibang oras o araw, at aabisuhan siya.</p>`}${techAbout(t)}`) + `
  ${QQ ? '' : cartBox(false)}
  ${QQ ? `<div class="note wty"><b>Inaprubahang quotation ni ${esc(first(t.n))}</b>${QQ.lines && QQ.lines.length ? qLinesHtml(QQ.lines, true) : `<p style="margin:4px 0">${esc(QQ.svc)}</p>`}<span style="font-size:13px">Ito ang opisyal na presyo ng serbisyo sa booking na ito.</span></div>` : opt ? `<p class="gh">Dagdag na singil (kung kailangan)</p>${opt}` : ''}
  <label class="mute" style="display:block;margin-top:10px">Address<input id="ad" value="${esc(USER.addr || '')}" placeholder="Bahay/Unit, Kalye, Brgy., Lungsod"></label>${LF || GM ? `<button class="chip adb" id="adm" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg>Piliin sa mapa ang eksaktong lugar</button>` : ''}
@@ -1147,8 +1156,8 @@ function pick(t) {
  ${CART.some(x => /FRP/i.test(x.n)) ? `<div class="note park"><b>Proof of ownership (FRP / Google account bypass)</b><br>Gagawin lang ito kung ikaw ang may-ari ng cellphone. Ipakita sa technician ang resibo o box na tugma ang IMEI, at valid ID.<label class="ck" style="border:0"><input type="checkbox" id="own"> Ako ang may-ari ng cellphone at ipapakita ko ang proof of ownership.</label></div>` : ''}
  <p class="note wty">May warranty ang trabahong naka-book at nabayaran ayon sa app: <b>${WCLEAN} araw sa cleaning</b> at <b>${WREPAIR} araw sa repair</b>. Huwag makipag-deal sa labas ng app para protektado ka.</p>
  <p class="err" id="be" role="alert"></p>
- <button class="btn" id="bk">${QQ ? `I-book sa napagkasunduang ${fmt(QQ.price)}` : `I-book si ${esc(first(t.n))}`}</button>${QQ ? '' : `<details class="qf qask"><summary>Ipa-quote muna kay ${esc(first(t.n))} (custom na presyo)</summary><p class="mute" style="font-size:13px;margin:0 0 6px">Para sa espesyal na trabaho o kung gusto mong tumawad. Kasama na sa request ang mga serbisyong pinili mo, at si ${esc(first(t.n))} ang magbabawas o mag-aapruba ng presyo. Kapag nagkasundo kayo, saka ka mag-book sa presyong iyon.</p><p class="gh">Mga serbisyong ipapa-quote</p><div id="qlist"></div><label>Karagdagang comment (opsyonal)<textarea id="qnote" maxlength="500" rows="3" placeholder="hal. May tagas ang isang unit. Pwede po bang tawaran?"></textarea></label><p class="err" id="qe" role="alert"></p><button class="btn alt" id="qask" type="button">Ipadala ang request ng quotation</button></details>`}<div id="rvw"></div>
- <button class="btn alt" id="mg">Mag-message kay ${esc(first(t.n))}</button>
+ <button class="btn" id="bk">${QQ ? `I-book sa napagkasunduang ${fmt(QQ.price)}` : auto ? 'I-book ngayon' : `I-book si ${esc(first(t.n))}`}</button>${QQ ? '' : `<details class="qf qask"><summary>Ipa-quote muna ${auto ? 'sa technician' : 'kay ' + esc(first(t.n))} (custom na presyo)</summary><p class="mute" style="font-size:13px;margin:0 0 6px">Para sa espesyal na trabaho o kung gusto mong tumawad. Kasama na sa request ang mga serbisyong pinili mo, at ${auto ? 'ang technician' : 'si ' + esc(first(t.n))} ang magbabawas o mag-aapruba ng presyo. Kapag nagkasundo kayo, saka ka mag-book sa presyong iyon.</p><p class="gh">Mga serbisyong ipapa-quote</p><div id="qlist"></div><label>Karagdagang comment (opsyonal)<textarea id="qnote" maxlength="500" rows="3" placeholder="hal. May tagas ang isang unit. Pwede po bang tawaran?"></textarea></label><p class="err" id="qe" role="alert"></p><button class="btn alt" id="qask" type="button">Ipadala ang request ng quotation</button></details>`}<div id="rvw"></div>
+ ${auto ? '' : `<button class="btn alt" id="mg">Mag-message kay ${esc(first(t.n))}</button>`}
  <button class="btn alt" id="bc">Bumalik at baguhin ang cart</button>`;
   const on = i => OC[i].a || !!document.querySelector(`[data-oc="${i}"]:checked`);
   // Mga linya ng quotation: bawat serbisyo sa cart at bawat singil na naka-check, may presyo ayon sa rate guide.
@@ -1179,13 +1188,13 @@ function pick(t) {
   const drawSched = () => {
     if (VIEW != "pick" || !$("sc")) return;
     const today = SK == dkey(new Date()), sl = slotsOf(SK);
-    $("sc").innerHTML = calGrid(SK, d => ({ off: dayOff(d) })) + `<p class="mute" style="margin:8px 0 4px;font-size:14px">${dlabel(kdate(SK))}</p><div class="slots">${today ? `<button type="button" class="chip" data-tm="now" aria-pressed="${ST == 'now'}">Ngayon na (~${eta(t)} min)</button>` : ''}${sl.map(m => `<button type="button" class="chip" data-tm="${m}" aria-pressed="${ST == m}" ${slotOk(m, BUSY) ? '' : 'disabled'}>${tlabel(m)}</button>`).join('')}</div>${today && !sl.some(m => slotOk(m, BUSY)) ? `<p class="mute" style="font-size:13px;margin:4px 0 0">Wala nang bakanteng oras ngayong araw. Pumili ng ibang petsa sa kalendaryo para mag-schedule.</p>` : ''}<p class="mute" style="font-size:13px;margin:6px 0 0" id="scw">${ST == 'now' ? `Pupunta agad si ${esc(first(t.n))} kapag tinanggap niya.` : `Naka-schedule: <b>${schedLabel(ST)}</b>`}</p>`;
+    $("sc").innerHTML = calGrid(SK, d => ({ off: dayOff(d) })) + `<p class="mute" style="margin:8px 0 4px;font-size:14px">${dlabel(kdate(SK))}</p><div class="slots">${today ? `<button type="button" class="chip" data-tm="now" aria-pressed="${ST == 'now'}">Ngayon na (~${eta(t)} min)</button>` : ''}${sl.map(m => `<button type="button" class="chip" data-tm="${m}" aria-pressed="${ST == m}" ${slotOk(m, BUSY) ? '' : 'disabled'}>${tlabel(m)}</button>`).join('')}</div>${today && !sl.some(m => slotOk(m, BUSY)) ? `<p class="mute" style="font-size:13px;margin:4px 0 0">Wala nang bakanteng oras ngayong araw. Pumili ng ibang petsa sa kalendaryo para mag-schedule.</p>` : ''}<p class="mute" style="font-size:13px;margin:6px 0 0" id="scw">${ST == 'now' ? `Pupunta agad ${auto ? 'ang technician' : 'si ' + esc(nm)} kapag tinanggap niya.` : `Naka-schedule: <b>${schedLabel(ST)}</b>`}</p>`;
     $("sc").querySelectorAll("[data-day]").forEach(b => b.onclick = () => { SK = b.dataset.day; ST = SK == dkey(new Date()) ? 'now' : (slotsOf(SK).find(m => slotOk(m, BUSY)) || null); drawSched() });
     $("sc").querySelectorAll("[data-tm]").forEach(b => b.onclick = () => { ST = b.dataset.tm == 'now' ? 'now' : +b.dataset.tm; drawSched() });
   };
   drawSched();
   if (sb.rpc) sb.rpc("tech_busy", { t: t.id }).then(({ data }) => { BUSY = (data || []).map(x => new Date(typeof x == 'object' && x ? x.tech_busy : x).getTime()).filter(x => x); if (ST != 'now' && ST && !slotOk(ST, BUSY)) ST = null; drawSched() });
-  $("bc").onclick = home; $("mg").onclick = () => openChat(t); bindSaved($("panel"));
+  $("bc").onclick = home; if ($("mg")) $("mg").onclick = () => openChat(t); bindSaved($("panel"));
   if ($("qask")) $("qask").onclick = async () => {
     const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n), svc = CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), note = $("qnote").value.trim();
     busy("qask", true);
@@ -1195,7 +1204,7 @@ function pick(t) {
     // Ipadala rin sa chat para makapag-usap agad sila.
     await qChat(USER.id, t.id, USER.name, t.n, 'c', `📋 Request ng quotation #${qid}\n${lines.map(l => `• ${l.n} · ${l.p ? fmt(l.p) : 'custom'}`).join('\n')}\nTantiya: ${fmt(tot)}${note ? '\n\nComment: ' + note : ''}`);
     CART = []; cat = null; await loadQ(); home();
-    $("panel").insertAdjacentHTML("afterbegin", `<p class="note wty" role="status">Naipadala ang request mo kay ${esc(first(t.n))}. Sasabihan ka namin kapag may presyo na.</p>`);
+    $("panel").insertAdjacentHTML("afterbegin", `<p class="note wty" role="status">Naipadala ang request mo ${auto ? 'sa technician' : 'kay ' + esc(nm)}. Sasabihan ka namin kapag may presyo na.</p>`);
   };
   if ($("adm")) $("adm").onclick = () => addressPicker(C, v => { if (!v) return; $("ad").value = v.text; C = { lat: v.lat, lng: v.lng }; CK = true; TECHS.forEach(place); if (GL) mapMe() });
   $("bk").onclick = async () => {
@@ -1227,12 +1236,13 @@ function trackView() {
   if (GL) gtrack(t, b);
   const stage = { "Bago": 0, "Tinanggap": 1, "Papunta na": 2, "Dumating na": 3, "Natapos": 4 }[b.st];
   const big = b.st == "Bago" ? "Naghihintay…" : b.st == "Tinanggap" ? "Naka-schedule" : b.st == "Papunta na" ? `~${eta(t)} min` : b.st == "Dumating na" ? "Dumating na!" : b.st == "Natapos" ? "Tapos na!" : b.st;
-  const sub = b.st == "Tinanggap" ? `Darating si ${esc(first(b.tech_name))} sa ${esc(bWhen(b))}` : b.st == "Papunta na" ? `${dist(t).toFixed(1)} km ang layo` : b.st == "Tinanggihan" ? "Hindi available ang technician. Pumili ng iba." : b.st == "Kinansela" ? "Kinansela ang booking na ito." : "";
-  $("panel").innerHTML = `<h2>Booking ${esc(b.code || '')} · ${esc(first(b.tech_name))}</h2>
- <p class="mute" style="margin:0 0 12px">${esc(b.svc)} · ${esc(b.address)}</p>
+  const sub = b.st == "Tinanggap" ? `Darating si ${esc(first(b.tech_name))} sa ${esc(bWhen(b))}` : b.st == "Papunta na" ? `${dist(t).toFixed(1)} km ang layo` : b.st == "Tinanggihan" ? "Hindi available ang technician. I-book ulit at hahanap ang app ng ibang malapit." : b.st == "Kinansela" ? "Kinansela ang booking na ito." : "";
+  setTimeout(() => { bindSaved($("panel")); fillCerts() }, 0);
+  $("panel").innerHTML = `<h2>Booking ${esc(b.code || '')} · ${['Bago', 'Tinanggihan'].includes(b.st) ? 'Pinakamalapit na technician' : esc(first(b.tech_name))}</h2>
+ <p class="mute" style="margin:0 0 12px">${esc(b.svc)} · ${esc(b.address)}</p>${['Tinanggap', 'Papunta na', 'Dumating na', 'Natapos'].includes(b.st) ? heartBtn(t) + profBox(b) : ''}
  <div class="eta">${big}</div><div class="mute">${sub}</div>
  ${stage != null ? `<ul class="steps">${STEPS.map((s, i) => `<li class="${i <= stage ? 'on' : ''}">${s}</li>`).join('')}</ul>` : ''}
- ${quoteCard(b)}${ACTIVE.includes(b.st) && b.q_status != 'hinihintay' ? `<p class="mute" style="font-size:13px;margin:8px 0">Gusto mong tumawad o humingi muna ng quotation? <button class="chip" id="tw">I-message si ${esc(first(b.tech_name))}</button></p>` : ''}${ACTIVE.includes(b.st) ? pushBox() : ''}${b.cust_note ? `<p class="note">Problema: ${esc(b.cust_note)}</p>` : ''}
+ ${quoteCard(b)}${ACTIVE.includes(b.st) && b.st != 'Bago' && b.q_status != 'hinihintay' ? `<p class="mute" style="font-size:13px;margin:8px 0">Gusto mong tumawad o humingi muna ng quotation? <button class="chip" id="tw">I-message si ${esc(first(b.tech_name))}</button></p>` : ''}${ACTIVE.includes(b.st) ? pushBox() : ''}${b.cust_note ? `<p class="note">Problema: ${esc(b.cust_note)}</p>` : ''}
  ${bWhen(b) ? `<div class="row"><span class="mute">Schedule</span><b>${esc(bWhen(b))}</b></div>` : ''}${SRS[b.id] ? `<div class="note wty srn"><b>Service report mula kay ${esc(first(b.tech_name))}</b><span>Nakita, ginawa, parts at mga litrato ng trabaho.</span><button class="btn" id="srv">Tingnan ang service report</button></div>` : ''}${bill(b)}${siteInfo(b)}
  ${b.st == 'Natapos' ? doneBox(b) : `<p class="mute" style="font-size:13px;margin:4px 0 0">Bayad: <b>cash o GCash sa technician</b> pagkatapos ng trabaho. Ang halagang nasa app lang ang babayaran mo.</p>`}
  <button class="btn${b.q_status == 'hinihintay' ? ' alt' : ''}" id="tc">Mag-message sa technician</button>
@@ -2137,7 +2147,7 @@ function gpins() {
   if (LF) return lpins();
   gmk.forEach(m => m.setMap(null)); gmk = [];
   const b = new google.maps.LatLngBounds(C);
-  list().forEach(t => { const p = tpos(t); b.extend(p); const m = new google.maps.Marker({ position: p, map: gmap, title: t.n, icon: techIcon(sel === t), zIndex: sel === t ? 3 : 2 }); m.addListener('click', () => pick(t)); gmk.push(m) });
+  list().forEach(t => { const p = tpos(t); b.extend(p); const cu = USER && USER.role == 'customer', m = new google.maps.Marker({ position: p, map: gmap, title: cu ? 'Technician' : t.n, icon: techIcon(sel === t), zIndex: sel === t ? 3 : 2 }); if (!cu) m.addListener('click', () => pick(t)); gmk.push(m) });
   if (sel) gmap.panTo(tpos(sel)); else gmap.fitBounds(b, 40);
 }
 function gClear() { GT++; if (LF) { lrt.forEach(x => x.remove()); lrt = []; return } gRt.forEach(x => x.setMap(null)); gRt = [] }
@@ -2175,7 +2185,7 @@ function initLM() {
 function lpins() {
   lmap.invalidateSize(); lmk.forEach(m => m.remove()); lmk = [];
   const pts = [[C.lat, C.lng]];
-  list().forEach(t => { const p = tpos(t); pts.push([p.lat, p.lng]); const m = window.L.marker(p, { icon: ltech(sel === t), title: t.n, keyboard: true }).addTo(lmap); m.on('click', () => pick(t)); lmk.push(m) });
+  list().forEach(t => { const p = tpos(t); pts.push([p.lat, p.lng]); const cu = USER && USER.role == 'customer', m = window.L.marker(p, { icon: ltech(sel === t), title: cu ? 'Technician' : t.n, keyboard: !cu }).addTo(lmap); if (!cu) m.on('click', () => pick(t)); lmk.push(m) });
   if (sel) lmap.panTo(tpos(sel)); else if (pts.length > 1) lmap.fitBounds(pts, { padding: [40, 40], maxZoom: 16 }); else lmap.setView(C, 15);
 }
 function ltrack(t, b) {

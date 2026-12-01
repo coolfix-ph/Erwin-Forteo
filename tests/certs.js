@@ -45,7 +45,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   ok(leo && leo.doc_status == "aprubado" && !leo.cert_type && Object.keys(leo.docs).join() == "vid", "technician can register with valid ID only, and is approved automatically");
   await p.click("#lo"); await p.waitForTimeout(300);
   const certs = () => p.evaluate(() => __DB.tech_certs.filter(c => c.tech_id == "rodel").map(c => ({ ...c })));
-  const badge = async name => (await p.locator("#panel .t", { hasText: name }).locator(".cert").count()) > 0;
+  const badge = async name => p.evaluate(n => { const t = TECHS.find(x => x.n.includes(n)); return !!t && verified(t) }, name);
 
   // 1) Technician: ipakita ang NC II mula sa sign-up, at magdagdag ng training certificate
   await login("rodel");
@@ -68,8 +68,9 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   await login("maria");
   await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200);
   ok(await badge("Rodel") && await badge("Jun") && !(await badge("Ben")), "badge: NC II holder and training-cert holder yes, no certificate no");
+  await p.evaluate(() => pick(TECHS.find(x => x.n.includes("Rodel")))); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("Certified and Verified Technician"), "badge reads Certified and Verified Technician");
-  await p.locator("#panel .t", { hasText: "Rodel" }).click(); await p.waitForTimeout(400); ok(!(await p.locator("#panel .tcrt").count()), "customer does not see pending certificates");
+  await p.evaluate(() => pick(TECHS.find(x => x.n.includes("Rodel")))); await p.waitForTimeout(400); ok(!(await p.locator("#panel .tcrt").count()), "customer does not see pending certificates");
 
   // 3) Admin: aprubahan ang dalawa, tanggihan ang malabo
   await login("admin"); await p.click("[data-t=rq]"); await p.waitForTimeout(400);
@@ -86,8 +87,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   // 4) Customer: nakikita ang aprubadong certificate na may Verified
   await login("maria");
   await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
-  await p.locator("#panel .t").first().scrollIntoViewIfNeeded(); await shot("cert-3-customer-list");
-  await p.locator("#panel .t", { hasText: "Rodel" }).click(); await p.waitForTimeout(600);
+  await p.evaluate(() => pick(TECHS.find(x => x.n.includes("Rodel")))); await p.waitForTimeout(600);
   const pt = await p.textContent("#panel");
   ok(await p.locator("#panel .tph .cert").count() == 1 && await p.locator("#panel .tcrt").count() == 2 && pt.includes("Verified ng CoolFix") && pt.includes("Carrier Philippines") && !pt.includes("Aircon Cleaning Seminar"), "customer sees only approved certificates, marked Verified");
   ok(await p.locator("#panel .tcrt a.tci[href] img").count() == 2, "customer can open each certificate");
@@ -129,7 +129,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   ok(!(await p.locator(".rqall").count()), "nothing left waiting after Aprubahan lahat");
   await login("maria"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
   ok(!(await badge("Leo")), "technician with only ID / NBI / Brgy has no Certified badge");
-  await p.locator("#panel .t", { hasText: "Leo" }).click(); await p.waitForTimeout(400);
+  await p.evaluate(() => pick(TECHS.find(x => x.n.includes("Leo")))); await p.waitForTimeout(400);
   ok(!(await p.locator("#panel .tcrt").count()) && !(await p.textContent("#panel")).includes("NBI"), "customer never sees NBI or Barangay Clearance");
   ok(errs.length == 0, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
