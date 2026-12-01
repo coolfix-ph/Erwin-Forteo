@@ -53,6 +53,7 @@ h2{margin:0 0 6px;font-size:18px}
 .row{display:flex;justify-content:space-between;gap:8px;padding:5px 0}
 select,input{font:inherit;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 .pin{cursor:pointer}
+.selsvc{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:99px;padding:10px 18px 10px 14px;background:var(--orange);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 0 0 0 rgba(47,127,224,.55);animation:selp 1.6s ease-out infinite}.selsvc .hand{display:inline-block;font-size:20px;animation:hnd .9s ease-in-out infinite}@keyframes selp{0%{box-shadow:0 0 0 0 rgba(47,127,224,.55)}70%{box-shadow:0 0 0 12px rgba(47,127,224,0)}100%{box-shadow:0 0 0 0 rgba(47,127,224,0)}}@keyframes hnd{0%,100%{transform:translateX(0)}50%{transform:translateX(6px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @keyframes pulse{0%{r:8;opacity:.6}100%{r:26;opacity:0}}
 [hidden]{display:none!important}
@@ -299,7 +300,7 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 <script src="config.js?v=20261128-5"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261201-3"></script>
+<script src="app.js?v=20261201-4"></script>
 <script src="pwa.js?v=20261128-5"></script>
 </body>
 </html>
