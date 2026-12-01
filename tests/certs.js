@@ -16,7 +16,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   const nc2 = (await art(b, certSvg("Refrigeration and Airconditioning Servicing NC II", "TESDA"), 1100, 780)).toString("base64");
   const training = { name: "carrier.png", mimeType: "image/png", buffer: await art(b, certSvg("Inverter Aircon Installation and Troubleshooting", "Carrier Philippines"), 1100, 780) };
   const bad = { name: "malabo.png", mimeType: "image/png", buffer: await art(b, `<svg width="600" height="400"><rect width="600" height="400" fill="#ddd"/></svg>`, 600, 400) };
-  await ctx.addInitScript(() => { localStorage.setItem("cf_terms", "2026-11-27"); localStorage.setItem("cf_loc", "1") });
+  await ctx.addInitScript(() => { localStorage.setItem("cf_terms", "2026-11-27"); localStorage.setItem("cf_pwa_x", Date.now()); localStorage.setItem("cf_loc", "1") });
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8") }));
   await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   await p.goto(url); await p.waitForTimeout(300);
