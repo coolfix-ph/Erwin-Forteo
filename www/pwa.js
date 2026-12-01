@@ -32,7 +32,7 @@
   if (standalone) { logInstall("open"); return } // naka-install na
   const mac = /Macintosh/.test(ua) && !ios;
   const inapp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|; wv\)/i.test(ua);
-  const KEY = "cf_pwa_x", DAYS = 7;
+  const KEY = "cf_pwa_x", DAYS = 3;
   const snoozed = () => { const t = +localStorage.getItem(KEY) || 0; return Date.now() - t < DAYS * 864e5 };
   let deferred = null, bar = null;
 
@@ -68,16 +68,18 @@
   function show() {
     if (bar || snoozed()) return;
     bar = D.createElement("div"); bar.className = "pwa"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "I-install ang app");
-    bar.innerHTML = `<img src="img/icons/icon-192.png" alt="" width="44" height="44"><div class="pwt"><b>I-install ang CoolFix app</b><small>Libre. Bukas agad mula sa home screen mo.</small></div><button class="pwi" id="pwi" type="button">I-install</button><button class="pwx" id="pwx" type="button" aria-label="Isara">✕</button>`;
+    bar.innerHTML = `<div class="pwr"><img src="img/icons/icon-192.png" alt="" width="52" height="52"><div class="pwt"><b>I-download ang CoolFix app</b><small>Libre, para sa customer at technician. Bukas agad mula sa home screen, at may notification sa bagong booking at mensahe.</small></div></div><div class="pwb"><button class="pwi" id="pwi" type="button">${DL}I-download ang app</button><button class="pwx" id="pwx" type="button">Skip</button></div>`;
     D.body.appendChild(bar);
     bar.querySelector("#pwi").onclick = install;
     bar.querySelector("#pwx").onclick = () => hide(true);
   }
 
-  W.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; setTimeout(show, 1500) });
+  W.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; setTimeout(show, 300) });
   W.addEventListener("appinstalled", () => { deferred = null; hide(true) });
   // iPhone at in-app browser: walang beforeinstallprompt, kaya instructions ang ipapakita
-  if (ios || (android && inapp)) W.addEventListener("load", () => setTimeout(show, 4000));
+  // Banner na nakikita agad sa lahat (customer at technician), may Skip. Kung walang install prompt, instructions ang ipapakita.
+  const early = () => setTimeout(show, 1200);
+  if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", early); else early();
   // Laging nakikitang "I-download ang app" na button sa header
   const DL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>';
   function addBtn() {

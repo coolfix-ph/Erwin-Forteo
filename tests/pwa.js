@@ -27,7 +27,7 @@ async function ctxFor(b, dev) {
   const man = await p.evaluate(async () => (await fetch("manifest.webmanifest")).json());
   ok(man.display == "standalone" && man.icons.length == 3, "manifest loads");
   for (const i of man.icons) ok((await p.evaluate(async s => (await fetch(s)).ok, i.src)), "icon " + i.src);
-  ok(!(await p.$(".pwa")), "no banner before beforeinstallprompt");
+  await p.waitForTimeout(1300); ok(await p.$(".pwa") && (await p.textContent(".pwa")).includes("Skip"), "download banner shows right away, with Skip");
   await p.evaluate(() => { const e = new Event("beforeinstallprompt"); e.prompt = () => { window.__prompted = 1 }; e.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(e) });
   await p.waitForTimeout(1800); ok(await p.$(".pwa"), "Android banner shows");
     await p.click("#pwi"); await p.waitForTimeout(200); ok(await p.evaluate(() => window.__prompted) && !(await p.$(".pwa")), "I-install opens Chrome install prompt");
