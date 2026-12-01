@@ -33,7 +33,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await login("rodel"); await p.click(".wmini"); await p.waitForTimeout(200);
   ok(await p.isVisible("#pas") && await p.isVisible("#tps"), "when on: online payment and manual GCash both show");
   await shot("pm-1-tech-wallet");
-  await p.fill("#pa", "50"); await p.click("#pas"); ok((await p.textContent("#pae")).includes("₱100"), "online top-up needs at least ₱100");
+  await p.fill("#pa", "50"); await p.click("#pas"); ok((await p.textContent("#pae")).includes("₱500"), "online top-up needs at least ₱500");
   await p.click('[data-pa="500"]'); await p.click("#pas"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => location.hash) == "#paymongo-500", "opens the PayMongo checkout for ₱500");
   ok(await p.evaluate(() => __INVOKED[0] == "xendit-checkout" && __INVOKED[1].amt == 500), "asks the server to make the checkout (no key in the app)");
