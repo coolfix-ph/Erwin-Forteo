@@ -1448,7 +1448,7 @@ function techDash() {
     : `<div class="jb doc ${ds}"><b>${noId && ds != "kulang" ? "Kailangan na rin ng Valid ID" : ds == "aprubado" ? "Palitan ang dokumento" : ds == "sinusuri" ? "Sinusuri na ng admin ang dokumento mo" : ds == "tinanggihan" ? "Hindi naaprubahan ang dokumento mo" : "Kailangan ng dokumento bago makatanggap ng booking"}</b>
     <p class="mute" style="margin:4px 0">${noId && ds != "kulang" ? `Bagong requirement ang valid ID para sa lahat ng technician. I-upload ito sa ibaba.${ds == "aprubado" ? " Susuriin ulit ito ng admin, kaya hindi ka muna makakapag-online hangga't hindi naaaprubahan." : ""}` : ds == "sinusuri" && !RE ? `${ctName(u.cert_type)} · ${REQ ? "Makakapag-online ka kapag naaprubahan na ng admin." : "Pwede ka nang mag-online habang sinusuri."}` : ds == "tinanggihan" ? `Dahilan: ${esc(u.doc_note || "—")}. Mag-upload ulit ng malinaw na kopya.` : ds == "aprubado" ? "Kapag nagpalit ka, susuriin ulit ito ng admin at hindi ka muna makakapag-online." : "I-upload ang valid ID mo. Kung may NC II o training certificate ka, i-upload din para sa Certified and Verified Technician badge."}</p>
     ${form ? `<div id="dz"></div><p class="err" id="dze" role="alert"></p><button class="btn" id="dsub">I-submit ang dokumento</button>${RE ? `<button class="btn alt" id="dcx">Huwag na</button>` : ""}` : `<button class="chip" id="reup">Palitan ang dokumento</button>`}</div>`;
-  A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2>${qBoxT(u)}<p class="mute" style="margin:0">${esc((u.services || []).map(svl).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. I-tap para mag-offline." : lock ? (!dlock ? `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.` : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>${pushBox()}${voiceBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div>${techCleanBox()}${srBox(J)}${earnBox(J)}<div id="myrv"></div>${commBox(u)}${acctBox()}<p class="err" id="pe" role="alert"></p></div>`;
+  A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2>${qBoxT(u)}<p class="mute" style="margin:0">${esc((u.services || []).map(svl).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. Sumusunod sa iyo ang lokasyon mo habang bukas ang app. I-tap para mag-offline." : lock ? (!dlock ? `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.` : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>${pushBox()}${voiceBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div>${techCleanBox()}${srBox(J)}${earnBox(J)}<div id="myrv"></div>${commBox(u)}${acctBox()}<p class="err" id="pe" role="alert"></p></div>`;
   if ($("dz")) { if (!CT) CT = u.cert_type || null; mountDocs($("dz")) }
   bindCertBox();
   if ($("reup")) $("reup").onclick = () => { RE = true; techDash() };
@@ -1467,7 +1467,7 @@ function techDash() {
     if (upd.online) { const sm = $("ol").querySelector("small"); if (sm) sm.textContent = "Kinukuha ang lokasyon mo…"; const p = await getLoc(); if (p) { upd.lat = p.lat; upd.lng = p.lng } else $("de").textContent = "Hindi makuha ang lokasyon mo. Payagan ang location para mas tama ang layo na makikita ng customer." }
     const { data, error } = await sb.from("profiles").update(upd).eq("id", u.id).select(PUB).single();
     if (error) { busy("ol", false); $("de").textContent = "Hindi na-update: " + error.message; return }
-    USER = { ...USER, ...data }; techDash();
+    USER = { ...USER, ...data }; if (upd.lat != null) { lastPos = { lat: upd.lat, lng: upd.lng }; lastLoc = Date.now() } syncWatch(); techDash();
     if (USER.online) { const k = techPending(); if (k) nag(k) } else stopNag();
   };
   A.querySelectorAll("[data-gowl]").forEach(b => b.onclick = () => { TAB = 'wl'; show() });
@@ -1624,17 +1624,26 @@ function walletView() {
   };
 }
 
-// While on the way to a customer, share the technician's live location.
+// Share the technician's live location while Online or on the way to a customer.
+// On the way: every 15 s. Online and waiting: whenever they move 100 m or more (at most every 30 s).
+let lastPos = null;
 function syncWatch() {
-  const going = myJobs().some(x => x.st == 'Papunta na');
-  if (going && watchId == null && navigator.geolocation) {
-    watchId = navigator.geolocation.watchPosition(p => {
-      if (Date.now() - lastLoc < 15000) return; lastLoc = Date.now();
-      sb.from("profiles").update({ lat: p.coords.latitude, lng: p.coords.longitude }).eq("id", USER.id).then(() => { });
-    }, () => { }, { enableHighAccuracy: true, maximumAge: 10000 });
-  } else if (!going) stopWatch();
+  const on = USER && USER.role == 'technician' && (USER.online || myJobs().some(x => x.st == 'Papunta na'));
+  if (on && watchId == null && navigator.geolocation) watchId = navigator.geolocation.watchPosition(sendLoc, () => { }, { enableHighAccuracy: true, maximumAge: 10000 });
+  else if (!on) stopWatch();
 }
-function stopWatch() { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null }
+let locT = null;
+function sendLoc(p) {
+  clearTimeout(locT); locT = null;
+  if (!USER || USER.role != 'technician' || watchId == null) return;
+  const c = { lat: p.coords.latitude, lng: p.coords.longitude }, going = myJobs().some(x => x.st == 'Papunta na'), wait = (going ? 15000 : 30000) - (Date.now() - lastLoc);
+  if (lastPos && hv(lastPos, c) < (going ? 0.01 : 0.1)) return;
+  // Too soon after the last save: save this spot once the wait is over, even if the phone stops moving.
+  if (lastPos && wait > 0) { locT = setTimeout(() => sendLoc(p), wait); return }
+  lastLoc = Date.now(); lastPos = c; USER.lat = c.lat; USER.lng = c.lng;
+  sb.from("profiles").update(c).eq("id", USER.id).then(() => { });
+}
+function stopWatch() { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; lastPos = null; clearTimeout(locT); locT = null }
 
 // ---------- Chat ----------
 function mine() { return CONVS.filter(c => c.m.length).sort((a, b) => (b.m.at(-1)?.ts || 0) - (a.m.at(-1)?.ts || 0)) }
