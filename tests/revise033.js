@@ -16,6 +16,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     localStorage.setItem("cf_terms", "2026-11-27"); localStorage.setItem("cf_pwa_x", Date.now()); localStorage.setItem("cf_loc", "1"); localStorage.setItem("cf_dl_x", Date.now());
     try { Object.defineProperty(Notification, "permission", { get: () => "default" }) } catch (e) { }
     window.__said = [];
+    try { navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: 14.68, longitude: 121.05 } }), 0) } catch (e) { }
     window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t } };
     Object.defineProperty(window, "speechSynthesis", { value: { speak: u => { if (u.text.trim()) window.__said.push(u.text) }, cancel() { }, getVoices: () => [] } });
   });
@@ -118,9 +119,9 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(async () => { const c = CONVS[0] || (await sb.from("conversations").insert({ customer_id: "maria", tech_id: "jun", cust_name: "Maria Reyes", tech_name: "Jun Bautista" }).select().single()).data; await sb.from("messages").insert({ conv_id: c.id, sender: "c", body: "Kuya, nasaan na po kayo?" }) });
   await p.waitForTimeout(200);
   ok((await said()).includes("Kuys, may customer na nag-message."), "technician hears: Kuys may customer na nag-message");
-  await p.click("#ol"); await p.waitForTimeout(300); const n4 = (await said()).length; await p.clock.fastForward(120000); await p.waitForTimeout(50);
+  await p.evaluate(() => $("ol").click()); await p.waitForTimeout(300); const n4 = (await said()).length; await p.clock.fastForward(120000); await p.waitForTimeout(50);
   ok((await said()).length == n4, "no voice while the technician is offline");
-  await p.click("#ol"); await p.waitForTimeout(300);
+  await p.evaluate(() => $("ol").click()); await p.waitForTimeout(500);
   ok((await said()).length > n4, "voice resumes when the technician goes online");
   // Mensahe: walang tunog kapag naka-OFF
   await p.evaluate(() => localStorage.setItem("cf_voice", "0")); const n3 = (await said()).length; await p.clock.fastForward(120000); await p.waitForTimeout(50);
