@@ -1359,8 +1359,11 @@ function techDash() {
 // Technician: palitan ang password at ang Gmail / email na pang-login.
 let ACCT_OPEN = false;
 function acctBox() {
-  return `<details class="acct jb" id="acct"${ACCT_OPEN ? ' open' : ''}><summary>Account at login: palitan ang password o Gmail</summary>
+  return `<details class="acct jb" id="acct"${ACCT_OPEN ? ' open' : ''}><summary>Account at login: palitan ang contact number, password o Gmail</summary>
   <p class="mute" style="margin:0;font-size:13px">Naka-login ka bilang <b>${esc(USER.email || '')}</b>.</p>
+  <form id="aphf"><h4>Palitan ang contact number</h4>
+  <label>Mobile number${USER.phone ? ` (ngayon: ${esc(USER.phone)})` : ''}<input type="tel" id="aph" inputmode="numeric" autocomplete="tel" placeholder="09171234567" maxlength="16" required></label>
+  <button class="btn alt" id="aphb">I-save ang contact number</button></form>
   <form id="apf" autocomplete="on"><h4>Palitan ang password</h4>
   <input type="email" value="${esc(USER.email || '')}" autocomplete="username" hidden>
   <label>Kasalukuyang password<input type="password" id="apo" autocomplete="current-password" required></label>
@@ -1383,6 +1386,18 @@ function bindAcct() {
   const d = $('acct'); if (!d) return;
   d.ontoggle = () => { ACCT_OPEN = d.open };
   const say = (e, ok) => { $('ace').textContent = e || ''; const m = $('acm'); m.hidden = !ok; m.innerHTML = ok || '' };
+  $('aphf').onsubmit = async ev => {
+    ev.preventDefault(); say();
+    const ph = normPhone($('aph').value);
+    if (!/^09\d{9}$/.test(ph)) return say('Mali ang mobile number. 11 digit ito na nagsisimula sa 09, hal. 09171234567.');
+    if (ph == USER.phone) return say('Ito na ang contact number mo ngayon.');
+    busy('aphb', true);
+    const { data, error } = await sb.from('profiles').update({ phone: ph }).eq('id', USER.id).select('phone').single();
+    busy('aphb', false);
+    if (error) return say('Hindi na-save: ' + error.message);
+    USER.phone = (data && data.phone) || ph; $('aph').value = '';
+    say('', `<b>Na-save ang bagong contact number: ${esc(USER.phone)}.</b>`);
+  };
   $('apf').onsubmit = async ev => {
     ev.preventDefault(); say();
     const o = $('apo').value, n = $('apn').value, n2 = $('apn2').value;
