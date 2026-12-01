@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComp
 const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -", m) };
 (async () => {
   await new Promise(r => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`;
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2 }); const p = await ctx.newPage();
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2, serviceWorkers: "block" }); const p = await ctx.newPage();
   const errs = []; p.on("pageerror", e => errs.push(e.message));
   const shot = async n => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + ".png"), fullPage: true }) };
   await ctx.addInitScript(() => { localStorage.setItem("cf_terms", "2026-11-27"); localStorage.setItem("cf_pwa_x", Date.now()); localStorage.setItem("cf_loc", "1") });
@@ -29,14 +29,14 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 2) Naka-on: may "Bayad online"
   await p.goto(url); await p.waitForTimeout(300); await seed(true);
-  await p.evaluate(() => { window.__FN = { "paymongo-checkout": body => ({ data: { checkout_url: "#paymongo-" + body.amt }, error: null }) } });
+  await p.evaluate(() => { window.__FN = { "xendit-checkout": body => ({ data: { checkout_url: "#paymongo-" + body.amt }, error: null }) } });
   await login("rodel"); await p.click(".wmini"); await p.waitForTimeout(200);
   ok(await p.isVisible("#pas") && await p.isVisible("#tps"), "when on: online payment and manual GCash both show");
   await shot("pm-1-tech-wallet");
   await p.fill("#pa", "50"); await p.click("#pas"); ok((await p.textContent("#pae")).includes("₱100"), "online top-up needs at least ₱100");
   await p.click('[data-pa="500"]'); await p.click("#pas"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => location.hash) == "#paymongo-500", "opens the PayMongo checkout for ₱500");
-  ok(await p.evaluate(() => __INVOKED[0] == "paymongo-checkout" && __INVOKED[1].amt == 500), "asks the server to make the checkout (no key in the app)");
+  ok(await p.evaluate(() => __INVOKED[0] == "xendit-checkout" && __INVOKED[1].amt == 500), "asks the server to make the checkout (no key in the app)");
 
   // 3) Error mula sa server: ipinapakita nang malinaw
   await p.evaluate(() => { window.__FN = {} }); await p.evaluate(() => location.hash = "");
