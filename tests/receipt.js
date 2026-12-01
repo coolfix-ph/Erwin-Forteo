@@ -58,6 +58,17 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const rp = await p.textContent("#panel");
   ok(rp.includes("Check-up fee: window at wall mounted") && rp.includes("Reprocess / Refrigerant Charging 3-5 TR"), "aircon repair has the new check-up fees and reprocess");
   await shot("pr-4-aircon-repair");
+  await p.click("#cb"); await p.waitForTimeout(150);
+  await p.evaluate(() => document.querySelector(".cats").scrollIntoView()); await shot("pr-5-home-dismantling", false);
+  await p.click(`.cat[data-c="${await catIdx("Aircon Dismantling")}"]`); await p.waitForTimeout(200);
+  ok((await p.textContent("#panel")).includes("Split Type 0.8-3 HP") && (await p.textContent("#panel")).includes("₱2,500"), "Aircon Dismantling is its own category");
+  await p.click('.sv[data-g="0"][data-x="1"]'); await p.waitForTimeout(200);
+  ok((await p.textContent("#panel")).includes("Jun Bautista") && (await p.textContent("#cart")).includes("NC II lang"), "install technician can do dismantling, NC II only");
+  ok((await p.textContent("#cb")).includes("Select service"), "back button says Select service");
+  await p.evaluate(() => scrollTo(0, document.querySelector("#cb").getBoundingClientRect().top + scrollY - 200));
+  if (SHOTS) { for (let i = 0; i < 12; i++) { await p.screenshot({ path: path.join(SHOTS, `ss-${String(i).padStart(2, "0")}.png`), clip: { x: 0, y: 200 - 30, width: 420, height: 230 } }); await p.waitForTimeout(140) } }
+  await shot("pr-6-dismantling");
+  await p.evaluate(() => { CART = [] });
 
   // 4) Technician: palit ng password at email
   await login("jun@test.com");
