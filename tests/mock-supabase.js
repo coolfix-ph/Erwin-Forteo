@@ -80,7 +80,7 @@ const auth={
  async signOut(){uid=null;return{error:null}},
  async getSession(){return{data:{session:sess()}}},
  onAuthStateChange(cb){listeners.push(cb);return{data:{subscription:{unsubscribe(){}}}}},
- async resetPasswordForEmail(){return{error:null}},async updateUser(){return{error:null}},async signInWithOAuth(){return{error:{message:'no google'}}}};
+ async resetPasswordForEmail(){return{error:null}},async updateUser(a){const u=users.find(u=>u.id==uid);window.__upd=(window.__upd||[]).concat(a);if(u&&a&&a.password)u.password=a.password;return{data:{user:u},error:null}},async getUser(){const u=users.find(u=>u.id==uid);return{data:{user:u?{id:u.id,email:u.email}:null},error:null}},async signInWithOAuth(){return{error:{message:'no google'}}}};
 const FILES={};window.__FILES=FILES;
 const PURL={};const storage={from:b=>({async upload(path,f){FILES[b+'/'+path]=f;return{data:{path},error:null}},getPublicUrl(path){const k=b+'/'+path,f=FILES[k];return{data:{publicUrl:f?(PURL[k]=PURL[k]||URL.createObjectURL(f)):'https://x/'+k}}},async list(pre){return{data:Object.keys(FILES).filter(k=>k.startsWith(b+'/'+pre+'/')).map(k=>({name:k.split('/').pop()})),error:null}},async remove(ps){ps.forEach(q=>delete FILES[b+'/'+q]);return{data:[],error:null}},async download(path){const f=FILES[b+'/'+path];return f?{data:f,error:null}:{data:null,error:{message:'not found'}}},async createSignedUrl(path){const f=FILES[b+'/'+path];return f?{data:{signedUrl:URL.createObjectURL(f)},error:null}:{data:null,error:{message:'not found'}}}})};
 window.__DB=DB;window.__users=users;
