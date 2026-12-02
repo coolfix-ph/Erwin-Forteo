@@ -1876,8 +1876,9 @@ function admTc() {
   TX.forEach(x => { const o = m[x.tech_id] = m[x.tech_id] || { n: x.tech, j: 0, g: 0, c: 0 }; if (x.st == 'Natapos') { o.j++; o.g += gross(x); o.cm = (o.cm || 0) + comm(x) } if (['Kinansela', 'Tinanggihan'].includes(x.st)) o.c++ });
   const pri = o => o.u?.doc_status == 'sinusuri' ? 0 : 1, L = Object.values(m).sort((a, b) => pri(a) - pri(b) || b.g - a.g), pend = L.filter(o => pri(o) == 0).length;
   const months = [...new Set([mkey(Date.now()), ...TX.filter(x => x.st == 'Natapos').map(x => mkey(doneAt(x)))])].sort().reverse(); if (!months.includes(VM)) VM = months[0];
-  A.innerHTML = `<div class='panel au wide'><h2>Mga technician</h2><label class='prow' style='max-width:420px'><span>Commission voucher para sa</span><select id='vm'>${months.map(k => `<option value='${k}' ${k == VM ? 'selected' : ''}>${mname(k)}</option>`).join('')}</select></label><p class='err' id='ve' role='alert'></p>${pend ? `<p class='note'><b>${pend}</b> technician ang naghihintay ng pag-apruba ng dokumento. Pindutin ang <b>Suriin</b>.</p>` : ''}<div class='tw'><table><thead><tr><th>Pangalan</th><th>Dokumento</th><th>Cellphone</th><th>Natapos</th><th>Kinansela</th><th>Kabuuang bayad</th><th>Kita ng technician (${TPCT})</th><th>Fee ng CoolFix</th><th>Status</th></tr></thead><tbody>${L.map(o => `<tr><td>${esc(o.n)}${o.u?.company_name ? `<small class='mute' style='display:block'>🏢 ${esc(o.u.company_name)}${o.u.company_id ? (o.u.company_ok ? '' : ' (hinihintay ang company)') : ' (hindi naka-register)'}</small>` : ''}${o.u && o.u.socials && Object.keys(SOC).some(k => o.u.socials[k]) ? `<span class='socm'>${Object.keys(SOC).filter(k => o.u.socials[k]).map(k => `<a href='${esc(o.u.socials[k])}' target='_blank' rel='noopener' title='${SOC[k].n}: ${esc(socShow(k, o.u.socials[k]))}' aria-label='${SOC[k].n} ni ${esc(o.n)}' style='background:${SOC[k].c}'>${socIcon(k, 14)}</a>`).join('')}</span>` : ''}${o.u ? `<br><button class='chip' data-vc='${esc(o.u.id)}' style='margin-top:4px'>Voucher PDF</button>` : ''}</td><td>${o.u ? `${dpill(o.u.doc_status)}<br><small class='mute'>${ctName(o.u.cert_type)}</small><br><button class='chip' data-rv='${esc(o.u.id)}' style='margin-top:4px'>Suriin</button>` : '—'}</td><td>${esc(o.u?.phone || '')}</td><td>${o.j}</td><td>${o.c}</td><td>${fmt(o.g)}</td><td>${fmt(o.g - (o.cm || 0))}</td><td>${fmt(o.cm || 0)}</td><td><span class='pill ${o.u && o.u.online ? 'ok' : ''}'>${o.u ? (o.u.online ? 'Online' : 'Offline') : '—'}</span></td></tr>`).join('') || `<tr><td colspan='9' class='mute'>Wala pang technician.</td></tr>`}</tbody></table></div></div>`;
+  A.innerHTML = `<div class='panel au wide'><h2>Mga technician</h2><label class='prow' style='max-width:420px'><span>Commission voucher para sa</span><select id='vm'>${months.map(k => `<option value='${k}' ${k == VM ? 'selected' : ''}>${mname(k)}</option>`).join('')}</select></label><p class='err' id='ve' role='alert'></p>${pend ? `<p class='note'><b>${pend}</b> technician ang naghihintay ng pag-apruba ng dokumento. Pindutin ang <b>Suriin</b>.</p>` : ''}<div class='tw'><table><thead><tr><th>Pangalan</th><th>Dokumento</th><th>Cellphone</th><th>Natapos</th><th>Kinansela</th><th>Kabuuang bayad</th><th>Kita ng technician (${TPCT})</th><th>Fee ng CoolFix</th><th>Status</th></tr></thead><tbody>${L.map(o => `<tr><td>${esc(o.n)}${o.u?.company_name ? `<small class='mute' style='display:block'>🏢 ${esc(o.u.company_name)}${o.u.company_id ? (o.u.company_ok ? '' : ' (hinihintay ang company)') : ' (hindi naka-register)'}</small>` : ''}${o.u && o.u.socials && Object.keys(SOC).some(k => o.u.socials[k]) ? `<span class='socm'>${Object.keys(SOC).filter(k => o.u.socials[k]).map(k => `<a href='${esc(o.u.socials[k])}' target='_blank' rel='noopener' title='${SOC[k].n}: ${esc(socShow(k, o.u.socials[k]))}' aria-label='${SOC[k].n} ni ${esc(o.n)}' style='background:${SOC[k].c}'>${socIcon(k, 14)}</a>`).join('')}</span>` : ''}${o.u ? `<br><button class='chip' data-vc='${esc(o.u.id)}' style='margin-top:4px'>Voucher PDF</button> <button class='chip' data-pw='${esc(o.u.id)}' style='margin-top:4px'>Password</button>` : ''}</td><td>${o.u ? `${dpill(o.u.doc_status)}<br><small class='mute'>${ctName(o.u.cert_type)}</small><br><button class='chip' data-rv='${esc(o.u.id)}' style='margin-top:4px'>Suriin</button>` : '—'}</td><td>${esc(o.u?.phone || '')}</td><td>${o.j}</td><td>${o.c}</td><td>${fmt(o.g)}</td><td>${fmt(o.g - (o.cm || 0))}</td><td>${fmt(o.cm || 0)}</td><td><span class='pill ${o.u && o.u.online ? 'ok' : ''}'>${o.u ? (o.u.online ? 'Online' : 'Offline') : '—'}</span></td></tr>`).join('') || `<tr><td colspan='9' class='mute'>Wala pang technician.</td></tr>`}</tbody></table></div></div>`;
   A.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => admDoc(b.dataset.rv));
+  A.querySelectorAll('[data-pw]').forEach(b => b.onclick = async () => { await admDoc(b.dataset.pw); const c = $('pwc'); if (c) { c.scrollIntoView({ block: 'start' }); $('pwn').focus({ preventScroll: true }) } });
   $('vm').onchange = e => { VM = e.target.value };
   A.querySelectorAll('[data-vc]').forEach(b => b.onclick = async () => { const u = PROFILES.find(p => p.id == b.dataset.vc), o = byMonth(TX.filter(x => x.tech_id == u.id)).find(m => m.k == VM); b.disabled = true; const e = await voucher(u, VM, o ? o.jobs : []); b.disabled = false; $('ve').textContent = e });
 }
@@ -2005,6 +2006,38 @@ function delTech(id) {
     A.firstElementChild.insertAdjacentHTML('afterbegin', `<p class='note wty'>Nabura na ang account ni ${esc(u.name)}. Pwede na siyang mag-sign up ulit.</p>`);
   };
 }
+// Password ng technician (036_admin_tech_password.sql). Hindi ito makikita kahit ng admin dahil naka-hash,
+// kaya dalawa ang paraan: maglagay ng pansamantalang password, o magpadala ng reset link sa email niya.
+const genPw = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(10)); return 'CF-' + [...r].map(n => c[n % c.length]).join('') };
+const pwSec = u => `<section class='card pwc' id='pwc'><h3 style='margin:0 0 4px'>Password ng account</h3><p class='mute' style='margin:0 0 8px;font-size:13px'>Hindi makikita ang password ng technician, kahit ng admin, dahil naka-encrypt ito. Kung nakalimutan niya, pumili sa dalawa:</p>
+  <b style='font-size:14px'>1. Maglagay ng pansamantalang password</b><div class='irow'><input id='pwn' type='text' autocomplete='off' spellcheck='false' placeholder='8 character pataas' aria-label='Bagong password'><button class='chip' id='pwg' type='button'>Gumawa</button></div>
+  <button class='btn' id='pws' type='button'>I-save ang bagong password</button><p class='mute' style='margin:4px 0 0;font-size:12px'>Mala-log out siya sa lahat ng device. Ibigay mo sa kanya ang bagong password, tapos ipapalit niya ito sa Account.</p><div id='pwo' role='status'></div>
+  <b style='font-size:14px;display:block;margin-top:14px'>2. Magpadala ng reset link sa email</b><p class='mute' style='margin:2px 0 6px;font-size:13px'>Ipapadala sa <b>${esc(u.email || 'walang email')}</b>. Siya mismo ang gagawa ng bagong password.</p>
+  <button class='btn alt' id='pwl' type='button' ${u.email ? '' : 'disabled'}>Ipadala ang reset link</button><div id='pwlo' role='status'></div></section>`;
+function bindPw(u) {
+  if (!$('pwc')) return;
+  $('pwg').onclick = () => { $('pwn').value = genPw(); $('pwo').innerHTML = '' };
+  let armed = 0;
+  $('pws').onclick = async () => {
+    const w = $('pwn').value.trim(), o = $('pwo'), b = $('pws');
+    if (w.length < 8) { o.innerHTML = `<p class='err'>Hindi bababa sa 8 character ang password. Pindutin ang Gumawa para sa random na password.</p>`; return }
+    // Unang pindot: magtanong muna. Pangalawang pindot sa loob ng 6 segundo: i-save.
+    if (!armed) { armed = setTimeout(() => { armed = 0; if (b.isConnected) { b.textContent = 'I-save ang bagong password'; b.classList.remove('warn') } }, 6000); b.textContent = `Sigurado? I-tap ulit para palitan ang password ni ${u.name}`; b.classList.add('warn'); o.innerHTML = ''; return }
+    clearTimeout(armed); armed = 0; b.classList.remove('warn'); busy('pws', true); b.textContent = 'Pinapalitan…';
+    const { error } = await sb.rpc('admin_set_tech_password', { t: u.id, pw: w });
+    busy('pws', false); b.textContent = 'I-save ang bagong password';
+    if (error) { o.innerHTML = `<p class='err'>Hindi napalitan: ${esc(error.message)}</p>`; return }
+    $('pwn').value = '';
+    o.innerHTML = `<p class='note wty'><b>Napalitan na ang password ni ${esc(u.name)}.</b><br>Email: <b>${esc(u.email || '')}</b><br>Bagong password: <code class='pwv'>${esc(w)}</code><br><button class='chip' id='pwc2' type='button'>Kopyahin</button> <small class='mute'>Ibigay ito sa kanya sa text o chat. Hindi na ito makikita ulit pagkaalis mo sa page na ito.</small></p>`;
+    $('pwc2').onclick = async () => { try { await navigator.clipboard.writeText(`CoolFix login\nEmail: ${u.email}\nPassword: ${w}\nPalitan agad ang password sa Account.`); $('pwc2').textContent = 'Nakopya na' } catch (e) { $('pwc2').textContent = 'Hindi makopya, i-type na lang' } };
+  };
+  $('pwl').onclick = async () => {
+    const o = $('pwlo'); busy('pwl', true);
+    const { error } = await sb.auth.resetPasswordForEmail(u.email, { redirectTo: redirect() });
+    busy('pwl', false);
+    o.innerHTML = error ? `<p class='err'>Hindi naipadala: ${esc(authErr(error))}</p>` : `<p class='note wty'>Naipadala na ang reset link sa <b>${esc(u.email)}</b>. Sabihan siyang tingnan ang inbox at ang Spam folder.</p>`;
+  };
+}
 async function admDoc(id) {
   VIEW = 'doc'; const u = PROFILES.find(p => p.id == id); if (!u) return adminView();
   const ks = docKeys(u.cert_type).filter(k => u.docs && u.docs[k]), miss = docKeys(u.cert_type).filter(k => !(u.docs && u.docs[k])).map(k => DOCS[k]);
@@ -2014,8 +2047,10 @@ async function admDoc(id) {
   <h3 style='margin:16px 0 4px'>Certificate at iba pang dokumento</h3><p class='mute' style='margin:0 0 6px;font-size:13px'>Ang aprubadong NC II at training certificate lang ang nakikita ng customer. Pribado ang Brgy Clearance, NBI at COE.</p>${certAdmH(CERTS.filter(c => c.tech_id == u.id), false)}
   ${u.doc_note ? `<p class='mute'>Huling dahilan ng pagtanggi: ${esc(u.doc_note)}</p>` : ''}
   <label>Dahilan kung tatanggihan (makikita ito ng technician)<input id='dn' placeholder='hal. Malabo ang litrato ng NC II'></label><p class='err' id='dre' role='alert'></p>
-  <div class='row2'><button class='btn' id='dok' ${miss.length ? 'disabled title="Kulang pa ang requirements"' : ''}>Aprubahan</button><button class='btn alt' id='dno'>Tanggihan</button></div></div>`;
+  <div class='row2'><button class='btn' id='dok' ${miss.length ? 'disabled title="Kulang pa ang requirements"' : ''}>Aprubahan</button><button class='btn alt' id='dno'>Tanggihan</button></div>
+  ${pwSec(u)}</div>`;
   $('bk').onclick = () => adminView();
+  bindPw(u);
   const set = async st => {
     const n = $('dn').value.trim(); if (st == 'tinanggihan' && !n) { $('dre').textContent = 'Ilagay kung bakit tinanggihan, para alam ng technician ang aayusin.'; return }
     busy('dok', true); busy('dno', true);
