@@ -14,7 +14,7 @@ const fee = a => Math.round(a * RATE);
 const gross = x => x.final_amt ?? ((x.amt || 0) + (x.extra_amt || 0));
 const comm = x => x.commission ?? Math.round((gross(x) - (x.pmo_fee || 0)) * (x.rate ?? RATE * 100) / 100);
 // Tech Wallet (prepaid credits) at iba pang setting ng bayad.
-let WMIN = 200, WREQ = false, PMON = false, PMT = [], OPROV = 'xendit', PMRET = '', WDAYS = 30, WCLEAN = 7, WREPAIR = 45, PMOFEE = 150, TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' } };
+let WMIN = 500, TMIN = 500, WREQ = false, PMON = false, PMT = [], OPROV = 'xendit', PMRET = '', WDAYS = 30, WCLEAN = 7, WREPAIR = 45, PMOFEE = 150, TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' } };
 let WAL = null, WTX = [], TOPS = [], STATS = {};
 const wLow = () => WREQ && (WAL ? WAL.balance : 0) < WMIN;
 const dstr = t => new Date(t).toLocaleDateString("en-PH", { month: "short", day: "numeric" });
@@ -432,7 +432,7 @@ function reportView() {
   <label>Ano ang nangyari?<textarea id="rt" rows="5" maxlength="1000" placeholder="Ikuwento kung ano ang nangyari, kailan, at ano ang gusto mong mangyari.">${esc(RF.t)}</textarea></label>
   <label class="fl">Larawan o file (hindi kailangan)<input type="file" id="rfi" accept="image/*,application/pdf,video/mp4,video/quicktime"></label>${RFILE ? `<p class="mute" style="font-size:13px;margin:4px 0">📎 ${esc(RFILE.name)} · ${fsize(RFILE.size)}</p>` : ''}
   <p class="err" id="re" role="alert"></p><button class="btn" id="rs">Ipadala ang report</button>
-  <h2 style="margin-top:20px">Mga report mo</h2>${mine.length ? mine.map(x => `<div class="jb rpt"><div class="rph"><b>${esc(RCAT[x.cat] || x.cat)}</b>${rpill(x.status)}</div><small class="mute">${esc(x.code)} · ${dstr(tms(x.created_at))}${x.booking_id ? ' · booking ' + esc((TX.find(b => b.id == x.booking_id) || {}).code || '') : ''}</small><p style="margin:6px 0">${esc(x.body)}</p>${x.file ? `<a class="fdoc" data-rf="${esc(x.file.path)}" target="_blank" rel="noopener">📎 ${esc(x.file.name)}</a>` : ''}${x.admin_note ? `<div class="note"><b>Sagot ng CoolFix:</b> ${esc(x.admin_note)}</div>` : `<p class="mute" style="font-size:13px;margin:0">Sasagutin ka namin dito at sa notification.</p>`}</div>`).join('') : '<p class="mute">Wala ka pang report.</p>'}</div>`;
+  <h2 style="margin-top:20px">Mga report mo</h2>${mine.length ? mine.map(x => `<div class="jb rpt"><div class="rph"><b>${esc(RCAT[x.cat] || x.cat)}</b>${rpill(x.status)}</div><small class="mute">${esc(x.code)} · ${dstr(tms(x.created_at))}${x.booking_id ? ' · booking ' + esc((TX.find(b => b.id == x.booking_id) || {}).code || '') : ''}</small><p style="margin:6px 0">${esc(x.body)}</p>${rfilesH(x)}${x.admin_note ? `<div class="note"><b>Sagot ng CoolFix:</b> ${esc(x.admin_note)}</div>` : `<p class="mute" style="font-size:13px;margin:0">Sasagutin ka namin dito at sa notification.</p>`}</div>`).join('') : '<p class="mute">Wala ka pang report.</p>'}</div>`;
   const keep = () => { RF = { cat: $("rc").value, b: $("rb").value, t: $("rt").value } };
   ["rc", "rb", "rt"].forEach(i => $(i).oninput = keep);
   $("rfi").onchange = e => { const f = e.target.files[0]; if (f && f.size > FMAX) { $("re").textContent = `Masyadong malaki ang file (hanggang ${FMAX / 1048576} MB).`; e.target.value = ''; return } RFILE = f || null; keep(); reportView() };
@@ -476,10 +476,10 @@ function admCu() {
 }
 let RPF = 'bago';
 function admRp() {
-  const who = id => (PROFILES.find(u => u.id == id) || {}), L = REPS.filter(x => RPF == 'lahat' || x.status == RPF);
-  A.innerHTML = `<div class="panel au wide"><h2>Mga report</h2><div class="chips">${[['bago', 'Bago'], ['inaasikaso', 'Inaasikaso'], ['naresolba', 'Naresolba'], ['lahat', 'Lahat']].map(([k, l]) => `<button class="chip" data-rpf="${k}" aria-pressed="${RPF == k}">${l} (${k == 'lahat' ? REPS.length : REPS.filter(x => x.status == k).length})</button>`).join('')}</div>
-  ${L.length ? L.map(x => { const u = who(x.reporter_id), b = TX.find(y => y.id == x.booking_id); return `<div class="jb rpt"><div class="rph"><b>${esc(RCAT[x.cat] || x.cat)}</b>${rpill(x.status)}</div><small class="mute">${esc(x.code)} · ${dstr(tms(x.created_at))} ${tlabel(x.created_at)} · ${esc(u.name || 'User')} (${u.role == 'technician' ? 'Technician' : 'Customer'})${u.phone ? ' · ' + esc(u.phone) : ''}${u.email ? ' · ' + esc(u.email) : ''}</small>
-    ${b ? `<p class="mute" style="font-size:13px;margin:4px 0">Booking ${esc(b.code)}: ${esc(b.svc)} · Tech: ${esc(b.tech_name)} · ${fmt(total(b))} · ${esc(b.st)}</p>` : ''}<p style="margin:6px 0;white-space:pre-wrap">${esc(x.body)}</p>${x.file ? `<a class="fdoc" data-rf="${esc(x.file.path)}" target="_blank" rel="noopener">📎 ${esc(x.file.name)}</a>` : ''}
+  const who = id => (PROFILES.find(u => u.id == id) || {}), L = REPS.filter(x => RPF == 'lahat' || (RPF == 'incident' ? x.kind == 'incident' : x.status == RPF));
+  A.innerHTML = `<div class="panel au wide"><h2>Mga report</h2><div class="chips">${[['bago', 'Bago'], ['inaasikaso', 'Inaasikaso'], ['naresolba', 'Naresolba'], ['incident', '🚨 Incident'], ['lahat', 'Lahat']].map(([k, l]) => `<button class="chip" data-rpf="${k}" aria-pressed="${RPF == k}">${l} (${k == 'lahat' ? REPS.length : k == 'incident' ? REPS.filter(x => x.kind == 'incident').length : REPS.filter(x => x.status == k).length})</button>`).join('')}</div>
+  ${L.length ? L.map(x => { const u = who(x.reporter_id), b = TX.find(y => y.id == x.booking_id); return `<div class="jb rpt${x.kind == 'incident' ? ' inc' : ''}"><div class="rph"><b>${x.kind == 'incident' ? '🚨 Incident report · ' : ''}${esc(rcat(x))}</b>${rpill(x.status)}</div><small class="mute">${esc(x.code)} · ${dstr(tms(x.created_at))} ${tlabel(x.created_at)}${x.happened_at ? ' · nangyari ' + dstr(tms(x.happened_at)) + ' ' + tlabel(x.happened_at) : ''}${x.place ? ' · ' + esc(x.place) : ''} · ${esc(u.name || 'User')} (${u.role == 'technician' ? 'Technician' : 'Customer'})${u.phone ? ' · ' + esc(u.phone) : ''}${u.email ? ' · ' + esc(u.email) : ''}</small>
+    ${b ? `<p class="mute" style="font-size:13px;margin:4px 0">Booking ${esc(b.code)}: ${esc(b.svc)} · Tech: ${esc(b.tech_name)} · ${fmt(total(b))} · ${esc(b.st)}</p>` : ''}<p style="margin:6px 0;white-space:pre-wrap">${esc(x.body)}</p>${rfilesH(x)}
     <label>Sagot o tala para sa nag-report<textarea rows="2" maxlength="1000" id="an-${x.id}" placeholder="Makikita ito ng nag-report">${esc(x.admin_note)}</textarea></label>
     <div class="row2">${x.status != 'inaasikaso' ? `<button class="btn alt" data-rpu="${x.id}" data-st="inaasikaso">Inaasikaso</button>` : `<button class="btn alt" data-rpu="${x.id}" data-st="inaasikaso">I-save ang sagot</button>`}${x.status != 'naresolba' ? `<button class="btn" data-rpu="${x.id}" data-st="naresolba">Naresolba na</button>` : `<button class="btn alt" data-rpu="${x.id}" data-st="inaasikaso">Buksan ulit</button>`}</div></div>` }).join('') : '<p class="mute">Walang report dito.</p>'}<p class="err" id="rpe" role="alert"></p></div>`;
   A.querySelectorAll("[data-rpf]").forEach(b => b.onclick = () => { RPF = b.dataset.rpf; admRp() });
@@ -503,6 +503,7 @@ async function loadSettings() {
   if (typeof m.commission_pct == "number" && m.commission_pct >= 0 && m.commission_pct <= 100) setRate(m.commission_pct);
   if (typeof m.wallet_min == "number") WMIN = Math.max(0, Math.round(m.wallet_min));
   WREQ = m.wallet_required === true;
+  if (typeof m.topup_min == "number") TMIN = Math.max(1, Math.round(m.topup_min));
   PMON = m.paymongo_on === true;
   PMT = Array.isArray(m.paymongo_testers) ? m.paymongo_testers : [];
   if (m.online_provider == 'paymongo' || m.online_provider == 'xendit') OPROV = m.online_provider;
@@ -599,10 +600,11 @@ function subscribe() {
     .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, p => { const r = p.new; if (r && USER.role == "technician" && r.tech_id == USER.id) { WAL = r; loadWallet().then(() => refresh("wallet")) } })
     .on("postgres_changes", { event: "*", schema: "public", table: "reports" }, p => { const r = p.new; if (!r || !r.id) return; const i = REPS.findIndex(x => x.id == r.id), o = i >= 0 ? REPS[i] : null; if (i >= 0) REPS[i] = r; else REPS.unshift(r);
       if (USER.role != 'admin' && r.reporter_id == USER.id && o && (o.status != r.status || o.admin_note != r.admin_note)) { toast({ t: 'May update sa report mo ' + r.code, s: RPS[r.status] + (r.admin_note ? ' · ' + r.admin_note : ''), rep: r.id }); bell() }
-      tabsBar(); if (VIEW == 'cs') reportView(); else if (VIEW == 'admin' && TAB == 'rp') admRp() })
+      tabsBar(); if (VIEW == 'cs') USER.role == 'technician' ? incidentView() : reportView(); else if (VIEW == 'admin' && TAB == 'rp') admRp() })
     .on("postgres_changes", { event: "*", schema: "public", table: "service_reports" }, p => { const r = p.new; if (!r || !r.booking_id) return; const had = !!SRS[r.booking_id]; SRS[r.booking_id] = r; const b = TX.find(x => x.id == r.booking_id);
       if (USER.role == 'customer' && b && b.customer_id == USER.id) { if (!had) { toast({ t: 'May service report na ang ' + (b.code || 'booking mo'), s: 'Mula kay ' + first(b.tech_name) + '. I-tap para makita.', id: b.id }); bell() } if (VIEW == 'track' && TRACK && TRACK.id == b.id) trackView() }
       else if (VIEW == 'admin' && TAB == 'tx') admTx(); else if (VIEW == 'co') coDash() })
+    .on("postgres_changes", { event: "*", schema: "public", table: "booking_edits" }, p => onEdit(p.new))
     .on("postgres_changes", { event: "*", schema: "public", table: "topups" }, p => { const r = p.new; if (!r) return; if (USER.role == "admin") { const i = TOPS.findIndex(x => x.id == r.id); if (i >= 0) TOPS[i] = r; else TOPS.unshift(r); tabsBar(); if (VIEW == "admin" && TAB == "wl") admWl() } else if (r.tech_id == USER.id) loadWallet().then(() => refresh("wallet")) })
     .subscribe();
 }
@@ -775,17 +777,17 @@ async function enter() {
   subscribe(); techPoll(); document.body.classList.toggle('adm', u.role == 'admin'); document.documentElement.style.background = u.role == 'admin' ? '#091233' : '';
   TAB = u.role == "customer" ? "find" : u.role == "admin" ? "ov" : u.role == "company" ? "co" : "dash"; CUR = null;
   if (u.role == "customer") {
-    await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved()]); const rn = await autoRef(); show(); initGM(); if (rn) alertNote2(rn);
-    getLoc().then(p => { if (p) { C = p; CK = true; TECHS.forEach(place); if (VIEW == "home") home(); if (GL) mapMe() } });
+    await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits()]); const rn = await autoRef(); show(); initGM(); if (rn) alertNote2(rn);
+    getLoc().then(p => { if (p) { C = p; CK = true; custPing(); TECHS.forEach(place); if (VIEW == "home") home(); if (GL) mapMe() } });
   } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts()]); show() }
   else if (u.role == "company") { await Promise.all([loadCo(), loadSR()]); show() }
-  else { await Promise.all([loadWallet(), loadSR(), loadCerts()]); syncWatch(); { const k = techPending(); if (k) nag(k) } if (PMRET) TAB = 'wl'; show(); if (PMRET) { const r = PMRET; PMRET = ''; A.firstElementChild.insertAdjacentHTML('afterbegin', r == 'ok' ? `<p class="note">Salamat! Papasok ang credits sa wallet mo sa loob ng ilang segundo, kapag nakumpirma na ng PayMongo ang bayad.</p>` : `<p class="note">Hindi natuloy ang bayad. Walang nabawas sa iyo. Pwede mong subukan ulit.</p>`) } }
+  else { await Promise.all([loadWallet(), loadSR(), loadCerts(), loadReports(), loadEdits()]); syncWatch(); { const k = techPending(); if (k) nag(k) } if (PMRET) TAB = 'wl'; show(); if (PMRET) { const r = PMRET; PMRET = ''; A.firstElementChild.insertAdjacentHTML('afterbegin', r == 'ok' ? `<p class="note">Salamat! Papasok ang credits sa wallet mo sa loob ng ilang segundo, kapag nakumpirma na ng PayMongo ang bayad.</p>` : `<p class="note">Hindi natuloy ang bayad. Walang nabawas sa iyo. Pwede mong subukan ulit.</p>`) } }
   deepLink();
   if (u.role != 'admin') pushSub(false).then(r => { if (r == 'on' && (VIEW == 'dash' || VIEW == 'me' || VIEW == 'track')) document.querySelectorAll('.pushb').forEach(x => x.remove()) });
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); SAVED = []; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); SAVED = []; EDITS = []; EDT = null; nearClose(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 const rk = () => USER.role == 'customer' ? 'c' : 't';
@@ -868,7 +870,7 @@ function toast(n) {
 function tabList() {
   const c = USER.role == 'customer', ad = USER.role == 'admin';
   if (USER.role == 'company') return [['co', 'Dashboard'], ['me', 'Account']];
-  return ad ? [['ov', 'Overview'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['me', 'Account']];
+  return ad ? [['ov', 'Overview'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
 }
 const ICON = { co: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', cp: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', pm: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01M15 9l-6 6M9.5 9.5h.01M14.5 14.5h.01"/>', cu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', cs: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6M12 16.5v.01"/>', rp: '<path d="M5 21V4h11l-1.5 4L16 12H5"/>', ov: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>', rq: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13l2 2 4-4"/>', tx: '<path d="M4 6h16M4 12h16M4 18h10"/>', tt: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/>', sv: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', pr: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/>', rg: '<path d="M4 4h12l4 4v12H4zM8 12h8M8 16h5"/>', wl: '<path d="M3 7h16v12H3zM3 7l12-4v4M15 13h2"/>' };
 function tabsBar() {
@@ -887,7 +889,7 @@ function show() {
   else if (ad) adminView();
   else if (TAB == 'chat') CUR ? chatView(1) : inbox();
   else if (TAB == 'me') profile();
-  else if (TAB == 'cs') reportView();
+  else if (TAB == 'cs') USER.role == 'technician' ? incidentView() : reportView();
   else if (TAB == 'wl') walletView();
   else techDash();
 }
@@ -1243,7 +1245,7 @@ function trackView() {
  <p class="mute" style="margin:0 0 12px">${esc(b.svc)} · ${esc(b.address)}</p>${['Tinanggap', 'Papunta na', 'Dumating na', 'Natapos'].includes(b.st) ? heartBtn(t) + profBox(b) : ''}
  <div class="eta">${big}</div><div class="mute">${sub}</div>
  ${stage != null ? `<ul class="steps">${STEPS.map((s, i) => `<li class="${i <= stage ? 'on' : ''}">${s}</li>`).join('')}</ul>` : ''}
- ${quoteCard(b)}${ACTIVE.includes(b.st) && b.st != 'Bago' && b.q_status != 'hinihintay' ? `<p class="mute" style="font-size:13px;margin:8px 0">Gusto mong tumawad o humingi muna ng quotation? <button class="chip" id="tw">I-message si ${esc(first(b.tech_name))}</button></p>` : ''}${ACTIVE.includes(b.st) ? pushBox() : ''}${b.cust_note ? `<p class="note">Problema: ${esc(b.cust_note)}</p>` : ''}
+ ${quoteCard(b)}${editBox(b)}${ACTIVE.includes(b.st) && b.st != 'Bago' && b.q_status != 'hinihintay' ? `<p class="mute" style="font-size:13px;margin:8px 0">Gusto mong tumawad o humingi muna ng quotation? <button class="chip" id="tw">I-message si ${esc(first(b.tech_name))}</button></p>` : ''}${ACTIVE.includes(b.st) ? pushBox() : ''}${b.cust_note ? `<p class="note">Problema: ${esc(b.cust_note)}</p>` : ''}
  ${bWhen(b) ? `<div class="row"><span class="mute">Schedule</span><b>${esc(bWhen(b))}</b></div>` : ''}${SRS[b.id] ? `<div class="note wty srn"><b>Service report mula kay ${esc(first(b.tech_name))}</b><span>Nakita, ginawa, parts at mga litrato ng trabaho.</span><button class="btn" id="srv">Tingnan ang service report</button></div>` : ''}${bill(b)}${siteInfo(b)}
  ${b.st == 'Natapos' ? doneBox(b) : `<p class="mute" style="font-size:13px;margin:4px 0 0">Bayad: <b>cash o GCash sa technician</b> pagkatapos ng trabaho. Ang halagang nasa app lang ang babayaran mo.</p>`}
  <button class="btn${b.q_status == 'hinihintay' ? ' alt' : ''}" id="tc">Mag-message sa technician</button>
@@ -1263,6 +1265,7 @@ function trackView() {
   document.querySelectorAll("[data-wtr]").forEach(x => x.onclick = () => { TRACK = TX.find(y => y.id == x.dataset.wtr); trackView() });
   if ($("rcpt")) $("rcpt").onclick = async () => { busy("rcpt", true); const e = await receipt(b); busy("rcpt", false); $("te").textContent = e };
   if ($("srv")) $("srv").onclick = () => srOpen($("panel"), SRS[b.id], srMeta(b), () => { TRACK = TX.find(x => x.id == b.id) || b; trackView() });
+  bindEdit($("panel"), trackView);
   if (['Dumating na', 'Natapos'].includes(b.st) && !SRS[b.id] && !SRCHK[b.id]) { SRCHK[b.id] = 1; fetchSR(b.id).then(r => { if (r && VIEW == 'track' && TRACK && TRACK.id == b.id) trackView() }) }
   document.querySelectorAll("[data-gome]").forEach(x => x.onclick = () => { TAB = 'me'; show() });
   document.querySelectorAll("[data-rp]").forEach(x => x.onclick = async () => { document.querySelectorAll("[data-rp]").forEach(y => y.disabled = true); const { error } = await sb.rpc("repeat_make", { bid: b.id, months: +x.dataset.rp }); if (error) { document.querySelectorAll("[data-rp]").forEach(y => y.disabled = false); $("te").textContent = "Hindi na-save: " + error.message; return } await loadMine(); trackView() });
@@ -1435,20 +1438,22 @@ function techDash() {
   ${b.st == 'Bago' && low ? `<p class="note">Kulang ang wallet mo para tanggapin ito. <button class="chip" data-gowl>Mag-top up</button></p>` : ''}
   ${b.st == 'Bago' && b.sched_at ? acc(b.id, 'Tinanggap', 'Tanggapin ang schedule') + `<button class="btn alt" data-s="Tinanggihan" data-b="${b.id}">Tanggihan</button>` : b.st == 'Bago' ? acc(b.id, 'Papunta na', 'Tanggapin at pumunta') + `<button class="btn alt" data-s="Tinanggihan" data-b="${b.id}">Tanggihan</button>` : b.st == 'Tinanggap' ? `<button class="btn" data-s="Papunta na" data-b="${b.id}">Papunta na ako</button>` + qBox(b) : b.st == 'Papunta na' ? `<button class="btn" data-s="Dumating na" data-b="${b.id}">Dumating na ako</button>` + qBox(b) : jobEnd(b)}
   ${['Tinanggap', 'Papunta na', 'Dumating na'].includes(b.st) ? `<button class="btn alt mapb" data-map="${b.id}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg> Mapa at direksyon papunta kay ${esc(first(b.cust_name))}</button>` : ''}
+  ${editBox(b)}
   ${b.st == 'Dumating na' ? `<button class="btn alt" data-srf="${b.id}">${SRS[b.id] ? '✓ I-edit ang service report' : 'Gumawa ng service report'}</button>` : ''}
+  <button class="btn alt" data-jo="${b.id}">📄 Job order (PDF)</button>
   <button class="btn alt" data-c="${b.id}">Mag-message sa customer</button></div>`;
   // Quote habang aktibo ang booking: dagdag na parts o gawa, o bawas/tawad. (Ang quotation bago mag-book ay nasa quote_requests.)
   const qBox = b => b.q_status == 'hinihintay' ? `<div class="quote"><b>Hinihintay ang sagot ng customer sa ${b.st == 'Bago' ? 'quotation' : 'quote'} mo</b><p class="mute" style="margin:4px 0">${qsg(b.q_amt)} · ${esc(b.q_note)}</p><p class="mute" style="font-size:13px;margin:0">${b.st == 'Bago' ? 'Pwede mo pa ring tanggapin o tanggihan ang booking habang naghihintay.' : b.q_amt < 0 ? 'Bababa ang singil kapag inaprubahan ng customer.' : 'Huwag munang ituloy ang dagdag na gawa hangga\'t hindi inaaprubahan.'}</p></div>`
     : `${b.q_status == 'tinanggihan' ? `<p class="note">Hindi inaprubahan ng customer ang quote na ${qsg(b.q_amt)}. Hindi ito kasama sa singil.</p>` : ''}<details class="qf"><summary>${b.st == 'Bago' ? 'Magpadala muna ng quotation bago tanggapin' : 'May dagdag na parts, gawa o tawad? Magpadala ng quote'}</summary><p class="mute" style="font-size:13px;margin:0 0 6px">Presyo ngayon: <b>${fmt(total(b))}</b>. Magbabago lang ito kapag inaprubahan ng customer.</p><label>Uri ng quote<select id="qk-${b.id}"><option value="1">Dagdag na singil (+)</option><option value="-1">Bawas o tawad para sa customer (−)</option></select></label><label>Halaga (₱)<input type="number" min="1" inputmode="numeric" id="qa-${b.id}" placeholder="hal. 800"></label><label>Para saan?<input id="qn-${b.id}" maxlength="300" placeholder="hal. Bagong capacitor, o Tawad para sa suki"></label><button class="btn alt" data-q="${b.id}">Ipadala ang quote sa customer</button></details>`;
   // Pagdating sa customer: quote kung kailangan, tapos tapusin ang trabaho at singilin ang halagang nasa app.
-  const jobEnd = b => b.q_status == 'hinihintay' ? qBox(b) : `${qBox(b)}
+  const jobEnd = b => b.q_status == 'hinihintay' ? qBox(b) : editOpen(b.id) ? `${qBox(b)}<p class="note">Aprubahan muna ng customer at technician ang binagong serbisyo bago tapusin ang trabaho.</p>` : `${qBox(b)}
     <button class="btn" data-s="Natapos" data-b="${b.id}">Tapos na · nasingil ko ang ${fmt(total(b))}</button>`;
   const ds = u.doc_status || "kulang", dlock = !u.online && (REQ ? ds != "aprubado" : !["sinusuri", "aprubado"].includes(ds)), lock = dlock || (!u.online && low), noId = !(u.docs && u.docs.vid), form = ds != "sinusuri" || RE || noId;
   const docBox = ds == "aprubado" && !RE && !noId ? `<p class="mute" style="margin:6px 0 0">Dokumento: ${ctName(u.cert_type)} ${dpill(ds)} <button class="chip" id="reup" style="padding:2px 9px;font-size:12px">Palitan</button></p>${u.cert_type == 'nc2' ? `<p class="note">${CERT} Makikita ng mga customer ang badge mo, at pwede kang tumanggap ng installation at major repair.</p>` : verified(toTech(u)) ? `<p class="note">${CERT} Makikita ng mga customer ang badge mo. Mag-upload ng <b>NC II</b> bilang dokumento para makatanggap din ng installation at major repair (hal. compressor, refrigerant).</p>` : `<p class="note">Wala ka pang <b>Certified and Verified Technician</b> badge. Magdagdag ng NC II o training certificate sa ibaba para magkaroon nito. Kailangan din ang NC II para makatanggap ng installation at major repair.</p>`}`
     : `<div class="jb doc ${ds}"><b>${noId && ds != "kulang" ? "Kailangan na rin ng Valid ID" : ds == "aprubado" ? "Palitan ang dokumento" : ds == "sinusuri" ? "Sinusuri na ng admin ang dokumento mo" : ds == "tinanggihan" ? "Hindi naaprubahan ang dokumento mo" : "Kailangan ng dokumento bago makatanggap ng booking"}</b>
     <p class="mute" style="margin:4px 0">${noId && ds != "kulang" ? `Bagong requirement ang valid ID para sa lahat ng technician. I-upload ito sa ibaba.${ds == "aprubado" ? " Susuriin ulit ito ng admin, kaya hindi ka muna makakapag-online hangga't hindi naaaprubahan." : ""}` : ds == "sinusuri" && !RE ? `${ctName(u.cert_type)} · ${REQ ? "Makakapag-online ka kapag naaprubahan na ng admin." : "Pwede ka nang mag-online habang sinusuri."}` : ds == "tinanggihan" ? `Dahilan: ${esc(u.doc_note || "—")}. Mag-upload ulit ng malinaw na kopya.` : ds == "aprubado" ? "Kapag nagpalit ka, susuriin ulit ito ng admin at hindi ka muna makakapag-online." : "I-upload ang valid ID mo. Kung may NC II o training certificate ka, i-upload din para sa Certified and Verified Technician badge."}</p>
     ${form ? `<div id="dz"></div><p class="err" id="dze" role="alert"></p><button class="btn" id="dsub">I-submit ang dokumento</button>${RE ? `<button class="btn alt" id="dcx">Huwag na</button>` : ""}` : `<button class="chip" id="reup">Palitan ang dokumento</button>`}</div>`;
-  A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2>${qBoxT(u)}<p class="mute" style="margin:0">${esc((u.services || []).map(svl).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. Sumusunod sa iyo ang lokasyon mo habang bukas ang app. I-tap para mag-offline." : lock ? (!dlock ? `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.` : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>${pushBox()}${voiceBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div>${techCleanBox()}${srBox(J)}${earnBox(J)}<div id="myrv"></div>${commBox(u)}${acctBox()}<p class="err" id="pe" role="alert"></p></div>`;
+  A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2>${qBoxT(u)}<p class="mute" style="margin:0">${esc((u.services || []).map(svl).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. Sumusunod sa iyo ang lokasyon mo habang bukas ang app. I-tap para mag-offline." : lock ? (!dlock ? `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.` : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>${pushBox()}${voiceBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div><button class="btn alt" id="goir">🚨 Mag-report ng incident sa CoolFix</button>${nearBox()}${techCleanBox()}${docsBox(J)}${srBox(J)}${earnBox(J)}<div id="myrv"></div>${commBox(u)}${acctBox()}<p class="err" id="pe" role="alert"></p></div>`;
   if ($("dz")) { if (!CT) CT = u.cert_type || null; mountDocs($("dz")) }
   bindCertBox();
   if ($("reup")) $("reup").onclick = () => { RE = true; techDash() };
@@ -1481,6 +1486,7 @@ function techDash() {
   });
   A.querySelectorAll("[data-s]").forEach(b => b.onclick = async () => { b.disabled = true; const r = await setStatus(+b.dataset.b, b.dataset.s); if (r) { $("de").textContent = r; b.disabled = false } else if (b.dataset.s == 'Papunta na') { const j = TX.find(x => x.id == +b.dataset.b); if (j) techMap(j) } });
   bindAcct(); bindTechClean(A); bindVoice(A, () => { const y = scrollY; techDash(); scrollTo(0, y) });
+  bindEdit(A, () => { const y = scrollY; techDash(); scrollTo(0, y) }); bindDocs(A); nearLoad(); if ($('ncopen')) $('ncopen').onclick = nearOpen; if ($("goir")) $("goir").onclick = () => { TAB = 'cs'; show(); scrollTo(0, 0) };
   miniMaps(); bindComm(); bindPush(); bindSR(techDash); bindQT(); reviewsInto($("myrv"), u.id, null); if ($("gopf")) $("gopf").onclick = () => { TAB = 'me'; show(); const h = A.querySelector('.pform'); if (h) h.scrollIntoView({ block: 'start' }) };
   A.querySelectorAll("[data-map]").forEach(b => b.onclick = () => { const j = TX.find(x => x.id == +b.dataset.map); if (j) techMap(j) });
   A.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const j = TX.find(x => x.id == b.dataset.c); openChatWithCustomer(j) });
@@ -1569,6 +1575,7 @@ const TMTH = { gcash: 'GCash', maya: 'Maya', paymongo: 'Online', xendit: 'Online
 const pmOn = () => PMON || (USER && PMT.includes(USER.id));
 const tmine = x => !['paymongo', 'xendit'].includes(x.method) || x.status != 'expired';
 const tpill = s => { const d = TST[s] || TST.sinusuri; return `<span class='pill ${d[1]}'>${d[0]}</span>` };
+const tchips = () => [...new Set([TMIN, 1000, 2000, 5000].filter(v => v >= TMIN))].sort((a, b) => a - b);
 function walletMini() {
   const b = WAL ? WAL.balance : 0, low = wLow(), pend = TOPS.filter(x => x.status == 'sinusuri').length;
   return `<button type="button" class="wmini${low ? ' low' : ''}" data-gowl><span><small>Wallet credits</small><b>${fmt(b)}</b></span><span class="mute">${low ? `Kulang. Minimum ${fmt(WMIN)} para makatanggap ng job.` : pend ? `${pend} top-up na sinusuri` : WREQ ? `Minimum ${fmt(WMIN)}` : 'Dito ibinabawas ang commission'}</span><span class="chip">${low ? 'Mag-top up' : 'Buksan'}</span></button>`;
@@ -1579,15 +1586,15 @@ function walletView() {
   A.innerHTML = `<div class="panel au"><h2>Wallet</h2>
   <div class="wbig${low ? ' low' : ''}"><small>Balance (credits)</small><b>${fmt(b)}</b><span>${low ? `Kulang ang balance mo. Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job.` : WREQ ? `Minimum na balance: ${fmt(WMIN)}` : 'Hindi pa required ang minimum balance.'}</span></div>
   <p class="mute" style="font-size:13px">Sa bawat <b>cash</b> na job na natapos, awtomatikong ibinabawas dito ang ${PCT} commission ng CoolFix at ang ${fmt(FEE)} booking fee na sinisingil mo sa customer. Credits ito para sa app at hindi ma-withdraw.</p>
-  <h3 style="margin:16px 0 4px">Mag-top up</h3>
+  <h3 style="margin:16px 0 4px">Mag-top up</h3><p class="mute" style="margin:0 0 8px;font-size:13px">Pinakamababang top-up: <b>${fmt(TMIN)}</b>.${WREQ ? ` Kapag bumaba sa ${fmt(WMIN)} ang wallet mo, hindi ka makakatanggap ng booking hanggang mag-top up ka.` : ''}</p>
   ${pmOn() ? `<div class="pmbox"><b>Bayad online</b><p class="mute" style="margin:2px 0 8px;font-size:13px">GCash, Maya, QR Ph o card. Awtomatikong papasok ang credits pagkabayad, hindi na kailangang hintayin ang admin.</p>
-  <div class="chips" role="group" aria-label="Halaga">${[100, 200, 500, 1000, 2000].map(v => `<button type="button" class="chip" data-pa="${v}">${fmt(v)}</button>`).join('')}</div>
-  <label>Halaga (₱)<input type="number" id="pa" min="100" max="50000" step="1" inputmode="numeric" placeholder="hal. 500"></label>
+  <div class="chips" role="group" aria-label="Halaga">${tchips().map(v => `<button type="button" class="chip" data-pa="${v}">${fmt(v)}</button>`).join('')}</div>
+  <label>Halaga (₱, hindi bababa sa ${fmt(TMIN)})<input type="number" id="pa" min="${TMIN}" max="50000" step="1" inputmode="numeric" placeholder="hal. ${TMIN}"></label>
   <p class="err" id="pae" role="alert"></p><button class="btn" id="pas">Magbayad online</button></div>
   ${ways.length ? `<h3 style="margin:16px 0 4px;font-size:15px">O kaya, magpadala at mag-upload ng resibo</h3>` : ''}` : ''}
   ${ways.length ? `<ol class="mute steps2"><li>Ipadala ang halaga sa ${ways.map(m => `<b>${m == 'gcash' ? 'GCash' : 'Maya'}</b>: ${acct(m)}`).join(' o ')}</li><li>Ilagay sa ibaba ang reference number at i-upload ang screenshot ng resibo.</li><li>Papasok ang credits kapag na-check na ng admin.</li></ol>
-  <div class="chips" role="group" aria-label="Halaga">${[200, 500, 1000, 2000].map(v => `<button type="button" class="chip" data-ta="${v}">${fmt(v)}</button>`).join('')}</div>
-  <label>Halaga (₱)<input type="number" id="ta" min="50" step="1" inputmode="numeric" placeholder="hal. 500"></label>
+  <div class="chips" role="group" aria-label="Halaga">${tchips().map(v => `<button type="button" class="chip" data-ta="${v}">${fmt(v)}</button>`).join('')}</div>
+  <label>Halaga (₱, hindi bababa sa ${fmt(TMIN)})<input type="number" id="ta" min="${TMIN}" step="1" inputmode="numeric" placeholder="hal. ${TMIN}"></label>
   <label>Paraan<select id="tmth">${ways.map(m => `<option value="${m}">${m == 'gcash' ? 'GCash' : 'Maya'}</option>`).join('')}</select></label>
   <label>Reference number<input id="tref" maxlength="40" placeholder="Nasa resibo ng GCash/Maya"></label>
   <label>Screenshot ng resibo<input type="file" id="tpf" accept="image/jpeg,image/png"></label>
@@ -1598,7 +1605,7 @@ function walletView() {
   A.querySelectorAll("[data-pa]").forEach(x => x.onclick = () => { $("pa").value = x.dataset.pa });
   if ($("pas")) $("pas").onclick = async () => {
     const a = Math.round(Number($("pa").value)), e = $("pae");
-    if (!(a >= 100 && a <= 50000)) return e.textContent = "Ilagay ang halaga (₱100 hanggang ₱50,000).";
+    if (!(a >= TMIN && a <= 50000)) return e.textContent = `Ilagay ang halaga (${fmt(TMIN)} hanggang ₱50,000).`;
     e.textContent = ""; busy("pas", true); $("pas").textContent = "Binubuksan ang PayMongo…";
     const { data, error } = await sb.functions.invoke(OPROV == "paymongo" ? "paymongo-checkout" : "xendit-checkout", { body: { amt: a } });
     let msg = data && data.error;
@@ -1611,7 +1618,7 @@ function walletView() {
   if (!$("tps")) return;
   $("tps").onclick = async () => {
     const a = Math.round(Number($("ta").value)), m = $("tmth").value, ref = $("tref").value.trim(), f = $("tpf").files[0], e = $("tpe");
-    if (!(a >= 50)) return e.textContent = "Ilagay ang halaga (hindi bababa sa ₱50).";
+    if (!(a >= TMIN)) return e.textContent = `Ang pinakamababang top-up ay ${fmt(TMIN)}.`;
     if (ref.replace(/[^a-z0-9]/gi, '').length < 4) return e.textContent = "Ilagay ang reference number na nasa resibo.";
     if (!f) return e.textContent = "I-upload ang screenshot ng resibo.";
     if (!/^image\/(jpeg|png)$/.test(f.type) || f.size > 5242880) return e.textContent = "JPG o PNG lang, hanggang 5 MB.";
@@ -1897,6 +1904,7 @@ function admWl() {
   <section class='card'><div class='ch'><h3>Patakaran ng wallet at bayad</h3></div>
    <label class='ck'><input type='checkbox' id='wreq' ${WREQ ? 'checked' : ''}> Kailangan ng minimum na balance para mag-online at tumanggap ng job</label>
    <label class='prow'><span>Minimum na balance</span><span>₱ <input type='number' id='wmin' min='0' step='50' value='${WMIN}'></span></label>
+   <label class='prow'><span>Pinakamababang top-up</span><span>₱ <input type='number' id='tmin' min='50' max='50000' step='50' value='${TMIN}'></span></label>
    <label class='prow'><span>Commission ng CoolFix</span><span><input type='number' id='wpct' min='0' max='50' step='1' value='${Math.round(RATE * 100)}'> %</span></label>
    <label class='prow'><span>Warranty ng cleaning (araw)</span><span><input type='number' id='wdc' min='0' max='365' step='1' value='${WCLEAN}'></span></label><label class='prow'><span>Warranty ng repair (araw)</span><span><input type='number' id='wdr' min='0' max='365' step='1' value='${WREPAIR}'></span></label><label class='prow'><span>Warranty ng iba pa, hal. install (araw)</span><span><input type='number' id='wday' min='0' max='365' step='1' value='${WDAYS}'></span></label><label class='prow'><span>PMO permit kapag technician ang kukuha (₱)</span><span><input type='number' id='wpmo' min='0' max='5000' step='1' value='${PMOFEE}'></span></label>
    <label class='ck'><input type='checkbox' id='pmon' ${PMON ? 'checked' : ''}> Online na top-up (Xendit: GCash, Maya, QR Ph, card). Awtomatikong pumapasok ang credits.</label>
@@ -1928,13 +1936,13 @@ function admWl() {
     await loadTopups(); admWl();
   };
   $('wss').onclick = async () => {
-    const e = $('wse'), mn = Math.round(Number($('wmin').value)), pc = Math.round(Number($('wpct').value)), dy = Math.round(Number($('wday').value)), dc = Math.round(Number($('wdc').value)), dr = Math.round(Number($('wdr').value)), pf = Math.round(Number($('wpmo').value));
-    if (!(mn >= 0) || !(pc >= 0 && pc <= 50) || ![dy, dc, dr].every(v => v >= 0 && v <= 365) || !(pf >= 0 && pf <= 5000)) { e.className = 'err'; e.textContent = 'Ayusin ang mga numero (commission 0 hanggang 50%).'; return }
+    const e = $('wse'), tn = Math.round(Number($('tmin').value)), mn = Math.round(Number($('wmin').value)), pc = Math.round(Number($('wpct').value)), dy = Math.round(Number($('wday').value)), dc = Math.round(Number($('wdc').value)), dr = Math.round(Number($('wdr').value)), pf = Math.round(Number($('wpmo').value));
+    if (!(mn >= 0) || !(tn >= 50 && tn <= 50000) || !(pc >= 0 && pc <= 50) || ![dy, dc, dr].every(v => v >= 0 && v <= 365) || !(pf >= 0 && pf <= 5000)) { e.className = 'err'; e.textContent = 'Ayusin ang mga numero (commission 0 hanggang 50%).'; return }
     const ti = {}; let bad = ''; ['gcash', 'maya'].forEach(m => { const num = normPhone($('n_' + m).value); if ($('n_' + m).value.trim() && num.length != 11) bad = `Mali ang ${mth(m)} number.`; ti[m] = { number: $('n_' + m).value.trim() ? num : '', name: $('a_' + m).value.trim() } });
     if (bad) { e.className = 'err'; e.textContent = bad; return }
-    const er = await saveSetting('wallet_required', $('wreq').checked) || await saveSetting('wallet_min', mn) || await saveSetting('commission_pct', pc) || await saveSetting('warranty_days', dy) || await saveSetting('warranty_clean_days', dc) || await saveSetting('warranty_repair_days', dr) || await saveSetting('pmo_fee', pf) || await saveSetting('topup_info', ti) || await saveSetting('paymongo_on', $('pmon').checked);
+    const er = await saveSetting('wallet_required', $('wreq').checked) || await saveSetting('wallet_min', mn) || await saveSetting('topup_min', tn) || await saveSetting('commission_pct', pc) || await saveSetting('warranty_days', dy) || await saveSetting('warranty_clean_days', dc) || await saveSetting('warranty_repair_days', dr) || await saveSetting('pmo_fee', pf) || await saveSetting('topup_info', ti) || await saveSetting('paymongo_on', $('pmon').checked);
     if (er) { e.className = 'err'; e.textContent = 'Hindi na-save: ' + er.message; return }
-    WREQ = $('wreq').checked; PMON = $('pmon').checked; WMIN = mn; setRate(pc); WDAYS = dy; WCLEAN = dc; WREPAIR = dr; PMOFEE = pf; TOPUP = ti; admWl(); const e2 = $('wse'); e2.className = 'mute'; e2.textContent = 'Na-save na.';
+    WREQ = $('wreq').checked; PMON = $('pmon').checked; WMIN = mn; TMIN = tn; setRate(pc); WDAYS = dy; WCLEAN = dc; WREPAIR = dr; PMOFEE = pf; TOPUP = ti; admWl(); const e2 = $('wse'); e2.className = 'mute'; e2.textContent = 'Na-save na.';
   };
 }
 // Mga requirement: litrato o PDF ng bawat dokumento, gamit ang pansamantalang link (10 minuto).
@@ -2642,6 +2650,230 @@ async function srPDF(r, m) {
   const pages = d.getNumberOfPages(); for (let i = 1; i <= pages; i++) { d.setPage(i); d.setFontSize(7.5); d.setTextColor(...mute); d.text(`CoolFix service report · ${m.code} · Pahina ${i} ng ${pages}`, L, 289) }
   d.save(`CoolFix-Service-Report-${String(m.code).replace(/[^a-z0-9-]+/gi, '')}.pdf`);
   return '';
+}
+// ---------- Pag-edit ng serbisyo habang ongoing ang trabaho (035_wallet500_edits_incidents.sql) ----------
+// Customer o technician ang magmumungkahi ng bagong listahan ng serbisyo. Kailangang aprubahan ng dalawa
+// bago magbago ang serbisyo at presyo ng booking. Sa server kinukuwenta ang totoong presyo.
+let EDITS = [], EDT = null; // EDT: editor na bukas { bid, cart, note, ci }
+async function loadEdits() { const { data } = await sb.from('booking_edits').select('*').order('created_at', { ascending: false }).limit(300); EDITS = data || [] }
+const editOpen = id => EDITS.find(e => e.booking_id == id && e.status == 'hinihintay');
+const editLast = id => EDITS.find(e => e.booking_id == id && e.status != 'hinihintay');
+const canEdit = b => ['Tinanggap', 'Papunta na', 'Dumating na'].includes(b.st);
+function catLine(c, n) { const k = CAT.find(x => x.k == c); if (!k) return null; for (const g of k.g || []) for (const s of g[1] || []) if (s[0] == n) return { t: k.t, p: s[1] }; return null }
+const cartOf = b => (b.items && Array.isArray(b.items.cart) ? b.items.cart : []).map(x => ({ c: x.c, n: x.n, q: x.q }));
+const cartBase = L => L.reduce((s, x) => s + ((catLine(x.c, x.n) || {}).p || 0) * x.q, 0);
+// Tinatayang bagong presyo: dating presyo + diperensya ng listahan (para manatili ang tawad at ibang singil).
+function editAmt(b, L) {
+  const ex = (b.items && b.items.extras) || []; let pct = 0;
+  OC.forEach(o => { if ((o.a || ex.includes(o.n)) && o.k == 'pct' && typeof o.p == 'number') pct += o.p });
+  return Math.max(b.warranty_of ? 0 : 1, Math.round((b.amt || 0) + (cartBase(L) - cartBase(cartOf(b))) * (1 + pct / 100)));
+}
+function editBox(b) {
+  const me = USER.role == 'technician' ? 'technician' : 'customer', other = me == 'technician' ? 'customer' : 'technician', e = editOpen(b.id), last = editLast(b.id);
+  const err = `<p class="err" id="ede-${b.id}" role="alert"></p>`;
+  if (e) {
+    const mine = me == 'customer' ? e.ok_c : e.ok_t, st = (ok, l) => `<span class="pill ${ok ? 'ok' : 'wt'}">${l}: ${ok ? '✓ Aprubado' : 'Hinihintay'}</span>`;
+    const by = e.by_role == me ? 'mo' : 'ni ' + esc(first(e.by_role == 'customer' ? b.cust_name : b.tech_name));
+    return `<div class="quote edq" role="alert"><b>Binagong serbisyo: kailangan ng approval ng customer at technician</b>
+    <p class="mute" style="font-size:13px;margin:4px 0">Mungkahi ${by}${e.note ? `: “${esc(e.note)}”` : ''}</p>
+    <div class="edcmp"><div><small>Dati</small><p>${esc(e.old_svc)}</p><b>${fmt(e.old_amt)}</b></div><div class="nw"><small>Bago</small><p>${esc(e.new_svc)}</p><b>${fmt(e.new_amt)}</b></div></div>
+    <p class="mute" style="font-size:13px;margin:6px 0">Bagong total na babayaran ng customer: <b>${fmt(total({ ...b, amt: e.new_amt }))}</b>${me == 'technician' && !mine ? '. Huwag munang gawin ang dagdag hangga\'t hindi naaaprubahan.' : ''}</p>
+    <div class="edst">${st(e.ok_c, 'Customer')}${st(e.ok_t, 'Technician')}</div>${err}
+    ${mine ? `<button class="btn alt" data-er="${e.id}" data-eb="${b.id}">Bawiin ang pagbabago</button>` : `<div class="row2"><button class="btn" data-ea="${e.id}" data-eb="${b.id}">Aprubahan</button><button class="btn alt" data-er="${e.id}" data-eb="${b.id}">Tanggihan</button></div>`}</div>`;
+  }
+  const done = !last ? '' : last.status == 'aprubado' ? `<p class="note wty">✓ Na-update ang serbisyo: ${fmt(last.old_amt)} → <b>${fmt(last.new_amt)}</b>. Inaprubahan ng customer at technician.</p>` : canEdit(b) ? `<p class="note">${last.status == 'tinanggihan' ? 'Hindi inaprubahan' : 'Binawi'} ang huling pagbabago sa serbisyo.</p>` : '';
+  if (!canEdit(b)) return done;
+  if (!EDT || EDT.bid != b.id) return done + `<button class="btn alt edo" data-edo="${b.id}">✏️ I-edit ang serbisyo (may dagdag o babaguhin)</button>`;
+  const L = EDT.cart, cat = CAT[EDT.ci];
+  return done + `<div class="quote edf"><b>I-edit ang serbisyo</b><p class="mute" style="font-size:13px;margin:2px 0 8px">Baguhin ang dami, alisin, o magdagdag ng serbisyo. Mapapalitan lang ang booking kapag inaprubahan din ng ${other}.</p>
+  ${L.length ? L.map((x, i) => { const l = catLine(x.c, x.n); return `<div class="edl"><span><b>${esc(x.n)}</b><small>${esc(l ? l.t : x.c)} · ${l ? fmt(l.p) + (x.q > 1 ? ' × ' + x.q : '') : 'dating presyo'}</small></span><span class="edq2"><button type="button" class="chip" data-edm="${i}" aria-label="Bawasan">−</button><b>${x.q}</b><button type="button" class="chip" data-edp="${i}" aria-label="Dagdagan">+</button><button type="button" class="chip" data-edr="${i}" aria-label="Alisin">✕</button></span></div>` }).join('') : '<p class="mute">Walang serbisyo. Magdagdag sa ibaba.</p>'}
+  <div class="row2"><label style="flex:1">Kategorya<select id="edc-${b.id}"><option value="">Pumili…</option>${CAT.map((c, i) => `<option value="${i}" ${i == EDT.ci ? 'selected' : ''}>${esc(c.t)}</option>`).join('')}</select></label>
+  <label style="flex:1">Serbisyo<select id="eds-${b.id}" ${cat ? '' : 'disabled'}>${cat ? (cat.g || []).map(g => `<optgroup label="${esc(g[0])}">${(g[1] || []).map(s => `<option value="${esc(s[0])}">${esc(s[0])} · ${fmt(s[1])}</option>`).join('')}</optgroup>`).join('') : ''}</select></label></div>
+  <button type="button" class="chip" data-eda="${b.id}" ${cat ? '' : 'disabled'}>+ Idagdag ang serbisyo</button>
+  <label>Dahilan (makikita ng ${other})<input id="edn-${b.id}" maxlength="300" value="${esc(EDT.note)}" placeholder="hal. May isa pang aircon na kailangang linisin"></label>
+  <div class="sum"><div class="ci tot"><span>Serbisyo ngayon</span><b>${fmt(b.amt)}</b></div><div class="ci tot big"><span>Tinatayang bagong presyo ng serbisyo</span><b>${fmt(editAmt(b, L))}</b></div></div>${err}
+  <div class="row2"><button class="btn" data-esd="${b.id}">Ipadala para ma-approve</button><button class="btn alt" data-edx="1">Huwag na</button></div></div>`;
+}
+function bindEdit(root, after) {
+  if (!root) return; const q = s => root.querySelectorAll(s);
+  const reload = async id => { const [{ data }] = await Promise.all([sb.from('bookings').select('*').eq('id', id).single(), loadEdits()]); if (data) { const b = upsertTx(data); if (TRACK && TRACK.id == b.id) TRACK = b } after() };
+  const fail = (id, m) => { const e = $('ede-' + id); if (e) e.textContent = m };
+  q('[data-edo]').forEach(x => x.onclick = () => { const j = TX.find(y => y.id == x.dataset.edo); if (!j) return; EDT = { bid: j.id, cart: cartOf(j), note: '', ci: -1 }; after() });
+  q('[data-edx]').forEach(x => x.onclick = () => { EDT = null; after() });
+  q('[data-edm]').forEach(x => x.onclick = () => { const L = EDT.cart, i = +x.dataset.edm; if (L[i].q > 1) L[i].q--; else L.splice(i, 1); after() });
+  q('[data-edp]').forEach(x => x.onclick = () => { const L = EDT.cart, i = +x.dataset.edp; L[i].q = Math.min(200, L[i].q + 1); after() });
+  q('[data-edr]').forEach(x => x.onclick = () => { EDT.cart.splice(+x.dataset.edr, 1); after() });
+  if (EDT) { const c = $('edc-' + EDT.bid), n = $('edn-' + EDT.bid); if (c) c.onchange = () => { EDT.ci = c.value === '' ? -1 : +c.value; after() }; if (n) n.oninput = () => { EDT.note = n.value } }
+  q('[data-eda]').forEach(x => x.onclick = () => { const c = CAT[EDT.ci], s = $('eds-' + EDT.bid); if (!c || !s || !s.value) return; const i = EDT.cart.findIndex(y => y.c == c.k && y.n == s.value); if (i >= 0) EDT.cart[i].q++; else EDT.cart.push({ c: c.k, n: s.value, q: 1 }); after() });
+  q('[data-esd]').forEach(x => x.onclick = async () => {
+    const id = +x.dataset.esd; if (!EDT || EDT.bid != id) return;
+    if (!EDT.cart.length) return fail(id, 'Mag-iwan o magdagdag ng kahit isang serbisyo.');
+    x.disabled = true; const { error } = await sb.rpc('edit_ask', { bid: id, p_items: { cart: EDT.cart }, p_note: EDT.note.trim() });
+    if (error) { x.disabled = false; return fail(id, 'Hindi naipadala: ' + error.message) }
+    EDT = null; reload(id);
+  });
+  const ans = ok => x => x.onclick = async () => {
+    const id = +x.dataset.eb; x.disabled = true; const { error } = await sb.rpc('edit_answer', { eid: +(ok ? x.dataset.ea : x.dataset.er), ok });
+    if (error) { x.disabled = false; return fail(id, 'Hindi na-save: ' + error.message) }
+    reload(id);
+  };
+  q('[data-ea]').forEach(ans(true)); q('[data-er]').forEach(ans(false));
+}
+// Realtime: bagong mungkahi o sagot
+function onEdit(r) {
+  if (!r || !r.id) return; const i = EDITS.findIndex(x => x.id == r.id), o = i >= 0 ? EDITS[i] : null; if (i >= 0) EDITS[i] = r; else EDITS.unshift(r);
+  const b = TX.find(x => x.id == r.booking_id); if (!b) return;
+  const me = USER.role == 'technician' ? 'technician' : 'customer';
+  if (!o && r.status == 'hinihintay' && r.by_role != me) { toast({ t: 'May binagong serbisyo sa ' + (b.code || 'booking'), s: 'Bagong presyo ng serbisyo: ' + fmt(r.new_amt) + '. I-tap para aprubahan.', id: b.id }); if (me == 'technician') nag('job') }
+  else if (o && o.status == 'hinihintay' && r.status != 'hinihintay' && r.by_role == me) toast({ t: r.status == 'aprubado' ? 'Inaprubahan ang bagong serbisyo' : 'Hindi inaprubahan ang pagbabago sa serbisyo', s: (b.code || '') + ' · ' + fmt(r.status == 'aprubado' ? r.new_amt : r.old_amt), id: b.id });
+  refresh('booking');
+}
+
+// ---------- Job order at resibo (PDF) para sa technician ----------
+// Job order: bago at habang ginagawa ang trabaho (detalye, serbisyo, presyo at pirma). Resibo: pagka-Natapos.
+async function jobOrder(b) {
+  if (!await loadPDF()) return 'Hindi ma-load ang PDF maker. Subukan ulit.';
+  const { jsPDF } = window.jspdf, d = new jsPDF({ unit: 'mm', format: 'a5' }), P = n => 'PHP ' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ink = [12, 35, 112], mute = [90, 107, 154], L = 12, R = 136, now = new Date(), dl = x => new Date(x).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' });
+  const logo = await imgData('img/logo.png'); if (logo) d.addImage(logo, 'PNG', L, 10, 14, 14);
+  d.setTextColor(...ink); d.setFont('helvetica', 'bold'); d.setFontSize(15); d.text('CoolFix', L + 17, 17);
+  d.setFont('helvetica', 'normal'); d.setFontSize(7.5); d.setTextColor(...mute); d.text(ADDR, L + 17, 21.5); d.text('coollfix.com', L + 17, 25.5);
+  d.setTextColor(...ink); d.setFont('helvetica', 'bold'); d.setFontSize(12); d.text('JOB ORDER', R, 16, { align: 'right' });
+  d.setFont('helvetica', 'normal'); d.setFontSize(8); d.setTextColor(...mute); d.text('JO ' + (b.code || b.id), R, 21, { align: 'right' }); d.text('Ginawa: ' + dl(now), R, 25, { align: 'right' });
+  d.setDrawColor(211, 222, 242); d.setLineWidth(.4); d.line(L, 30, R, 30);
+  let y = 37; d.setFontSize(9);
+  const site = b.site && b.site != 'bahay' ? siteName(b.site) : '';
+  [['Customer', b.cust_name], ['Address', b.address + (site ? ' (' + site + ')' : '')], ['Schedule', bWhen(b) || ('Booked ' + dl(b.created_at))], ['Technician', b.tech_name], ['Status', b.status || b.st]].forEach(([a, v]) => { const t = d.splitTextToSize(String(v || '-'), R - L - 26); d.setTextColor(...mute); d.text(a, L, y); d.setTextColor(...ink); d.text(t, L + 26, y); y += 5 * t.length });
+  if (b.cust_note) { const t = d.splitTextToSize('Problema: ' + b.cust_note, R - L); d.setTextColor(...ink); d.text(t, L, y + 1); y += 5 * t.length + 1 }
+  y += 3; d.setFillColor(238, 244, 252); d.rect(L, y - 4.5, R - L, 7, 'F'); d.setFont('helvetica', 'bold'); d.setTextColor(...ink); d.text('Serbisyo', L + 1, y); d.text('Halaga', R - 1, y, { align: 'right' }); d.setFont('helvetica', 'normal'); y += 7;
+  const row = (a, v, bold) => { const t = d.splitTextToSize(a, R - L - 34); if (bold) d.setFont('helvetica', 'bold'); d.setTextColor(...ink); d.text(t, L + 1, y); d.text(v, R - 1, y, { align: 'right' }); d.setFont('helvetica', 'normal'); y += 4.6 * t.length + 1.5 };
+  const C2 = cartOf(b), sum = cartBase(C2), priced = C2.length && C2.every(x => catLine(x.c, x.n)) && sum <= b.amt && !b.quote_id;
+  if (priced) { C2.forEach(x => { const l = catLine(x.c, x.n); row(`${l.t}: ${x.n}${x.q > 1 ? ' x' + x.q : ''}`, P(l.p * x.q)) }); if (b.amt - sum > 0) row('Iba pang singil (dispatch fee, PMO, atbp.)', P(b.amt - sum)) }
+  else String(b.svc || '').split(/; | \+ /).forEach((s, i) => row(s, i ? '' : P(b.amt)));
+  if (b.extra_amt) row('Dagdag na inaprubahan: ' + (b.extra_note || ''), (b.extra_amt < 0 ? '- ' : '') + P(Math.abs(b.extra_amt)));
+  if (b.booking_fee) row('Booking fee (CoolFix app)', P(b.booking_fee));
+  if (b.discount) row(b.promo == 'CREDIT' ? 'Credit / referral' : 'Promo code ' + b.promo, '- ' + P(b.discount));
+  d.line(L, y - 2, R, y - 2); y += 3; row(b.status == 'Natapos' ? 'KABUUANG BAYAD' : 'TINATAYANG KABUUAN', P(total(b)), true);
+  y += 3; d.setTextColor(...mute); d.setFontSize(8); d.text('Mga tala ng technician (nakita, ginawa, parts):', L, y); y += 3;
+  d.setDrawColor(200, 210, 230); for (let i = 0; i < 4; i++) { y += 6; d.line(L, y, R, y) }
+  y += 16; d.setDrawColor(...ink); d.line(L, y, L + 54, y); d.line(R - 54, y, R, y); d.setTextColor(...mute); d.setFontSize(7.5);
+  d.text('Pirma ng customer (pagsang-ayon)', L, y + 4); d.text('Pirma ng technician', R - 54, y + 4); y += 10;
+  d.text(d.splitTextToSize('Ang presyong nasa CoolFix app ang susundin. Anumang dagdag na serbisyo o parts ay dapat aprubado ng customer sa app bago gawin.', R - L), L, y + 2);
+  d.save(`CoolFix-JobOrder-${b.code || b.id}.pdf`);
+  return '';
+}
+// Tech dashboard: listahan ng job order at resibo ng mga booking (aktibo at natapos nitong huling 30 araw).
+let DOCALL = false;
+function docsBox(J) {
+  const L = J.filter(x => ACTIVE.includes(x.st) || (x.st == 'Natapos' && Date.now() - doneAt(x) < 30 * 864e5)).sort((a, b) => (ACTIVE.includes(a.st) ? 0 : 1) - (ACTIVE.includes(b.st) ? 0 : 1) || doneAt(b) - doneAt(a)), S = L.slice(0, DOCALL ? 60 : 6);
+  return `<section class="earn" id="docbox"><h3>Job order at resibo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Job order bago at habang ginagawa ang trabaho (ipakita o ipapirma sa customer). Resibo pagkatapos ng trabaho.</p>
+  ${S.length ? S.map(x => `<div class="mrow"><div><b>${esc(x.code || '')} · ${esc(x.svc)}</b><small>${esc(first(x.cust_name))} · ${x.st == 'Natapos' ? dabs(doneAt(x)) : esc(bWhen(x) || x.st)} · ${fmt(total(x))}</small></div><button class="chip" data-jo="${x.id}">📄 Job order</button>${x.st == 'Natapos' ? `<button class="chip" data-rcp="${x.id}">⬇ Resibo</button>` : ''}</div>`).join('') + (L.length > S.length ? `<button class="chip" id="docall" style="margin-top:8px">Ipakita lahat (${L.length})</button>` : '') : '<p class="mute">Lalabas dito ang job order kapag may booking ka, at ang resibo kapag natapos ang trabaho.</p>'}<p class="err" id="rcpe" role="alert"></p></section>`;
+}
+function bindDocs(root) {
+  root.querySelectorAll('[data-jo]').forEach(btn => btn.onclick = async () => {
+    const b = TX.find(x => x.id == btn.dataset.jo); if (!b) return; const t = btn.textContent; btn.disabled = true; btn.textContent = 'Ginagawa…';
+    const e = await jobOrder(b); btn.disabled = false; btn.textContent = t; const er = $('rcpe'); if (e) { if (er) er.textContent = e; else alertNote(e) }
+  });
+  bindRcp(root);
+  if ($('docall')) $('docall').onclick = () => { DOCALL = true; techDash(); const s = $('docbox'); if (s) s.scrollIntoView({ block: 'start' }) };
+}
+
+// ---------- Mapa ng mga customer na malapit (para sa technician) ----------
+// Tinatayang lugar lang (grid na ~500 m) at bilang ng customer na bukas ang app nitong huling oras. Walang pangalan o address.
+const NC = { pts: [], at: 0, busy: false, el: null, map: null, lay: [], t: null };
+const ncMe = () => USER && USER.lat != null ? { lat: USER.lat, lng: USER.lng } : lastPos;
+const ncN = () => NC.pts.reduce((t, p) => t + (p.n || 0), 0);
+const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer na malapit sa iyo.' : ncN() ? `${ncN()} customer ang aktibo sa app malapit sa iyo ngayon (10 km).` : 'Wala pang aktibong customer malapit sa iyo ngayon. Nag-a-update ito kada minuto.';
+const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Mga customer na bukas ang CoolFix app nitong huling oras, sa loob ng 10 km. Tinatayang lugar lang ang makikita (walang pangalan o eksaktong address) para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><button class="btn alt mapb" id="ncopen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg> Buksan ang mapa ng mga customer</button></section>`;
+async function nearLoad(force) {
+  const me = ncMe(); if (!me || NC.busy || (!force && Date.now() - NC.at < 60e3)) return;
+  NC.busy = true; const { data, error } = await sb.rpc('near_customers', { la: me.lat, ln: me.lng, km: 10 }); NC.busy = false;
+  if (!error) { NC.pts = data || []; NC.at = Date.now() }
+  const s = $('ncs'); if (s) s.textContent = ncTxt();
+}
+function nearClose() { if (!NC.el) return; clearInterval(NC.t); NC.el.remove(); Object.assign(NC, { el: null, map: null, lay: [], t: null }); document.body.style.overflow = '' }
+async function nearOpen() {
+  nearClose();
+  const el = document.createElement('div'); el.className = 'tmap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Mapa ng mga customer na malapit');
+  el.innerHTML = `<div class="tm-h"><button class="chip" id="ncx">‹ Bumalik</button><div class="nt"><b>Mga customer na malapit sa iyo</b><small>Tinatayang lugar lang, walang pangalan o address</small></div></div><div id="ncm" class="tm-m"></div>
+  <div class="tm-f"><div class="tm-s" id="ncst" role="status">Kinukuha…</div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><i></i>Customer na aktibo (bilog = tinatayang lugar)</span></div></div>`;
+  document.body.appendChild(el); document.body.style.overflow = 'hidden'; NC.el = el;
+  $('ncx').onclick = nearClose;
+  const live = () => NC.el == el;
+  const draw = async force => {
+    await nearLoad(force); if (!live()) return;
+    const me = ncMe(); $('ncst').textContent = ncTxt(); if (!me) return;
+    if (NC.map && NC.map.gm) {
+      NC.lay.forEach(x => x.setMap(null)); NC.lay = []; const bb = new google.maps.LatLngBounds(); bb.extend(me);
+      NC.lay.push(new google.maps.Marker({ position: me, map: NC.map, title: 'Ikaw', icon: svgPin(28, '#2F7FE0', '', true), zIndex: 3 }));
+      NC.pts.forEach(p => { const c = { lat: p.lat, lng: p.lng }; bb.extend(c); NC.lay.push(new google.maps.Circle({ center: c, radius: 300, map: NC.map, strokeColor: '#D93636', strokeOpacity: .6, strokeWeight: 1, fillColor: '#D93636', fillOpacity: .22, clickable: false })); NC.lay.push(new google.maps.Marker({ position: c, map: NC.map, title: p.n + ' customer', icon: svgPin(26, '#D93636', String(p.n)), zIndex: 2 })) });
+      if (NC.pts.length) NC.map.fitBounds(bb, 50); else { NC.map.setCenter(me); NC.map.setZoom(14) }
+    } else if (NC.map) {
+      NC.map.invalidateSize(); NC.lay.forEach(x => x.remove()); NC.lay = []; const pts = [[me.lat, me.lng]];
+      NC.lay.push(window.L.marker(me, { icon: window.L.divIcon({ className: 'lme', iconSize: [18, 18] }), interactive: false, title: 'Ikaw' }).addTo(NC.map));
+      NC.pts.forEach(p => { pts.push([p.lat, p.lng]); NC.lay.push(window.L.circle([p.lat, p.lng], { radius: 300, color: '#D93636', weight: 1, fillOpacity: .22 }).addTo(NC.map)); NC.lay.push(window.L.marker([p.lat, p.lng], { icon: ldot(String(p.n), 26), title: p.n + ' customer' }).addTo(NC.map)) });
+      if (pts.length > 1) NC.map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); else NC.map.setView(me, 14);
+    } else $('ncm').innerHTML = NC.pts.length ? `<ul class="nclist">${NC.pts.map(p => `<li>${p.n} customer · mga ${hv(me, p).toFixed(1)} km ang layo</li>`).join('')}</ul>` : '';
+  };
+  const c = ncMe() || C;
+  if (GM && await loadGM() && !GMBAD) { if (!live()) return; NC.map = new google.maps.Map($('ncm'), { center: c, zoom: 13, disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: 'greedy' }); NC.map.gm = true }
+  else if (window.L) { if (!live()) return; NC.map = osm($('ncm'), 13) }
+  if (!live()) return;
+  await draw(true); NC.t = setInterval(() => { if (live() && !document.hidden) draw() }, 60e3);
+}
+setInterval(() => { if (USER && USER.role == 'technician' && VIEW == 'dash' && !document.hidden) nearLoad() }, 60e3);
+// Customer: ipaalam ang tinatayang lokasyon habang bukas ang app (para sa mapa ng technician).
+let PINGAT = 0;
+function custPing() { if (!USER || USER.role != 'customer' || !CK || Date.now() - PINGAT < 240e3) return; PINGAT = Date.now(); sb.rpc('cust_ping', { la: C.lat, ln: C.lng }).then(() => { }, () => { }) }
+setInterval(() => { if (!document.hidden) custPing() }, 300e3);
+
+// ---------- Incident report ng technician ----------
+// Ipinapadala sa admin (Reports tab). Pwedeng mag-attach ng hanggang 5 litrato, video o file (50 MB bawat isa).
+const ICAT = { aksidente: 'Aksidente o may nasaktan', pinsala: 'Nasirang gamit o ari-arian', customer: 'Problema sa customer (banta, pang-aabuso, ayaw magbayad)', nawala: 'Nawala o ninakaw na gamit', kaligtasan: 'Panganib sa kaligtasan (kuryente, gas, sunog)', bayad: 'Bayad o singil', app: 'Problema sa app', iba: 'Iba pa' };
+const IMAX = 50 * 1048576, INMAX = 5;
+let IF = { cat: '', b: '', t: '', when: '', place: '' }, IFILES = [];
+const rcat = x => (x.kind == 'incident' ? ICAT : RCAT)[x.cat] || RCAT[x.cat] || ICAT[x.cat] || x.cat;
+const rfiles = x => [...(x.file ? [x.file] : []), ...(Array.isArray(x.files) ? x.files : [])];
+const ficon = f => /^video\//.test(f.type || '') || /\.(mp4|mov|webm|3gp)$/i.test(f.name || '') ? '🎬' : /^image\//.test(f.type || '') || /\.(jpe?g|png|webp|heic|gif)$/i.test(f.name || '') ? '🖼️' : '📎';
+const rfilesH = x => rfiles(x).map(f => `<a class="fdoc" data-rf="${esc(f.path)}" target="_blank" rel="noopener">${ficon(f)} ${esc(f.name)}</a>`).join(' ');
+const localDT = d => { const x = new Date(d - new Date().getTimezoneOffset() * 6e4); return x.toISOString().slice(0, 16) };
+function incidentView() {
+  VIEW = 'cs'; const mine = REPS.filter(x => x.reporter_id == USER.id), B = myJobs().slice().sort((a, b) => b.ts - a.ts).slice(0, 30);
+  if (!IF.when) IF.when = localDT(Date.now());
+  A.innerHTML = `<div class="panel au"><h2>🚨 Incident report</h2><p class="mute" style="margin:0">May nangyaring aksidente, pinsala, o problema sa customer habang nasa trabaho? I-report agad sa CoolFix. Ang admin lang ang makakabasa nito.</p>
+  <label>Ano ang nangyari?<select id="ic"><option value="">Pumili…</option>${Object.entries(ICAT).map(([k, v]) => `<option value="${k}" ${IF.cat == k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+  <label>Booking (kung may kinalaman)<select id="ib"><option value="">Wala / hindi tungkol sa booking</option>${B.map(b => `<option value="${b.id}" ${IF.b == String(b.id) ? 'selected' : ''}>${esc(b.code || '')} · ${esc(first(b.cust_name))} · ${dstr(b.ts)}</option>`).join('')}</select></label>
+  <div class="row2"><label style="flex:1">Kailan<input type="datetime-local" id="iw" value="${esc(IF.when)}" max="${localDT(Date.now() + 6e4)}"></label><label style="flex:1">Saan<input id="ip" maxlength="200" value="${esc(IF.place)}" placeholder="hal. Brgy. Concepcion, Baliwag"></label></div>
+  <label>Ikuwento ang nangyari<textarea id="it" rows="5" maxlength="1000" placeholder="Ano ang nangyari, sino ang kasali, may nasaktan o nasira ba, at ano ang ginawa mo pagkatapos.">${esc(IF.t)}</textarea></label>
+  <label class="fl">Litrato, video o file (hanggang ${INMAX}, ${IMAX / 1048576} MB bawat isa)<input type="file" id="ifi" multiple accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt"></label>
+  ${IFILES.length ? `<div class="ifl">${IFILES.map((f, i) => `<span class="chip">${ficon(f)} ${esc(f.name)} · ${fsize(f.size)} <button type="button" class="ifx" data-ifx="${i}" aria-label="Alisin">✕</button></span>`).join('')}</div>` : ''}
+  <p class="err" id="ie" role="alert"></p><button class="btn" id="is">Ipadala sa admin</button>
+  <h2 style="margin-top:20px">Mga report mo</h2>${mine.length ? mine.map(x => `<div class="jb rpt"><div class="rph"><b>${x.kind == 'incident' ? '🚨 ' : ''}${esc(rcat(x))}</b>${rpill(x.status)}</div><small class="mute">${esc(x.code)} · ${dstr(tms(x.created_at))}${x.happened_at ? ' · nangyari ' + dstr(tms(x.happened_at)) + ' ' + tlabel(x.happened_at) : ''}${x.place ? ' · ' + esc(x.place) : ''}${x.booking_id ? ' · booking ' + esc((TX.find(b => b.id == x.booking_id) || {}).code || '') : ''}</small><p style="margin:6px 0;white-space:pre-wrap">${esc(x.body)}</p>${rfilesH(x)}${x.admin_note ? `<div class="note"><b>Sagot ng CoolFix:</b> ${esc(x.admin_note)}</div>` : `<p class="mute" style="font-size:13px;margin:0">Sasagutin ka ng admin dito at sa notification.</p>`}</div>`).join('') : '<p class="mute">Wala ka pang report.</p>'}</div>`;
+  const keep = () => { IF = { cat: $('ic').value, b: $('ib').value, t: $('it').value, when: $('iw').value, place: $('ip').value } };
+  ['ic', 'ib', 'it', 'iw', 'ip'].forEach(i => $(i).oninput = keep);
+  $('ifi').onchange = e => { keep(); const fs = [...e.target.files]; e.target.value = ''; const big = fs.find(f => f.size > IMAX); if (big) { $('ie').textContent = `Masyadong malaki ang ${big.name} (hanggang ${IMAX / 1048576} MB). Paikliin ang video o pumili ng iba.`; return } const all = IFILES.concat(fs); IFILES = all.slice(0, INMAX); incidentView(); if (all.length > INMAX) $('ie').textContent = `Hanggang ${INMAX} file lang ang maisasama.` };
+  A.querySelectorAll('[data-ifx]').forEach(x => x.onclick = () => { keep(); IFILES.splice(+x.dataset.ifx, 1); incidentView() });
+  $('is').onclick = async () => {
+    keep(); const t = IF.t.trim(), e = $('ie');
+    if (!IF.cat) return e.textContent = 'Pumili kung ano ang nangyari.';
+    if (t.length < 10) return e.textContent = 'Ikuwento nang mas detalyado (hindi bababa sa 10 letra).';
+    const wh = IF.when ? new Date(IF.when) : null; if (wh && (isNaN(wh) || wh.getTime() > Date.now() + 6e4)) return e.textContent = 'Ilagay ang tamang oras ng nangyari.';
+    busy('is', true); const files = [];
+    for (let i = 0; i < IFILES.length; i++) {
+      const f = IFILES[i]; $('is').textContent = `Ina-upload ang file ${i + 1} ng ${IFILES.length}…`;
+      const ext = (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin', path = `${USER.id}/${Date.now()}-${i}.${ext}`;
+      const up = await sb.storage.from('reports').upload(path, f, { contentType: f.type || 'application/octet-stream' });
+      if (up.error) { busy('is', false); $('is').textContent = 'Ipadala sa admin'; return e.textContent = `Hindi na-upload ang ${f.name}: ${up.error.message}` }
+      files.push({ path, name: f.name.slice(0, 120), type: f.type || '', size: f.size });
+    }
+    $('is').textContent = 'Ipinapadala…';
+    const { data, error } = await sb.from('reports').insert({ reporter_id: USER.id, kind: 'incident', cat: IF.cat, booking_id: IF.b ? +IF.b : null, body: t, files, happened_at: wh ? wh.toISOString() : null, place: IF.place.trim().slice(0, 200) }).select().single();
+    busy('is', false); $('is').textContent = 'Ipadala sa admin';
+    if (error) return e.textContent = 'Hindi naipadala: ' + error.message;
+    if (!REPS.some(x => x.id == data.id)) REPS.unshift(data); IF = { cat: '', b: '', t: '', when: '', place: '' }; IFILES = []; incidentView();
+    A.firstElementChild.insertAdjacentHTML('afterbegin', `<p class="note okt" role="status">Natanggap ng admin ang incident report mo (${esc(data.code)}). Tatawagan o sasagutin ka nila sa lalong madaling panahon.</p>`);
+  };
+  signFiles('reports', '[data-rf]', 'rf');
 }
 // ---------- Boot ----------
 let RECOVERY = /type=recovery/.test(location.hash);
