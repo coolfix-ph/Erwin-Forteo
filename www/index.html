@@ -272,6 +272,27 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 .suart{display:block;width:100%;height:auto;border-radius:18px;margin:0 0 12px}
 .note.park{border-color:#F2CF7A;background:#FFF8E6;color:#5C4300}.sitebox ul{margin:6px 0 0;padding-left:18px}.sitebox li{margin:3px 0}
 @media (prefers-color-scheme:dark){.note.park{background:#3A2E0B;border-color:#7A6223;color:#FBE7B0}}
+.pinb{contain:inline-size;position:sticky;top:0;z-index:7;display:flex;align-items:center;gap:0;width:calc(100% + 28px);margin:-14px -14px 12px;padding:0;border:0;border-radius:14px 14px 0 0;background:linear-gradient(90deg,#E8590C,#F08C00);color:#fff;font:inherit;cursor:pointer;overflow:hidden;box-shadow:0 4px 14px rgba(232,89,12,.35);text-align:left}
+.pinl{flex:none;padding:10px 10px 10px 12px;font-weight:800;font-size:13px;letter-spacing:.3px;background:#C2410C;animation:pinp 1.6s ease-in-out infinite;white-space:nowrap}
+.pint{flex:1 1 0;width:0;overflow:hidden;min-width:0;padding:10px 0;mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent)}
+.pinm{display:inline-flex;white-space:nowrap;animation:mq var(--d,30s) linear infinite;font-size:14px;font-weight:600}.pinm span{padding-right:44px}.pinm .dup{padding:0;display:inline-flex}
+.pinb:hover .pinm,.pinb:focus .pinm{animation-play-state:paused}
+@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes pinp{0%,100%{background:#C2410C}50%{background:#9A3412}}
+.attn{position:relative;border-width:2px!important;animation:glow 2.2s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(240,140,0,.0)}50%{box-shadow:0 0 0 5px rgba(240,140,0,.28)}}
+.attn.flash{animation:glow .5s ease-in-out 4,glow 2.2s ease-in-out 2s infinite}
+@media(prefers-reduced-motion:reduce){.pinb{flex-direction:column;align-items:stretch}.pint{padding:8px 12px;mask-image:none}.pinm{white-space:normal;display:flex;flex-direction:column;gap:4px}.pinm span{padding:0}.pinm .dup{display:none}}
+.sbadge{display:inline-block;width:max-content;padding:2px 8px;border-radius:99px;background:#FFF1D6;color:#8A4B00;border:1px solid #F2C46D;font-size:11px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+.cat .sbadge,.cat .cim{margin-top:0}.cat .sbadge{color:#8A4B00;font-size:11px;font-weight:800}.cat.soon{cursor:not-allowed;background:var(--panel)}.cat.soon b,.cat.soon small{opacity:.5}.cat.soon:hover{border-color:var(--line)}
+.pl.soon summary{opacity:.7}
+.cat.wimg .cim{display:block;height:58px;margin:-2px 0 4px;border-radius:8px;background:linear-gradient(180deg,#F3F8FF,#DCE9FB)}.cat .cim svg{display:block;height:100%;margin:0 auto}
+.svgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;margin-bottom:6px}
+.sv.svc{flex-direction:column;justify-content:flex-start;gap:3px;margin:0;padding:8px;border-radius:12px;background:var(--panel)}
+.svc .sim{display:block;aspect-ratio:4/3;border-radius:9px;background:linear-gradient(180deg,#F3F8FF,#DCE9FB);margin-bottom:4px}.svc .sim svg{display:block;width:100%;height:100%}
+.svc .sn{font-weight:600;font-size:14px;line-height:1.3}.svc .sd{color:var(--mute);font-size:11.5px}.svc .sp{font-size:18px;color:var(--ink);margin-top:auto}.svc i{font-style:normal;font-size:12px;font-weight:700;color:var(--blue)}
+.sv.svc[aria-pressed=true]{background:var(--blue)}.sv.svc[aria-pressed=true] .sd,.sv.svc[aria-pressed=true] .sp,.sv.svc[aria-pressed=true] i{color:var(--on)}
+@media (prefers-color-scheme:dark){.sbadge{background:#3A2A0A;color:#FFD58A;border-color:#7A5A1C}}
 .cotab{width:100%;border-collapse:collapse;font-size:14px}.cotab th,.cotab td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.cotab th{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.03em}.cact{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .srep h3.srh{font-size:14px;margin:12px 0 2px;color:var(--mute);text-transform:none}.srep .srt{margin:0;white-space:pre-wrap}
 .srph{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:6px 0}.srph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--bg);display:block}
@@ -315,7 +336,7 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 <script src="config.js?v=20261128-5"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261202-8"></script>
+<script src="app.js?v=20261202-9"></script>
 <script src="pwa.js?v=20261201-1"></script>
 </body>
 </html>

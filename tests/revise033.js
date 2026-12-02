@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     const old = new Date(Date.now() - 125 * 864e5).toISOString();
     __DB.bookings.push({ id: 900, code: "CF-0900", customer_id: "maria", tech_id: "jun", cust_name: "Maria Reyes", tech_name: "Jun Bautista", svc: "Aircon Cleaning: Window Non-Inverter 1.0 HP ×2", items: { cart: [{ c: "Aircon cleaning", n: "Window Non-Inverter 1.0 HP", q: 2 }], extras: [] }, address: "12 Mabini St, Quezon City", status: "Natapos", amt: 1800, booking_fee: 49, discount: 0, promo: "", extra_amt: 0, final_amt: 1800, rate: 20, created_at: old, updated_at: old, done_at: old, warranty_of: null, q_status: "wala", rating: 5 });
   });
-  const login = async (email) => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(250) } await p.fill("#f_e", email); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800) };
+  const login = async (email) => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(250) } await p.fill("#f_e", email); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800); await p.evaluate(() => { CAT.forEach(c => delete c.off); if (VIEW == "home") home() }) }; // 040: buksan muna ang mga "Soon to open" para masubok
   const catIdx = t => p.evaluate(t => CAT.findIndex(c => c.t == t), t);
   const said = () => p.evaluate(() => window.__said.slice());
 
