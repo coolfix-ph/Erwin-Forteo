@@ -30,7 +30,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     __DB.settings.push({ key: "booking_fee", value: 49 }, { key: "wallet_required", value: true }, { key: "wallet_min", value: 500 }, { key: "topup_min", value: 500 }, { key: "topup_info", value: { gcash: { number: "09171112222", name: "CoolFix" }, maya: { number: "", name: "" } } });
     const c0 = CAT.find(c => c.k == "Aircon cleaning"), s0 = c0.g[0][1][1]; window.__S0 = s0;
     // Per-kilo na serbisyo para sa test (sa totoong catalog, galing ito sa SQL ng freon charging)
-    CAT.find(c => c.k == "Aircon repair").g.push(["Freon charging (test)", [["Freon charging 2 HP pataas, bawat kilo", 800, "kg"]]]);
+    CAT.find(c => c.k == "Aircon repair").g.forEach(g => g[1].forEach(s => { if (s[2] == "kg") s[1] = 800 }));
     const now = new Date().toISOString();
     __DB.bookings.push({ id: 950, code: "CF-0950", customer_id: "maria", tech_id: "jun", cust_name: "Maria Reyes", tech_name: "Jun Bautista", svc: "Aircon Cleaning: " + s0[0], items: { cart: [{ c: "Aircon cleaning", n: s0[0], q: 1 }], extras: [] }, address: "12 Mabini St, Quezon City", status: "Dumating na", amt: s0[1] + 300, booking_fee: 49, discount: 0, promo: "", extra_amt: 0, extra_note: "", q_status: "wala", rate: 20, created_at: now, updated_at: now, warranty_of: null, cust_note: "Hindi lumalamig" });
   });
