@@ -96,6 +96,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => $("docbox").scrollIntoView({ block: "start" })); await shot("jo-1-tech-docs", false);
   const nb = await p.textContent("#ncbox");
   ok(nb.includes("4 customer") || nb.includes("3 customer"), "dashboard counts active customers nearby");
+  await p.evaluate(() => scrollTo(0, 0)); await shot("map-0-tech-top", false);
   await p.click("#ncopen"); await p.waitForTimeout(800);
   ok(await p.isVisible(".tmap") && (await p.textContent(".tmap")).includes("Tinatayang lugar"), "map of nearby customers opens");
   ok(!(await p.textContent(".tmap")).includes("Maria"), "map shows no customer names");
@@ -123,6 +124,15 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await shot("ir-3-admin", false);
   await p.click('[data-t="wl"]'); await p.waitForTimeout(200);
   ok(await p.inputValue("#tmin") == "500" && await p.inputValue("#wmin") == "500", "admin wallet settings show ₱500 minimums");
+  // Active button ng ₱500 minimum: i-off (trial), tapos i-activate ulit
+  ok((await p.textContent("#wact")).includes("I-off") && (await p.textContent(".wact")).includes("ACTIVE"), "wallet minimum shows ACTIVE with an I-off button");
+  await p.click("#wact"); await p.waitForTimeout(300);
+  ok((await p.textContent(".wact")).includes("NAKA-OFF") && (await p.textContent("#wact")).includes("I-activate"), "turning off shows NAKA-OFF");
+  ok(await p.evaluate(() => __DB.settings.find(x => x.key == "wallet_required").value === false), "wallet_required saved as false");
+  await p.evaluate(() => scrollTo(0, 0)); await shot("wa-1-off", false);
+  await p.click("#wact"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __DB.settings.find(x => x.key == "wallet_required").value === true), "re-activating saves true");
+  await shot("wa-2-on", false);
 
   ok(!errs.length, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
