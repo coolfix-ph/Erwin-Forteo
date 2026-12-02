@@ -813,7 +813,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); SAVED = []; EDITS = []; EDT = null; ncKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; EDITS = []; EDT = null; ncKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 const rk = () => USER.role == 'customer' ? 'c' : 't';
@@ -1010,7 +1010,7 @@ function home() {
   pins();
   const L = list(), act = myBookings().filter(x => ACTIVE.includes(x.st)), unr = myBookings().find(x => x.st == 'Natapos' && !x.rating && Date.now() - tms(x.done_at || x.updated_at) < 7 * 864e5), inCart = (c, x) => CART.find(y => y.c == c.k && y.n == x[0]);
   QBK = null; if (isSoon(cat)) cat = null;
-  const hd = `${pinBanner(act)}<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox(true)}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${!cat ? savedBox() : ''}`;
+  const hd = `${pinBanner(act)}<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox(true)}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${WANT ? `<div class="note want" role="status">${avH(WANT.n, WANT.av)}<span><b>Ibu-book mo si ${esc(WANT.n)}.</b> ${CART.length ? 'Pindutin ang I-book kapag kumpleto na ang cart.' : 'Pumili muna ng serbisyo sa ibaba.'}</span><button class="chip" id="wantx" type="button">Huwag na</button></div>` : ''}${!cat ? savedBox() + findBox() : ''}`;
   let body;
   if (!cat) body = `<h2>${CART.length ? 'Magdagdag pa ng serbisyo' : 'Anong serbisyo ang kailangan mo?'}</h2><div class="cats">${CAT.map((c, i) => isSoon(c) ? `<button class="cat soon" type="button" disabled aria-disabled="true"><span class="sbadge">Soon to open</span><b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>` : `<button class="cat${hasImg(c) ? ' wimg' : ''}" data-c="${i}">${hasImg(c) ? `<span class="cim">${applSvg(applKey(c.k, c.t, ''))}</span>` : ''}<b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>`).join("")}</div><p class="mute" style="font-size:13px">Pwedeng magdagdag ng ilang serbisyo sa iisang booking.</p>${priceList()}`;
   else body = `<button class="selsvc" id="cb"><span class="hand" aria-hidden="true">👉</span>Select service</button><h2 style="margin:10px 0 2px">${esc(cat.t)}</h2><p class="mute" style="margin:0 0 4px;font-size:13px">${esc(cat.n)} I-tap ang Add to cart.</p>
@@ -1018,16 +1018,17 @@ function home() {
   // Wala nang listahan ng technician: ang app mismo ang pipili ng pinakamalapit.
   const AL = autoList(), tech = CART.length ? `${cartNC2() ? `<p class="note">Para sa kaligtasan, <b>NC II certified</b> na technician lang ang pwede sa ${esc(CART.filter(isNC2).map(x => x.n).join(', '))}.</p>` : ''}${AL.length ? `<p class="mute" style="font-size:13px;margin:6px 0 0">📍 Ang app ang pipili ng <b>pinakamalapit na technician</b> sa lugar mo na kaya ang lahat ng nasa cart.</p>` : ''}`
     : cat ? `<h3 style="margin:16px 0 4px">Pumili muna ng serbisyo sa itaas</h3>` : '';
-  const bar = cat && CART.length ? `<div class="cartbar" role="status"><span>${cartN()} sa cart · ${fmt(cartSum() + FEE)}</span><button id="gocart">${AL.length ? 'I-book' : 'Tingnan ang cart'}</button></div>` : '';
-  const bkb = CART.length ? (AL.length ? `<button class="btn" id="bkgo">I-book ngayon</button>` : `<button class="btn" disabled>Walang available na technician ngayon</button><p class="mute" style="font-size:13px;margin:6px 0 0">Nasa cart pa rin ang mga serbisyo mo. Subukan ulit mamaya kapag may naka-online na technician.</p>`) : '';
+  const bar = cat && CART.length ? `<div class="cartbar" role="status"><span>${cartN()} sa cart · ${fmt(cartSum() + FEE)}</span><button id="gocart">${WANT ? 'I-book kay ' + esc(first(WANT.n)) : AL.length ? 'I-book' : 'Tingnan ang cart'}</button></div>` : '';
+  const bkb = CART.length ? (WANT ? `<button class="btn" id="bkgo">I-book kay ${esc(first(WANT.n))}</button>` : AL.length ? `<button class="btn" id="bkgo">I-book ngayon</button>` : `<button class="btn" disabled>Walang available na technician ngayon</button><p class="mute" style="font-size:13px;margin:6px 0 0">Nasa cart pa rin ang mga serbisyo mo. Subukan ulit mamaya kapag may naka-online na technician.</p>`) : '';
   $("panel").innerHTML = hd + body + bar + cartBox(true) + bkb + tech;
-  const goT = () => { const t = AL[0]; if (t) pick(t, true) };
+  const goT = () => { if (WANT) return rebook(WANT); const t = AL[0]; if (t) pick(t, true) };
   if ($("bkgo")) $("bkgo").onclick = goT;
-  if ($("gocart")) $("gocart").onclick = () => AL.length ? goT() : $("cart").scrollIntoView({ behavior: "smooth", block: "start" });
+  if ($("gocart")) $("gocart").onclick = () => WANT || AL.length ? goT() : $("cart").scrollIntoView({ behavior: "smooth", block: "start" });
+  if ($("wantx")) $("wantx").onclick = () => { WANT = null; home() };
   if ($("ab")) $("ab").onclick = () => { TRACK = act[0]; trackView() };
   $("hav").onclick = () => { TAB = 'me'; show() };
   if ($("rtb")) $("rtb").onclick = () => { TRACK = unr; trackView() };
-  bindRcp($("panel")); bindClean($("panel")); bindSaved($("panel"));
+  bindRcp($("panel")); bindClean($("panel")); bindSaved($("panel")); bindFind($("panel"));
   $("pinb").onclick = () => { const x = $("sitebx"); if (x) { x.scrollIntoView({ behavior: "smooth", block: "center" }); x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash") } };
   document.querySelectorAll(".cat").forEach(b => b.onclick = () => { cat = CAT[b.dataset.c]; home() });
   if (cat) {
@@ -1039,7 +1040,7 @@ function home() {
   bindQC();
 }
 // ---------- Naka-save na technician (para ma-book ulit) ----------
-let SAVED = [], ALLT = [], AUTO = null;
+let SAVED = [], ALLT = [], AUTO = null, WANT = null;
 // Pinakamalapit muna (sa loob ng 10 km). Hindi na isasama ang technician na tumanggi sa customer sa nakaraang 3 oras.
 function autoList() {
   const no = new Set(myBookings().filter(b => b.st == 'Tinanggihan' && Date.now() - tms(b.updated_at) < 3 * 3600e3).map(b => b.tech_id));
@@ -1060,9 +1061,9 @@ function cartOfB(b) {
 function rebook(t, b) {
   if (!t) return;
   if (!CART.length) { const L = cartOfB(b || lastWith(t.id)); if (L.length) CART = L }
-  if (!CART.length) { cat = null; home(); $("panel").insertAdjacentHTML("afterbegin", `<p class="note">Pumili muna ng serbisyo, tapos i-book si ${esc(first(t.n))} mula sa "Naka-save mong technician".</p>`); return }
+  if (!CART.length) { WANT = t; cat = null; home(); return }
   if (!TECHS.includes(t)) TECHS.push(t);
-  pick(t);
+  WANT = null; pick(t);
 }
 // Profile ng technician sa tracking, kapag tinanggap na niya ang booking.
 function profBox(b) {
@@ -1083,6 +1084,44 @@ function bindSaved(root) {
     if (VIEW == 'me') profile();
   });
   root.querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { const t = TECHS.find(x => x.id == b.dataset.rb) || ALLT.find(x => x.id == b.dataset.rb); TAB = 'find'; if (VIEW != 'home') { TRACK = null; show() } rebook(t) });
+}
+
+// ---------- Hanapin ang technician (pangalan, cellphone o email) para ma-book o ma-message ulit ----------
+// Pangalan: hinahanap sa listahan ng technician sa app. Cellphone at email: eksaktong tugma lang, sa server
+// (find_tech, 044_find_tech.sql), para hindi makuha ng customer ang listahan ng contact ng mga technician.
+let TSQ = '', TSR = null, TSE = '';
+const nrm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const isContactQ = q => q.includes('@') || /^[\d\s+()\-.]+$/.test(q);
+async function techSearch(q) {
+  q = String(q || '').trim(); TSQ = q; TSE = ''; TSR = null;
+  if (!q) return;
+  if (isContactQ(q)) {
+    if (!q.includes('@') && q.replace(/\D/g, '').length < 10) { TSE = 'I-type ang buong cellphone number (hal. 0917 123 4567).'; return }
+    if (q.includes('@') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(q)) { TSE = 'I-type ang buong email (hal. juan@gmail.com).'; return }
+    const { data, error } = await sb.rpc('find_tech', { q });
+    if (error) { TSE = 'Hindi makahanap ngayon. Subukan ulit mamaya.'; return }
+    TSR = (data || []).map(r => typeof r == 'object' ? (r.find_tech || r.id) : r);
+  } else {
+    const w = nrm(q); if (w.length < 2) { TSE = 'Mag-type ng hindi bababa sa 2 letra ng pangalan.'; return }
+    const parts = w.split(' ');
+    TSR = ALLT.filter(t => { const n = nrm(t.n); return parts.every(x => n.includes(x)) }).map(t => t.id);
+  }
+  // Ang dating gumawa sa iyo at ang naka-save ang mauuna.
+  const rank = id => (lastWith(id) || myBookings().some(b => b.tech_id == id) ? 0 : 2) + (isSaved(id) ? 0 : 1);
+  TSR = [...new Set(TSR)].filter(id => ALLT.some(t => t.id == id)).sort((a, b) => rank(a) - rank(b)).slice(0, 10);
+}
+function findBox() {
+  const L = (TSR || []).map(id => ALLT.find(t => t.id == id)).filter(Boolean);
+  const res = TSE ? `<p class="err" role="alert" style="margin:6px 0 0">${esc(TSE)}</p>` : TSR == null ? '' : !L.length ? `<p class="mute" role="status" style="margin:8px 0 0;font-size:14px">Walang technician na tugma sa "${esc(TSQ)}".${isContactQ(TSQ) ? ' Siguraduhing tama at buo ang cellphone o email.' : ' Subukan ang ibang spelling, o ang cellphone o email niya.'}</p>`
+    : `<p class="mute" role="status" style="margin:8px 0 4px;font-size:13px">${L.length} technician ang nakita</p>${L.map(t => { const b = lastWith(t.id), did = b || myBookings().some(x => x.tech_id == t.id && x.st == 'Natapos'); return `<div class="tsr"><div class="tph">${avH(t.n, t.av, 'big')}<div><b class="tsn">${esc(t.n)}</b>${verified(t) ? CERT : ''}${stars(t.id)}<small class="mute" style="display:block">${t.online ? '🟢 Online ngayon' : '⚪ Offline ngayon'}${did ? ' · ✔ Nagawa na sa iyo' + (b ? ': ' + esc(b.svc.split('; ')[0].slice(0, 40)) : '') : ''}</small></div></div><div class="row2"><button class="btn" data-rb="${esc(t.id)}">I-book</button><button class="btn alt" data-tm="${esc(t.id)}">💬 Mag-message</button></div>${heartBtn(t)}<details class="qf"><summary>Tingnan ang profile ni ${esc(first(t.n))}</summary>${techAbout(t) || '<p class="mute" style="font-size:14px">Wala pang nakalagay na detalye sa profile.</p>'}<div id="tsrv-${esc(t.id)}"></div></details></div>` }).join('')}`;
+  return `<div class="savd tsb" id="tsb"><p class="gh" style="margin-top:0">🔎 Hanapin ang dating technician mo</p><form id="tsf" class="irow" role="search"><input id="tsq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Pangalan, cellphone o email ng technician" value="${esc(TSQ)}" aria-label="Hanapin ang technician"><button class="chip bkp2" type="submit">Hanapin</button>${TSR != null || TSE ? '<button class="chip" type="button" id="tsx">I-clear</button>' : ''}</form>${res}</div>`;
+}
+function bindFind(root) {
+  const f = root.querySelector('#tsf'); if (!f) return;
+  f.onsubmit = async e => { e.preventDefault(); const q = $('tsq').value, bt = f.querySelector('[type=submit]'); bt.disabled = true; bt.textContent = 'Hinahanap…'; await techSearch(q); if (VIEW != 'home') return; home(); const x = $('tsb'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }) };
+  if ($('tsx')) $('tsx').onclick = () => { TSQ = ''; TSR = null; TSE = ''; home(); const x = $('tsq'); if (x) x.focus() };
+  root.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => { const t = ALLT.find(x => x.id == b.dataset.tm); if (t) openChat(t) });
+  root.querySelectorAll('.tsr details').forEach(d => d.addEventListener('toggle', () => { const id = d.querySelector('[id^=tsrv-]'); if (d.open && id && !id.dataset.l) { id.dataset.l = 1; reviewsInto(id, id.id.slice(5), first((ALLT.find(t => t.id == id.id.slice(5)) || {}).n)) } }));
 }
 
 // ---------- Paalala: ipalinis ulit ang aircon (tuwing 3 hanggang 6 na buwan) ----------
@@ -1963,10 +2002,10 @@ function admTc() {
 }
 let VM = '';
 // ---------- Admin: Wallet at top-up ----------
-let WALS = [];
+let WALS = [], WMAN = [];
 async function loadTopups() {
-  const [t, w] = await Promise.all([sb.from("topups").select("*").order("created_at", { ascending: false }).limit(200), sb.from("wallets").select("*")]);
-  TOPS = t.data || []; WALS = w.data || [];
+  const [t, w, m] = await Promise.all([sb.from("topups").select("*").order("created_at", { ascending: false }).limit(200), sb.from("wallets").select("*"), sb.from("wallet_tx").select("*").in("kind", ["bonus", "adjust"]).order("created_at", { ascending: false }).limit(15)]);
+  TOPS = t.data || []; WALS = w.data || []; WMAN = m.data || [];
 }
 function admWl() {
   VIEW = "admin"; const nm = id => (PROFILES.find(p => p.id == id) || {}).name || 'Technician', bal = id => (WALS.find(w => w.tech_id == id) || {}).balance || 0;
@@ -1974,13 +2013,19 @@ function admWl() {
   const mth = m => TMTH[m] || m, E = x => esc(String(x ?? ''));
   A.innerHTML = `<div class='dash'><div class='dh'><div><h2>Wallet ng mga technician</h2><p class='mute'>Prepaid credits para sa commission ng cash na job. Suriin ang top-up bago aprubahan: tingnan kung pumasok talaga ang pera sa GCash/Maya ng CoolFix.</p></div></div>
   <section class='card wact ${WREQ ? 'on' : ''}'><div><h3>Minimum na wallet (${fmt(WMIN)})</h3><p class='mute' style='margin:4px 0 0'>${WREQ ? `<span class='pill ok'>ACTIVE</span> Kailangan may ${fmt(WMIN)} pataas ang wallet bago makapag-online at tumanggap ng job.` : `<span class='pill no'>NAKA-OFF</span> Lahat ng technician ay pwedeng mag-online kahit kulang ang wallet. Mano-mano ang pag-load ng wallet.`}</p>${WREQ ? '' : `<p class='mute' style='margin:4px 0 0;font-size:12px'>Kapag in-activate, maa-offline agad ang technician na kulang sa ${fmt(WMIN)} ang wallet.</p>`}<p class='err' id='wae' role='alert'></p></div><button class='btn ${WREQ ? 'alt' : ''}' id='wact' aria-pressed='${WREQ}'>${WREQ ? 'I-off' : 'I-activate'}</button></section>
+  <section class='card' id='adjf'><div class='ch'><h3>Magdagdag ng pera sa wallet ng technician</h3></div><p class='mute' style='margin:0 0 8px;font-size:13px'>Para sa cash na ibinigay sa iyo nang personal, bonus, o pagtatama. Makikita ito ng technician sa "Mga galaw ng wallet" at naka-record kung sinong admin ang naglagay.</p>
+   <label>Hanapin ang technician (pangalan o cellphone)<input id='ajq' placeholder='hal. Juan o 0917…' autocomplete='off'></label><div id='ajl'></div>
+   <p id='ajw' class='note' hidden></p>
+   <label>Halaga (₱)<input type='number' id='aja' inputmode='numeric' min='1' max='100000' step='1' placeholder='hal. 500'></label><label class='ck'><input type='checkbox' id='ajm'> Magbawas sa halip na magdagdag</label>
+   <label>Note (opsyonal, makikita ng technician)<input id='ajn' maxlength='200' placeholder='hal. Cash na binayad sa opisina'></label><p class='err' id='aje' role='alert'></p><button class='btn' id='ajs' disabled>Pumili muna ng technician</button>
+   ${WMAN.length ? `<h3 style='margin:16px 0 4px;font-size:15px'>Mga huling manwal na dagdag/bawas</h3>${WMAN.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b><small>${E(x.note)} · ${dstr(x.created_at)} ${tlabel(x.created_at)}${x.by_id ? ' · ni ' + E(nm(x.by_id) == 'Technician' ? 'admin' : nm(x.by_id)) : ''}</small></div><div class='km'><span class='${x.amt < 0 ? 'neg' : 'pos'}'>${x.amt < 0 ? '−' : '+'}${fmt(Math.abs(x.amt))}</span><small>${fmt(x.balance_after)}</small></div></div>`).join('')}` : ''}
+  </section>
   <section class='card'><div class='ch'><h3>Mga top-up na naghihintay</h3><span class='mute'>${pend.length}</span></div>
   ${pend.length ? pend.map(x => `<div class='tpr'><div class='dv' data-tp='${x.id}'><span class='mute'>Naglo-load…</span></div><div><b>${E(nm(x.tech_id))}</b><p style='margin:2px 0'><b>${fmt(x.amt)}</b> · ${mth(x.method)} · Ref <b>${E(x.ref)}</b></p><small class='mute'>${dstr(x.created_at)} · ${tlabel(x.created_at)} · Balance ngayon: ${fmt(bal(x.tech_id))}</small>
    <input data-tn='${x.id}' placeholder='Dahilan kung tatanggihan (hal. walang pumasok na pera)'><p class='err' data-te='${x.id}' role='alert'></p><div class='row2'><button class='btn' data-tok='${x.id}'>Aprubahan · +${fmt(x.amt)}</button><button class='btn alt' data-tno='${x.id}'>Tanggihan</button></div></div></div>`).join('') : `<p class='mute'>Walang naghihintay na top-up.</p>`}</section>
   <div class='grid2'>
   <section class='card'><div class='ch'><h3>Balance ng bawat technician</h3></div>
-   ${T.length ? T.map(u => `<div class='li'><div class='av'>${esc(ini(u.name))}</div><div><b>${E(u.name)}</b><small>${WREQ && bal(u.id) < WMIN ? `<span class='pill no'>Kulang</span>` : `<span class='pill ok'>OK</span>`}</small></div><div class='km'>${fmt(bal(u.id))}<small><button class='chip' data-adj='${E(u.id)}'>Adjust</button></small></div></div>`).join('') : `<p class='mute'>Wala pang technician.</p>`}
-   <div id='adjf' hidden><label>Halaga (₱, lagyan ng minus para magbawas)<input type='number' id='aja' placeholder='hal. 200 o -100'></label><label>Dahilan (makikita ng technician)<input id='ajn' placeholder='hal. Welcome credits'></label><p class='err' id='aje' role='alert'></p><button class='btn' id='ajs'>I-save</button></div>
+   ${T.length ? T.map(u => `<div class='li'><div class='av'>${esc(ini(u.name))}</div><div><b>${E(u.name)}</b><small>${WREQ && bal(u.id) < WMIN ? `<span class='pill no'>Kulang</span>` : `<span class='pill ok'>OK</span>`}</small></div><div class='km'>${fmt(bal(u.id))}<small><button class='chip' data-adj='${E(u.id)}'>+ Pera</button></small></div></div>`).join('') : `<p class='mute'>Wala pang technician.</p>`}
   </section>
   <section class='card'><div class='ch'><h3>Patakaran ng wallet at bayad</h3></div>
    <label class='prow'><span>Minimum na balance</span><span>₱ <input type='number' id='wmin' min='0' step='50' value='${WMIN}'></span></label>
@@ -2007,13 +2052,29 @@ function admWl() {
   A.querySelectorAll('[data-tok]').forEach(b => b.onclick = () => review(b.dataset.tok, true));
   A.querySelectorAll('[data-tno]').forEach(b => b.onclick = () => review(b.dataset.tno, false));
   let AJ = null;
-  A.querySelectorAll('[data-adj]').forEach(b => b.onclick = () => { AJ = b.dataset.adj; const f = $('adjf'); f.hidden = false; f.querySelector('label').firstChild.textContent = `Halaga para kay ${nm(AJ)} (₱, lagyan ng minus para magbawas)`; $('aja').focus() });
+  const pick = id => {
+    AJ = id; const u = PROFILES.find(p => p.id == id) || {}, w = $('ajw'); $('ajl').innerHTML = ''; $('ajq').value = u.name || '';
+    w.hidden = false; w.innerHTML = `Napili: <b>${E(u.name || 'Technician')}</b>${u.phone ? ' · ' + E(u.phone) : ''} · Balance ngayon: <b>${fmt(bal(id))}</b>`;
+    $('aje').textContent = ''; lbl();
+  };
+  const lbl = () => { const a = Math.round(Number($('aja').value)), m = $('ajm').checked, b = $('ajs'); b.disabled = !AJ; b.textContent = !AJ ? 'Pumili muna ng technician' : a > 0 ? `${m ? 'Ibawas' : 'Idagdag'} ang ${fmt(a)} ${m ? 'mula sa' : 'sa'} wallet ni ${first(nm(AJ))}` : 'I-save' };
+  $('ajq').oninput = () => {
+    const q = $('ajq').value.trim().toLowerCase(), d = q.replace(/\D/g, ''); AJ = null; $('ajw').hidden = true; lbl();
+    const L = q ? T.filter(u => (u.name || '').toLowerCase().includes(q) || (d.length >= 3 && (u.phone || '').replace(/\D/g, '').includes(d))).slice(0, 8) : [];
+    $('ajl').innerHTML = q ? (L.length ? L.map(u => `<div class='li'><div class='av'>${esc(ini(u.name))}</div><div><b>${E(u.name)}</b><small>${E(u.phone || '')}</small></div><div class='km'>${fmt(bal(u.id))}<small><button class='chip' data-ajp='${E(u.id)}'>Piliin</button></small></div></div>`).join('') : `<p class='mute'>Walang technician na tugma.</p>`) : '';
+    $('ajl').querySelectorAll('[data-ajp]').forEach(b => b.onclick = () => pick(b.dataset.ajp));
+  };
+  $('aja').oninput = lbl; $('ajm').onchange = lbl;
+  A.querySelectorAll('[data-adj]').forEach(b => b.onclick = () => { pick(b.dataset.adj); $('adjf').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('aja').focus() });
   $('ajs').onclick = async () => {
-    const a = Math.round(Number($('aja').value)), n = $('ajn').value.trim();
-    if (!a) return $('aje').textContent = 'Ilagay ang halaga.'; if (!n) return $('aje').textContent = 'Ilagay ang dahilan.';
+    const v = Math.round(Number($('aja').value)), m = $('ajm').checked, n = $('ajn').value.trim() || (m ? 'Bawas mula sa CoolFix admin' : 'Dagdag mula sa CoolFix admin');
+    if (!AJ) return $('aje').textContent = 'Pumili muna ng technician.';
+    if (!(v > 0 && v <= 100000)) return $('aje').textContent = 'Ilagay ang halaga (₱1 hanggang ₱100,000).';
+    const a = m ? -v : v;
+    if (!confirm(`${m ? 'Ibawas' : 'Idagdag'} ang ${fmt(v)} ${m ? 'mula sa' : 'sa'} wallet ni ${nm(AJ)}?`)) return;
     busy('ajs', true); const { error } = await sb.rpc('wallet_adjust', { t: AJ, a, why: n }); busy('ajs', false);
     if (error) return $('aje').textContent = 'Hindi na-save: ' + error.message;
-    await loadTopups(); admWl();
+    const who = nm(AJ); await loadTopups(); admWl(); $('adjf').insertAdjacentHTML('afterbegin', `<p class='note'>Na-save: ${m ? '−' : '+'}${fmt(v)} kay ${E(who)}. Bagong balance: ${fmt(bal(AJ))}.</p>`);
   };
   $('wact').onclick = async () => {
     const v = !WREQ; busy('wact', true); const er = await saveSetting('wallet_required', v); busy('wact', false);
@@ -2161,11 +2222,13 @@ function admSv() {
   EC = Math.max(0, Math.min(EC, ED.c.length - 1)); const c = ED.c[EC], E = x => esc(String(x ?? ''));
   const num = (d, v) => `<input type="number" min="0" inputmode="numeric" data-${d} value="${v == null ? '' : v}">`;
   A.innerHTML = `<div class='panel au wide'><h2>Mga serbisyo at presyo</h2><p class='mute' style='margin:0'>I-edit ang presyo at serbisyo, o magdagdag ng bago. Pindutin ang I-save sa ibaba para lumabas ito sa customer.</p>
+ <h3 style='margin:16px 0 2px'>Bukas na serbisyo sa customer</h3><p class='mute' style='margin:0;font-size:13px'>I-tap para i-on o i-off. <b>ON</b>: makikita at mabu-book ng customer. <b>OFF</b>: "Soon to open" (lalabas pero hindi mapipili). Nase-save agad.</p>
+ <div class='svtg'>${ED.c.map((x, i) => `<button type='button' class='olbar svt${x.off ? '' : ' on'}' role='switch' aria-checked='${!x.off}' data-svt='${i}'><span class='nt'><b>${E(x.t || 'Walang pangalan')}</b><small>${x.off ? 'OFF · Soon to open' : 'ON · bukas sa customer'}</small></span><span class='sw' aria-hidden='true'><i></i></span></button>`).join('')}</div><p class='mute' id='svte' role='status' style='font-size:13px;margin:4px 0 0'></p>
+ <h3 style='margin:22px 0 0'>I-edit ang presyo</h3>
  <div class='chips' style='margin-top:12px'>${ED.c.map((x, i) => `<button class='chip' aria-pressed='${i == EC}' data-ec='${i}'>${E(x.t || 'Walang pangalan')}</button>`).join('')}<button class='chip' id='acat'>+ Bagong kategorya</button></div>
  <label>Pangalan ng kategorya<input data-f='t' value='${E(c.t)}'></label>
  <label>Maikling paglalarawan<input data-f='d' value='${E(c.d)}'></label>
  <label>Paalala sa customer<input data-f='n' value='${E(c.n)}'></label>
- <label class='ck'><input type='checkbox' id='coff' ${c.off ? 'checked' : ''}> <span><b>Soon to open</b> · naka-off muna sa customer (lalabas pero hindi mapipili) hangga't wala pang technician</span></label>
  <p class='mute' style='font-size:13px;margin:10px 0 0'>I-tsek ang <b>NC II lang</b> sa mga serbisyong NC II certified na technician lang ang pwedeng tumanggap (installation at major repair).</p><label>Technician na pwedeng kumuha<select data-f='m'>${SERVICES.slice(1).map(s => `<option ${(c.m || c.k) == s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
  ${c.g.map((g, gi) => `<div class='ged'><div class='grow'><input data-gn='${gi}' value='${E(g[0])}' aria-label='Pangalan ng group'><button class='chip' data-dg='${gi}'>Alisin ang group</button></div><div class='irow mute' style='margin:8px 0 0;font-size:12px'><span style='flex:3 1 160px'>Serbisyo</span><span style='flex:1 1 90px'>Presyo (₱)</span><span style='width:44px'></span></div>${g[1].map((x, xi) => `<div class='irow'><input data-i='${gi}:${xi}:0' value='${E(x[0])}' aria-label='Serbisyo'>${num(`i='${gi}:${xi}:1'`, x[1])}<label class='ck nck' title='NC II holder lang ang pwedeng tumanggap'><input type='checkbox' data-nc='${E(x[0])}' ${ED.n.includes(x[0]) ? 'checked' : ''}> NC II lang</label><button class='chip' data-dx='${gi}:${xi}' aria-label='Alisin ang serbisyo'>✕</button></div>`).join('')}<button class='chip' data-ax='${gi}'>+ Dagdag na serbisyo</button></div>`).join('')}
  <button class='btn alt' id='ag'>+ Dagdag na group</button><button class='btn alt' id='dcat'>Alisin ang kategoryang ito</button>
@@ -2175,7 +2238,16 @@ function admSv() {
  <p class='err' id='se' role='alert'></p><button class='btn' id='ss'>I-save</button><button class='btn alt' id='sr'>Ibalik sa default</button></div>`;
   const q = s => A.querySelectorAll(s), re = () => admSv();
   q('[data-f]').forEach(i => i.oninput = i.onchange = () => { c[i.dataset.f] = i.value; if (i.dataset.f == 't') q('[data-ec]')[EC].textContent = i.value || 'Walang pangalan' });
-  $('coff').onchange = () => { if ($('coff').checked) c.off = true; else delete c.off };
+  // On/off ng serbisyo: naka-save agad sa catalog (hindi na kailangang pindutin ang I-save sa ibaba).
+  q('[data-svt]').forEach(b => b.onclick = async () => {
+    const x = ED.c[+b.dataset.svt], on = !!x.off, live = CAT.find(k => k.k == x.k), e = $('svte'), sv = (o, v) => { if (v) delete o.off; else o.off = true };
+    sv(x, on); if (!live) { re(); const e2 = $('svte'); e2.className = 'mute'; e2.textContent = `Bagong kategorya pa ito. Pindutin ang I-save sa ibaba para ma-save ang ${x.t}.`; return }
+    const nc = cl(CAT); sv(nc.find(k => k.k == x.k), on);
+    b.disabled = true; const err = await saveSetting('catalog', nc); b.disabled = false;
+    if (err) { sv(x, !on); e.className = 'err'; e.textContent = 'Hindi na-save: ' + err.message; return }
+    CAT = nc; if (isSoon(cat)) cat = null; CART = CART.filter(y => !isSoon(CAT.find(k => k.k == y.c))); re();
+    const e2 = $('svte'); e2.className = 'mute'; e2.textContent = `${on ? 'Naka-ON na' : 'Naka-OFF na'} ang ${x.t}. ${on ? 'Makikita at mabu-book na ito ng customer.' : 'Soon to open na ito sa customer.'}`;
+  });
   q('[data-gn]').forEach(i => i.oninput = () => { c.g[i.dataset.gn][0] = i.value });
   q('[data-i]').forEach(i => i.oninput = () => { const [a, b, f] = i.dataset.i.split(':').map(Number); c.g[a][1][b][f] = f ? (i.value === '' ? '' : Number(i.value)) : i.value });
   q('[data-o]').forEach(i => { const h = () => { const [n, f] = i.dataset.o.split(':'), o = ED.o[n]; o[f] = f == 'a' ? i.checked : f == 'p' ? (i.value === '' ? '' : Number(i.value)) : i.value }; i.oninput = h; i.onchange = h });
