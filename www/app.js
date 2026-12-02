@@ -52,6 +52,11 @@ const SOON0 = ['Civil works', 'TV repair', 'Computer repair', 'Water heater', 'C
   const C = k => DEFCAT.find(c => c.k == k) || { g: [[]] };
   C('Aircon repair').g[0][1] = [['Check-up / Diagnosis', 600], ['Check-up / Diagnosis: 3 TR at ceiling cassette', 1000]];
   C('Ref repair').g[0][1] = [['Check-up / Diagnosis', 600]];
+  // Revision 041/042: bagong Re-process prices (kapalit ng lumang Reprocess / refrigerant charging).
+  const AR = C('Aircon repair'); AR.g = AR.g.filter(g => g[0] != 'Reprocess / refrigerant charging').concat([
+    ['Re-process · Window type (non-inverter at inverter)', [['Re-process Window 0.5 HP', 4500], ['Re-process Window 1.0 HP', 4500], ['Re-process Window 1.5 HP', 4500], ['Re-process Window 2.0 HP', 5000], ['Re-process Window 2.5 HP', 5500]]],
+    ['Re-process · Split type', [['Re-process Split 1.0 HP', 5500], ['Re-process Split 1.5 HP', 5500], ['Re-process Split 2.0 HP', 6000], ['Re-process Split 2.5 HP', 6500]]],
+    ['Re-process · Floor standing at cassette', [['Re-process Floor Standing', 10500], ['Re-process Ceiling Cassette', 10500]]]]);
   C('Washing machine').g = [['Check-up', [['Check-up / diagnosis', 800]]],
     ['Cleaning', [['General cleaning: front load', 2500], ['General cleaning: top load', 4500], ['Deep cleaning: top load automatic', 2500], ['Deep cleaning: front load automatic', 3500]]],
     ['Repair at parts', [['Hindi umiikot / hindi nag-spin', 1500], ['Drain pump repair o replacement', 1500], ['Belt replacement', 900], ['Water inlet valve replacement', 1500], ['Timer / control board repair', 2000], ['Motor replacement', 2000], ['Bearing replacement (front load)', 7500], ['Leak repair', 4500], ['System reprocess (kasama na ang materials)', 5000]]],
@@ -2783,14 +2788,18 @@ async function loadEdits() { const { data } = await sb.from('booking_edits').sel
 const editOpen = id => EDITS.find(e => e.booking_id == id && e.status == 'hinihintay');
 const editLast = id => EDITS.find(e => e.booking_id == id && e.status != 'hinihintay');
 const canEdit = b => ['Tinanggap', 'Papunta na', 'Dumating na'].includes(b.st);
-function catLine(c, n) { const k = CAT.find(x => x.k == c); if (!k) return null; for (const g of k.g || []) for (const s of g[1] || []) if (s[0] == n) return { t: k.t, p: s[1] }; return null }
+function catLine(c, n) { const k = CAT.find(x => x.k == c); if (!k) return null; for (const g of k.g || []) for (const s of g[1] || []) if (s[0] == n) return { t: k.t, p: s[1], kg: s[2] == 'kg' }; return null }
 const cartOf = b => (b.items && Array.isArray(b.items.cart) ? b.items.cart : []).map(x => ({ c: x.c, n: x.n, q: x.q }));
 const cartBase = L => L.reduce((s, x) => s + ((catLine(x.c, x.n) || {}).p || 0) * x.q, 0);
+// Dagdag na trabaho na custom (041): pangalan + napagkasunduang presyo, technician ang naglalagay.
+const custOf = b => (b.items && Array.isArray(b.items.custom) ? b.items.custom : []).map(x => ({ n: x.n, p: x.p }));
+const custSum = L => L.reduce((s, x) => s + (+x.p || 0), 0);
+const qtyTxt = (x, l) => l && l.kg ? ' · ' + (+x.q).toFixed(1) + ' kg' : x.q > 1 ? ' × ' + x.q : '';
 // Tinatayang bagong presyo: dating presyo + diperensya ng listahan (para manatili ang tawad at ibang singil).
-function editAmt(b, L) {
+function editAmt(b, L, C) {
   const ex = (b.items && b.items.extras) || []; let pct = 0;
   OC.forEach(o => { if ((o.a || ex.includes(o.n)) && o.k == 'pct' && typeof o.p == 'number') pct += o.p });
-  return Math.max(b.warranty_of ? 0 : 1, Math.round((b.amt || 0) + (cartBase(L) - cartBase(cartOf(b))) * (1 + pct / 100)));
+  return Math.max(b.warranty_of ? 0 : 1, Math.round((b.amt || 0) + (cartBase(L) - cartBase(cartOf(b))) * (1 + pct / 100)) + custSum(C || custOf(b)) - custSum(custOf(b)));
 }
 function editBox(b) {
   const me = USER.role == 'technician' ? 'technician' : 'customer', other = me == 'technician' ? 'customer' : 'technician', e = editOpen(b.id), last = editLast(b.id);
@@ -2798,7 +2807,8 @@ function editBox(b) {
   if (e) {
     const mine = me == 'customer' ? e.ok_c : e.ok_t, st = (ok, l) => `<span class="pill ${ok ? 'ok' : 'wt'}">${l}: ${ok ? '✓ Aprubado' : 'Hinihintay'}</span>`;
     const by = e.by_role == me ? 'mo' : 'ni ' + esc(first(e.by_role == 'customer' ? b.cust_name : b.tech_name));
-    return `<div class="quote edq" role="alert"><b>Binagong serbisyo: kailangan ng approval ng customer at technician</b>
+    const xt = e.by_role == 'technician' && me == 'customer' && !mine;
+    return `<div class="quote edq" role="alert"><b>${xt ? `Dagdag na trabaho mula kay ${esc(first(b.tech_name))}: kailangan ng approval mo` : 'Binagong serbisyo: kailangan ng approval ng customer at technician'}</b>
     <p class="mute" style="font-size:13px;margin:4px 0">Mungkahi ${by}${e.note ? `: “${esc(e.note)}”` : ''}</p>
     <div class="edcmp"><div><small>Dati</small><p>${esc(e.old_svc)}</p><b>${fmt(e.old_amt)}</b></div><div class="nw"><small>Bago</small><p>${esc(e.new_svc)}</p><b>${fmt(e.new_amt)}</b></div></div>
     <p class="mute" style="font-size:13px;margin:6px 0">Bagong total na babayaran ng customer: <b>${fmt(total({ ...b, amt: e.new_amt }))}</b>${me == 'technician' && !mine ? '. Huwag munang gawin ang dagdag hangga\'t hindi naaaprubahan.' : ''}</p>
@@ -2807,32 +2817,49 @@ function editBox(b) {
   }
   const done = !last ? '' : last.status == 'aprubado' ? `<p class="note wty">✓ Na-update ang serbisyo: ${fmt(last.old_amt)} → <b>${fmt(last.new_amt)}</b>. Inaprubahan ng customer at technician.</p>` : canEdit(b) ? `<p class="note">${last.status == 'tinanggihan' ? 'Hindi inaprubahan' : 'Binawi'} ang huling pagbabago sa serbisyo.</p>` : '';
   if (!canEdit(b)) return done;
-  if (!EDT || EDT.bid != b.id) return done + `<button class="btn alt edo" data-edo="${b.id}">✏️ I-edit ang serbisyo (may dagdag o babaguhin)</button>`;
-  const L = EDT.cart, cat = CAT[EDT.ci];
-  return done + `<div class="quote edf"><b>I-edit ang serbisyo</b><p class="mute" style="font-size:13px;margin:2px 0 8px">Baguhin ang dami, alisin, o magdagdag ng serbisyo. Mapapalitan lang ang booking kapag inaprubahan din ng ${other}.</p>
-  ${L.length ? L.map((x, i) => { const l = catLine(x.c, x.n); return `<div class="edl"><span><b>${esc(x.n)}</b><small>${esc(l ? l.t : x.c)} · ${l ? fmt(l.p) + (x.q > 1 ? ' × ' + x.q : '') : 'dating presyo'}</small></span><span class="edq2"><button type="button" class="chip" data-edm="${i}" aria-label="Bawasan">−</button><b>${x.q}</b><button type="button" class="chip" data-edp="${i}" aria-label="Dagdagan">+</button><button type="button" class="chip" data-edr="${i}" aria-label="Alisin">✕</button></span></div>` }).join('') : '<p class="mute">Walang serbisyo. Magdagdag sa ibaba.</p>'}
+  const tech = me == 'technician';
+  if (!EDT || EDT.bid != b.id) return done + (tech ? `<button class="btn edo" data-edo="${b.id}">➕ Magdagdag ng trabaho (custom o galing sa services)</button>` : `<button class="btn alt edo" data-edo="${b.id}">✏️ I-edit ang serbisyo (may dagdag o babaguhin)</button>`);
+  const L = EDT.cart, C = EDT.cust, cat = CAT[EDT.ci];
+  return done + `<div class="quote edf"><b>${tech ? 'Magdagdag ng trabaho o i-edit ang serbisyo' : 'I-edit ang serbisyo'}</b><p class="mute" style="font-size:13px;margin:2px 0 8px">${tech ? 'Pag-usapan muna ninyo ng customer. Pagkatapos, ilagay dito ang dagdag na trabaho at ipadala. Madadagdag lang ito sa bill kapag inaprubahan ng customer sa app niya.' : `Baguhin ang dami, alisin, o magdagdag ng serbisyo. Mapapalitan lang ang booking kapag inaprubahan din ng ${other}.`}</p>
+  ${L.length ? L.map((x, i) => { const l = catLine(x.c, x.n); return `<div class="edl"><span><b>${esc(x.n)}</b><small>${esc(l ? l.t : x.c)} · ${l ? fmt(l.p) + (l.kg ? ' bawat kilo' : '') + qtyTxt(x, l) : 'dating presyo'}</small></span><span class="edq2">${l && l.kg ? `<input type="number" inputmode="decimal" step="0.1" min="0.1" max="50" value="${x.q}" data-edk="${i}" aria-label="Kilo ng freon" style="width:76px"> kg` : `<button type="button" class="chip" data-edm="${i}" aria-label="Bawasan">−</button><b>${x.q}</b><button type="button" class="chip" data-edp="${i}" aria-label="Dagdagan">+</button>`}<button type="button" class="chip" data-edr="${i}" aria-label="Alisin">✕</button></span></div>` }).join('') : ''}
+  ${C.map((x, i) => `<div class="edl"><span><b>${esc(x.n)}</b><small>Dagdag na trabaho · napagkasunduang presyo ${fmt(x.p)}</small></span>${tech ? `<span class="edq2"><button type="button" class="chip" data-edcr="${i}" aria-label="Alisin">✕</button></span>` : ''}</div>`).join('')}
+  ${!L.length && !C.length ? '<p class="mute">Walang serbisyo. Magdagdag sa ibaba.</p>' : ''}
+  ${tech ? `<p class="gh" style="margin:12px 0 4px"><b>1. Custom na trabaho</b> <small class="mute">(pangalan at presyong napagkasunduan)</small></p>
+  <div class="row2"><label style="flex:2">Ano ang trabaho<input id="edcn-${b.id}" maxlength="80" value="${esc(EDT.cn)}" placeholder="hal. Paglipat ng outdoor unit"></label>
+  <label style="flex:1">Presyo (₱)<input id="edcp-${b.id}" type="number" inputmode="numeric" min="1" max="200000" value="${esc(EDT.cp)}" placeholder="1500"></label></div>
+  <button type="button" class="chip" data-edca="${b.id}">+ Idagdag ang custom na trabaho</button>
+  <p class="gh" style="margin:12px 0 4px"><b>2. Galing sa services</b></p>` : ''}
   <div class="row2"><label style="flex:1">Kategorya<select id="edc-${b.id}"><option value="">Pumili…</option>${CAT.map((c, i) => `<option value="${i}" ${i == EDT.ci ? 'selected' : ''}>${esc(c.t)}</option>`).join('')}</select></label>
   <label style="flex:1">Serbisyo<select id="eds-${b.id}" ${cat ? '' : 'disabled'}>${cat ? (cat.g || []).map(g => `<optgroup label="${esc(g[0])}">${(g[1] || []).map(s => `<option value="${esc(s[0])}">${esc(s[0])} · ${fmt(s[1])}</option>`).join('')}</optgroup>`).join('') : ''}</select></label></div>
   <button type="button" class="chip" data-eda="${b.id}" ${cat ? '' : 'disabled'}>+ Idagdag ang serbisyo</button>
   <label>Dahilan (makikita ng ${other})<input id="edn-${b.id}" maxlength="300" value="${esc(EDT.note)}" placeholder="hal. May isa pang aircon na kailangang linisin"></label>
-  <div class="sum"><div class="ci tot"><span>Serbisyo ngayon</span><b>${fmt(b.amt)}</b></div><div class="ci tot big"><span>Tinatayang bagong presyo ng serbisyo</span><b>${fmt(editAmt(b, L))}</b></div></div>${err}
-  <div class="row2"><button class="btn" data-esd="${b.id}">Ipadala para ma-approve</button><button class="btn alt" data-edx="1">Huwag na</button></div></div>`;
+  <div class="sum"><div class="ci tot"><span>Serbisyo ngayon</span><b>${fmt(b.amt)}</b></div><div class="ci tot big"><span>Tinatayang bagong presyo ng serbisyo</span><b>${fmt(editAmt(b, L, C))}</b></div></div>${err}
+  <div class="row2"><button class="btn" data-esd="${b.id}">${tech ? 'Ipadala sa customer para ma-approve' : 'Ipadala para ma-approve'}</button><button class="btn alt" data-edx="1">Huwag na</button></div></div>`;
 }
 function bindEdit(root, after) {
   if (!root) return; const q = s => root.querySelectorAll(s);
   const reload = async id => { const [{ data }] = await Promise.all([sb.from('bookings').select('*').eq('id', id).single(), loadEdits()]); if (data) { const b = upsertTx(data); if (TRACK && TRACK.id == b.id) TRACK = b } after() };
   const fail = (id, m) => { const e = $('ede-' + id); if (e) e.textContent = m };
-  q('[data-edo]').forEach(x => x.onclick = () => { const j = TX.find(y => y.id == x.dataset.edo); if (!j) return; EDT = { bid: j.id, cart: cartOf(j), note: '', ci: -1 }; after() });
+  q('[data-edo]').forEach(x => x.onclick = () => { const j = TX.find(y => y.id == x.dataset.edo); if (!j) return; EDT = { bid: j.id, cart: cartOf(j), cust: custOf(j), note: '', ci: -1, cn: '', cp: '' }; after() });
   q('[data-edx]').forEach(x => x.onclick = () => { EDT = null; after() });
   q('[data-edm]').forEach(x => x.onclick = () => { const L = EDT.cart, i = +x.dataset.edm; if (L[i].q > 1) L[i].q--; else L.splice(i, 1); after() });
   q('[data-edp]').forEach(x => x.onclick = () => { const L = EDT.cart, i = +x.dataset.edp; L[i].q = Math.min(200, L[i].q + 1); after() });
   q('[data-edr]').forEach(x => x.onclick = () => { EDT.cart.splice(+x.dataset.edr, 1); after() });
-  if (EDT) { const c = $('edc-' + EDT.bid), n = $('edn-' + EDT.bid); if (c) c.onchange = () => { EDT.ci = c.value === '' ? -1 : +c.value; after() }; if (n) n.oninput = () => { EDT.note = n.value } }
+  q('[data-edcr]').forEach(x => x.onclick = () => { EDT.cust.splice(+x.dataset.edcr, 1); after() });
+  q('[data-edk]').forEach(x => x.onchange = () => { const v = Math.round(parseFloat(x.value) * 10) / 10; EDT.cart[+x.dataset.edk].q = v >= 0.1 && v <= 50 ? v : 1; setTimeout(after, 0) });
+  q('[data-edca]').forEach(x => x.onclick = () => {
+    const n = EDT.cn.trim(), p = Math.round(+EDT.cp);
+    if (n.length < 2) return fail(EDT.bid, 'Ilagay kung ano ang dagdag na trabaho.');
+    if (!(p >= 1 && p <= 200000)) return fail(EDT.bid, 'Ilagay ang napagkasunduang presyo (₱1 hanggang ₱200,000).');
+    if (EDT.cust.length >= 15) return fail(EDT.bid, 'Hanggang 15 custom na trabaho lang.');
+    EDT.cust.push({ n, p }); EDT.cn = ''; EDT.cp = ''; after();
+  });
+  if (EDT) { const c = $('edc-' + EDT.bid), n = $('edn-' + EDT.bid), cn = $('edcn-' + EDT.bid), cp = $('edcp-' + EDT.bid); if (c) c.onchange = () => { EDT.ci = c.value === '' ? -1 : +c.value; after() }; if (n) n.oninput = () => { EDT.note = n.value }; if (cn) cn.oninput = () => { EDT.cn = cn.value }; if (cp) cp.oninput = () => { EDT.cp = cp.value } }
   q('[data-eda]').forEach(x => x.onclick = () => { const c = CAT[EDT.ci], s = $('eds-' + EDT.bid); if (!c || !s || !s.value) return; const i = EDT.cart.findIndex(y => y.c == c.k && y.n == s.value); if (i >= 0) EDT.cart[i].q++; else EDT.cart.push({ c: c.k, n: s.value, q: 1 }); after() });
   q('[data-esd]').forEach(x => x.onclick = async () => {
     const id = +x.dataset.esd; if (!EDT || EDT.bid != id) return;
-    if (!EDT.cart.length) return fail(id, 'Mag-iwan o magdagdag ng kahit isang serbisyo.');
-    x.disabled = true; const { error } = await sb.rpc('edit_ask', { bid: id, p_items: { cart: EDT.cart }, p_note: EDT.note.trim() });
+    if (!EDT.cart.length && !EDT.cust.length) return fail(id, 'Mag-iwan o magdagdag ng kahit isang serbisyo.');
+    x.disabled = true; const { error } = await sb.rpc('edit_ask', { bid: id, p_items: { cart: EDT.cart, custom: EDT.cust }, p_note: EDT.note.trim() });
     if (error) { x.disabled = false; return fail(id, 'Hindi naipadala: ' + error.message) }
     EDT = null; reload(id);
   });
@@ -2871,8 +2898,8 @@ async function jobOrder(b) {
   if (b.cust_note) { const t = d.splitTextToSize('Problema: ' + b.cust_note, R - L); d.setTextColor(...ink); d.text(t, L, y + 1); y += 5 * t.length + 1 }
   y += 3; d.setFillColor(238, 244, 252); d.rect(L, y - 4.5, R - L, 7, 'F'); d.setFont('helvetica', 'bold'); d.setTextColor(...ink); d.text('Serbisyo', L + 1, y); d.text('Halaga', R - 1, y, { align: 'right' }); d.setFont('helvetica', 'normal'); y += 7;
   const row = (a, v, bold) => { const t = d.splitTextToSize(a, R - L - 34); if (bold) d.setFont('helvetica', 'bold'); d.setTextColor(...ink); d.text(t, L + 1, y); d.text(v, R - 1, y, { align: 'right' }); d.setFont('helvetica', 'normal'); y += 4.6 * t.length + 1.5 };
-  const C2 = cartOf(b), sum = cartBase(C2), priced = C2.length && C2.every(x => catLine(x.c, x.n)) && sum <= b.amt && !b.quote_id;
-  if (priced) { C2.forEach(x => { const l = catLine(x.c, x.n); row(`${l.t}: ${x.n}${x.q > 1 ? ' x' + x.q : ''}`, P(l.p * x.q)) }); if (b.amt - sum > 0) row('Iba pang singil (dispatch fee, PMO, atbp.)', P(b.amt - sum)) }
+  const C2 = cartOf(b), CU = custOf(b), sum = cartBase(C2) + custSum(CU), priced = (C2.length || CU.length) && C2.every(x => catLine(x.c, x.n)) && sum <= b.amt && !b.quote_id;
+  if (priced) { C2.forEach(x => { const l = catLine(x.c, x.n); row(`${l.t}: ${x.n}${qtyTxt(x, l).replace(' × ', ' x')}`, P(Math.round(l.p * x.q))) }); CU.forEach(x => row('Dagdag na trabaho: ' + x.n, P(x.p))); if (b.amt - sum > 0) row('Iba pang singil (dispatch fee, PMO, atbp.)', P(b.amt - sum)) }
   else String(b.svc || '').split(/; | \+ /).forEach((s, i) => row(s, i ? '' : P(b.amt)));
   if (b.extra_amt) row('Dagdag na inaprubahan: ' + (b.extra_note || ''), (b.extra_amt < 0 ? '- ' : '') + P(Math.abs(b.extra_amt)));
   if (b.booking_fee) row('Booking fee (CoolFix app)', P(b.booking_fee));

@@ -56,7 +56,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click("#cb"); await p.waitForTimeout(150);
   await p.click(`.cat[data-c="${await catIdx("Aircon Repair")}"]`); await p.waitForTimeout(200);
   const rp = await p.textContent("#panel");
-  ok(rp.includes("Check-up / Diagnosis: 3 TR at ceiling cassette") && rp.includes("Reprocess / Refrigerant Charging 3-5 TR"), "aircon repair has the new check-up fees and reprocess");
+  ok(rp.includes("Check-up / Diagnosis: 3 TR at ceiling cassette") && rp.includes("Re-process Ceiling Cassette"), "aircon repair has the new check-up fees and re-process");
   await shot("pr-4-aircon-repair");
   await p.click("#cb"); await p.waitForTimeout(150);
   await p.evaluate(() => document.querySelector(".cats").scrollIntoView()); await shot("pr-5-home-dismantling", false);

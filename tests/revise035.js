@@ -69,7 +69,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 3) Customer: aprubahan
   await login("maria");
   await p.evaluate(() => { TRACK = TX.find(x => x.id == 950); TAB = "find"; show() }); await p.waitForTimeout(300);
-  ok((await p.textContent("#panel")).includes("Binagong serbisyo"), "customer sees the changed services on the booking");
+  ok(/Binagong serbisyo|Dagdag na trabaho/.test(await p.textContent("#panel")), "customer sees the changed services on the booking");
   await p.evaluate(() => document.querySelector("#panel .edq").scrollIntoView({ block: "center" })); await shot("ed-3-cust-approve", false);
   await p.click("#panel [data-ea]"); await p.waitForTimeout(400);
   const bk = await p.evaluate(() => __DB.bookings.find(x => x.id == 950));
