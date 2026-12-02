@@ -79,6 +79,7 @@ const RPC={quote_ask:a=>{const me=DB.profiles.find(x=>x.id==uid),t=DB.profiles.f
  admin_cust_pin:a=>{if((DB.profiles.find(x=>x.id==uid)||{}).role!='admin')throw 'Admin lang';if(!DB.cust_pings.find(x=>x.user_id==a.u))DB.cust_pings.push({user_id:a.u,lat:Math.round(a.la*1e3)/1e3,lng:Math.round(a.ln*1e3)/1e3,seen_at:now(),src:'addr'})},
  admin_unpinned:()=>DB.profiles.filter(p=>p.role=='customer'&&p.addr&&!DB.cust_pings.find(c=>c.user_id==p.id)).map(p=>p.id),
  near_customers:a=>{if((DB.profiles.find(x=>x.id==uid)||{}).role!='technician')throw 'Technician lang ang makakakita nito';const g={};DB.cust_pings.filter(p=>p.user_id!=uid).forEach(p=>{const la=Math.round(p.lat*1e3)/1e3,ln=Math.round(p.lng*1e3)/1e3,k=la+','+ln;(g[k]=g[k]||{lat:la,lng:ln,n:0,mins:Math.round((Date.now()-new Date(p.seen_at))/6e4)}).n++});return Object.values(g)},
+ find_tech:a=>{if(!uid)return[];const s=String(a.q||'').trim().toLowerCase();if(s.includes('@'))return DB.profiles.filter(p=>p.role=='technician'&&String(p.email||'').toLowerCase()==s).map(p=>p.id);const d=s.replace(/\D/g,'');if(d.length<10)return[];return DB.profiles.filter(p=>p.role=='technician'&&p.phone&&p.phone.replace(/\D/g,'').slice(-10)==d.slice(-10)).map(p=>p.id)},
  repeat_stop:a=>{const p=DB.repeat_plans.find(x=>x.id==a.pid);if(p)p.active=false}};
 const sess=()=>uid?{user:{id:uid}}:null;
 const auth={
