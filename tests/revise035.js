@@ -137,6 +137,15 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(await p.evaluate(() => __DB.settings.find(x => x.key == "wallet_required").value === true), "re-activating saves true");
   await shot("wa-2-on", false);
 
+  // 6) Lahat ng customer na may account ay may pin: address → pin (admin backfill at sa unang login ng customer)
+  await p.evaluate(() => { geoAddr = async a => a.includes("Malolos") ? { lat: 14.8433, lng: 120.8114 } : a.includes("Baliwag") ? { lat: 14.9545, lng: 120.8967 } : null;
+    const T = new Date().toISOString(); __DB.profiles.push({ id: "ana", role: "customer", name: "Ana Cruz", email: "ana@test.com", phone: "09170000001", addr: "Malolos, Bulacan", created_at: T, online: false, google: false }, { id: "ben", role: "customer", name: "Ben Ramos", email: "ben@test.com", phone: "09170000002", addr: "Baliwag, Bulacan", created_at: T, online: false, google: false }); __users.push({ id: "ben", email: "ben@test.com", password: "password123" }) });
+  await login("admin"); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => !!__DB.cust_pings.find(x => x.user_id == "ana" && x.src == "addr")), "admin login pins existing customers from their address");
+  await p.evaluate(() => { __DB.cust_pings = __DB.cust_pings.filter(x => x.user_id != "ben") });
+  await ctx.setGeolocation(null).catch(() => { });
+  await login("ben"); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => !!__DB.cust_pings.find(x => x.user_id == "ben")), "a customer gets a pin as soon as they log in");
   ok(!errs.length, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });
