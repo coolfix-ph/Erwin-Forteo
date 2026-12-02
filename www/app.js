@@ -45,7 +45,20 @@ DEFCAT[1].g[0][1].push(...[["Check-up fee: window at wall mounted", 600], ["Chec
 // CCTV at Internet Technician (033). Labor lang, maliban sa package na may kasamang gamit.
 DEFCAT.push({ k: 'CCTV', t: 'CCTV Technician', d: 'Install, repair at remote viewing ng CCTV', n: 'Labor lang, maliban sa package na may kasamang gamit. Hiwalay ang camera, cable at materyales kung hindi package. Base sa Metro Manila rates.', g: [['Mga serbisyo', [['Ocular / site inspection', 500], ['Labor-only install (kada camera)', 800], ['Concealed wiring / chipping ng concrete wall (kada camera)', 2500], ['4-camera wired system install (labor)', 3000], ['4-camera package, supply at install (DVR, 1TB, mobile view)', 15000], ['Pagdagdag o paglipat ng camera (kada camera)', 800], ['HDD install / upgrade', 500], ['Mobile app / remote viewing setup', 500], ['Repair at troubleshooting (walang video, offline sa app, sirang adapter)', 800], ['Preventive maintenance (linis ng lens, check ng recording)', 1000]]]] },
   { k: 'Internet', t: 'Internet Technician', d: 'WiFi, router, mesh, LAN cabling at network', n: 'Labor lang. Hindi kasama ang router, cable at materyales. Base sa Metro Manila rates.', g: [['Mga serbisyo', [['Home service / troubleshooting visit (mabagal o putol-putol na internet)', 300], ['Router o modem setup at configuration', 300], ['Mesh o WiFi extender setup', 500], ['UTP / LAN cabling (kada drop)', 250], ['Access point install (kada unit)', 500], ['Piso WiFi setup', 1500], ['Small office network (switch, printer sharing)', 3000]]]] });
-const DEFOC = [{ n: 'Home Service / Dispatch Fee', k: 'fixed', p: 300, a: true }, { n: 'Additional Unit Inspection', k: 'fixed', p: 250, a: false }, { n: 'Emergency Service', k: 'pct', p: 30, a: false }, { n: 'After-hours Service', k: 'pct', p: 20, a: false }, { n: 'Out-of-town Service', k: 'custom', a: false }, { n: 'Ladder / Special Equipment', k: 'fixed', p: 400, a: false }];
+// Revision 040: iisang Check-up / Diagnosis (₱600) sa aircon at ref repair, bagong presyo ng washing machine,
+// at mga serbisyong naka-off muna ("Soon to open") hangga't wala pang technician (off: true).
+const SOON0 = ['Civil works', 'TV repair', 'Computer repair', 'Water heater', 'Cellphone repair', 'CCTV', 'Internet'];
+{
+  const C = k => DEFCAT.find(c => c.k == k) || { g: [[]] };
+  C('Aircon repair').g[0][1] = [['Check-up / Diagnosis', 600], ['Check-up / Diagnosis: 3 TR at ceiling cassette', 1000]];
+  C('Ref repair').g[0][1] = [['Check-up / Diagnosis', 600]];
+  C('Washing machine').g = [['Check-up', [['Check-up / diagnosis', 800]]],
+    ['Cleaning', [['General cleaning: front load', 2500], ['General cleaning: top load', 4500], ['Deep cleaning: top load automatic', 2500], ['Deep cleaning: front load automatic', 3500]]],
+    ['Repair at parts', [['Hindi umiikot / hindi nag-spin', 1500], ['Drain pump repair o replacement', 1500], ['Belt replacement', 900], ['Water inlet valve replacement', 1500], ['Timer / control board repair', 2000], ['Motor replacement', 2000], ['Bearing replacement (front load)', 7500], ['Leak repair', 4500], ['System reprocess (kasama na ang materials)', 5000]]],
+    ['Installation at drainage', [['Installation', 1000], ['Drainage / pipeline declogging (gamit ang declogging machine)', 4000]]]];
+  SOON0.forEach(k => { const c = DEFCAT.find(x => x.k == k); if (c) c.off = true });
+}
+const DEFOC = [{ n: 'Home Service / Dispatch Fee', k: 'fixed', p: 300, a: true }, { n: 'Additional Unit Inspection', k: 'fixed', p: 250, a: false }, { n: 'Emergency Service', k: 'pct', p: 30, a: false }, { n: 'After-hours Service', k: 'pct', p: 20, a: false }, { n: 'Out-of-town Service', k: 'custom', a: false }, { n: 'Ladder (kung wala kayo, magdadala si tech)', k: 'fixed', p: 350, a: false }];
 const SVM = { "Aircon cleaning": ["Aircon cleaning"], "Aircon repair": ["Aircon repair", "Freon refill"], "Ref cleaning": ["Ref cleaning"], "Ref repair": ["Ref repair", "Freon refill"] };
 const DEF = { 'Aircon cleaning': 500, 'Aircon repair': 900, 'Aircon install': 2500, 'Ref cleaning': 600, 'Ref repair': 700, 'Freon refill': 650 };
 const ACTIVE = ["Bago", "Tinanggap", "Papunta na", "Dumating na"];
@@ -914,7 +927,7 @@ const canDo = (t, tag) => { const have = t.s.map(x => String(x).toLowerCase().tr
 const hasLoc = t => t.lat != null && t.lng != null;
 const kmTxt = t => hasLoc(t) ? `${dist(t).toFixed(1)} km<small>~${eta(t)} min</small>` : `<small>Hindi pa alam<br>ang lokasyon</small>`;
 function list() { const nc = cartNC2(), tags = needTags(); return TECHS.filter(t => t.online && (!nc || certified(t)) && tags.every(g => canDo(t, g))).sort((a, b) => (hasLoc(a) ? 0 : 1) - (hasLoc(b) ? 0 : 1) || dist(a) - dist(b)) }
-function cartAdd(c, x) { const i = CART.findIndex(y => y.c == c.k && y.n == x[0]); if (i >= 0) CART[i].q++; else CART.push({ c: c.k, t: c.t, m: c.m || c.k, n: x[0], p: x[1], q: 1 }) }
+function cartAdd(c, x) { if (isSoon(c)) return; const i = CART.findIndex(y => y.c == c.k && y.n == x[0]); if (i >= 0) CART[i].q++; else CART.push({ c: c.k, t: c.t, m: c.m || c.k, n: x[0], p: x[1], q: 1 }) }
 const cartLine = x => `${x.t}: ${x.n}${x.q > 1 ? ' ×' + x.q : ''}`;
 function cartBox(editable) {
   if (!CART.length) return '';
@@ -930,11 +943,41 @@ function pins() {
 const myBookings = () => TX.filter(x => x.customer_id == USER.id);
 function homeStats() { const s = $("hstats"); if (s) s.innerHTML = statsHtml() }
 const statsHtml = () => `<div><b>${myBookings().length}</b><small>Booking mo</small></div><div><b>${TECHS.filter(t => t.online).length}</b><small>Online na technician</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div>`;
+// ---------- Larawan ng aircon, ref at washing machine (sariling drawing, walang brand) ----------
+const IMS = 'fill="#fff" stroke="#0C2370" stroke-width="2.5" stroke-linejoin="round"', IML = 'stroke="#0C2370" stroke-width="2" stroke-linecap="round"', IMB = 'fill="#CFE0F7"';
+const APPL = {
+  win: `<rect x="18" y="16" width="84" height="58" rx="5" ${IMS}/><rect x="24" y="22" width="22" height="46" rx="3" ${IMB}/><circle cx="35" cy="32" r="4" fill="#2F7FE0"/><rect x="29" y="42" width="12" height="4" rx="2" fill="#0C2370"/><rect x="29" y="50" width="12" height="4" rx="2" fill="#0C2370"/>${[28, 36, 44, 52, 60].map(y => `<line x1="54" y1="${y}" x2="96" y2="${y}" ${IML}/>`).join('')}`,
+  split: `<rect x="8" y="22" width="104" height="34" rx="12" ${IMS}/><line x1="18" y1="47" x2="102" y2="47" ${IML}/><circle cx="98" cy="32" r="2.5" fill="#2F7FE0"/>${[30, 52, 74, 96].map(x => `<path d="M${x - 6} 64 q4 6 0 12 q-4 6 0 12" fill="none" stroke="#2F7FE0" stroke-width="2" stroke-linecap="round"/>`).join('')}`,
+  floor: `<rect x="40" y="6" width="40" height="80" rx="7" ${IMS}/>${[16, 22, 28, 34].map(y => `<line x1="47" y1="${y}" x2="73" y2="${y}" ${IML}/>`).join('')}<rect x="50" y="44" width="20" height="8" rx="2" ${IMB}/><circle cx="60" cy="64" r="2.5" fill="#2F7FE0"/>`,
+  cassette: `<line x1="6" y1="10" x2="114" y2="10" stroke="#9BB3DB" stroke-width="3"/><rect x="28" y="14" width="64" height="64" rx="6" ${IMS}/><rect x="44" y="30" width="32" height="32" rx="3" ${IMB}/><rect x="34" y="20" width="52" height="5" rx="2" fill="#0C2370"/><rect x="34" y="67" width="52" height="5" rx="2" fill="#0C2370"/><rect x="34" y="28" width="5" height="36" rx="2" fill="#0C2370"/><rect x="81" y="28" width="5" height="36" rx="2" fill="#0C2370"/>`,
+  ref1: `<rect x="38" y="4" width="44" height="82" rx="6" ${IMS}/><line x1="38" y1="26" x2="82" y2="26" ${IML}/><line x1="74" y1="12" x2="74" y2="20" ${IML} stroke-width="3"/><line x1="74" y1="34" x2="74" y2="52" ${IML} stroke-width="3"/>`,
+  ref2: `<rect x="36" y="4" width="48" height="82" rx="6" ${IMS}/><line x1="36" y1="32" x2="84" y2="32" ${IML}/><line x1="76" y1="14" x2="76" y2="26" ${IML} stroke-width="3"/><line x1="76" y1="40" x2="76" y2="60" ${IML} stroke-width="3"/>`,
+  sbs: `<rect x="24" y="4" width="72" height="82" rx="6" ${IMS}/><line x1="60" y1="4" x2="60" y2="86" ${IML}/><rect x="32" y="18" width="18" height="16" rx="2" ${IMB}/><line x1="54" y1="36" x2="54" y2="56" ${IML} stroke-width="3"/><line x1="66" y1="36" x2="66" y2="56" ${IML} stroke-width="3"/>`,
+  french: `<rect x="24" y="4" width="72" height="82" rx="6" ${IMS}/><line x1="60" y1="4" x2="60" y2="54" ${IML}/><line x1="24" y1="54" x2="96" y2="54" ${IML}/><line x1="54" y1="22" x2="54" y2="42" ${IML} stroke-width="3"/><line x1="66" y1="22" x2="66" y2="42" ${IML} stroke-width="3"/><line x1="48" y1="62" x2="72" y2="62" ${IML} stroke-width="3"/>`,
+  chest: `<rect x="14" y="34" width="92" height="50" rx="6" ${IMS}/><line x1="14" y1="46" x2="106" y2="46" ${IML}/><line x1="50" y1="40" x2="70" y2="40" ${IML} stroke-width="3"/><path d="M60 56v18M52 60l16 10M68 60l-16 10" stroke="#2F7FE0" stroke-width="2" stroke-linecap="round"/>`,
+  upright: `<rect x="38" y="4" width="44" height="82" rx="6" ${IMS}/><line x1="74" y1="16" x2="74" y2="40" ${IML} stroke-width="3"/><path d="M56 40v20M47 45l18 10M65 45l-18 10" stroke="#2F7FE0" stroke-width="2" stroke-linecap="round"/>`,
+  comm: `<rect x="30" y="4" width="60" height="82" rx="5" ${IMS}/><rect x="30" y="4" width="60" height="12" rx="5" fill="#2F7FE0"/><rect x="36" y="20" width="48" height="60" rx="2" ${IMB}/>${[36, 52, 66].map(y => `<line x1="36" y1="${y}" x2="84" y2="${y}" ${IML}/>`).join('')}<line x1="80" y1="40" x2="80" y2="60" ${IML} stroke-width="3"/>`,
+  top: `<rect x="28" y="18" width="64" height="68" rx="6" ${IMS}/><rect x="28" y="18" width="64" height="14" rx="6" ${IMB}/><circle cx="38" cy="25" r="3" fill="#0C2370"/><rect x="58" y="22" width="26" height="6" rx="2" fill="#2F7FE0"/><path d="M34 12 h52" stroke="#0C2370" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="60" cy="56" rx="20" ry="6" fill="none" stroke="#9BB3DB" stroke-width="2" stroke-dasharray="4 3"/>`,
+  front: `<rect x="28" y="6" width="64" height="80" rx="6" ${IMS}/><line x1="28" y1="20" x2="92" y2="20" ${IML}/><circle cx="38" cy="13" r="3" fill="#0C2370"/><rect x="58" y="10" width="26" height="6" rx="2" fill="#2F7FE0"/><circle cx="60" cy="52" r="22" fill="#fff" stroke="#0C2370" stroke-width="2.5"/><circle cx="60" cy="52" r="15" ${IMB}/><path d="M48 56q12 6 24 0" fill="none" stroke="#2F7FE0" stroke-width="2"/>`,
+  tool: `<path d="M38 74 L70 42" stroke="#0C2370" stroke-width="9" stroke-linecap="round"/><circle cx="76" cy="36" r="13" fill="#fff" stroke="#0C2370" stroke-width="2.5"/><path d="M76 23v13h13" fill="#CFE0F7" stroke="#0C2370" stroke-width="2.5"/><path d="M84 74 L52 42" stroke="#2F7FE0" stroke-width="6" stroke-linecap="round"/><rect x="40" y="30" width="14" height="14" rx="3" transform="rotate(45 47 37)" fill="#2F7FE0"/>`
+};
+// Aling larawan: ayon sa kategorya (k), pangalan ng serbisyo (n) at group (g).
+function applKey(k, n, g) {
+  const s = (n + ' ' + (g || '')).toLowerCase();
+  if (/^aircon/i.test(k)) return /cassette/.test(s) ? 'cassette' : /floor|standing|\btr\b/.test(s) ? 'floor' : /window/.test(s) ? 'win' : /bracket|add-on|excess pipe/.test(s) ? 'tool' : 'split';
+  if (/^ref/i.test(k)) return /side-by-side/.test(s) ? 'sbs' : /french/.test(s) ? 'french' : /chest/.test(s) ? 'chest' : /upright/.test(s) ? 'upright' : /commercial/.test(s) ? 'comm' : /single/.test(s) ? 'ref1' : 'ref2';
+  if (/washing/i.test(k)) return /top/.test(s) ? 'top' : 'front';
+  return '';
+}
+const applSvg = key => key && APPL[key] ? `<svg viewBox="0 0 120 90" aria-hidden="true">${APPL[key]}</svg>` : '';
+const hasImg = c => !!applKey(c.k, '', '');
+// Naka-off muna ang kategorya ("Soon to open") hangga't wala pang technician.
+const isSoon = c => !!(c && c.off);
 // Listahan ng presyo sa home ng customer, na may paalala na hindi kasama ang materyales.
 const MATNOTE = `<p class="note mat"><b>Paalala:</b> Labor lang ang presyo ng mga repair. Hindi kasama ang parts o materials na bibilhin. Kung may kailangang bilhin, magpapadala muna ang technician ng quote at ikaw ang mag-aapruba.</p>`;
 function priceList() {
   const lo = c => { const a = c.g.flatMap(g => g[1].map(x => +x[1])).filter(n => n > 0); return a.length ? `<small>mula ${fmt(Math.min(...a))}</small>` : '' };
-  return `<h3 style="margin:16px 0 2px">Mga presyo ng serbisyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">I-tap ang serbisyo para makita ang presyo.</p><div class="plist">${CAT.map(c => `<details class="pl"><summary><b>${esc(c.t)}</b>${lo(c)}</summary>${c.n ? `<p class="mute" style="margin:2px 0 4px;font-size:12px">${esc(c.n)}</p>` : ''}${c.g.map(g => `<p class="gh">${esc(g[0])}</p>${g[1].map(x => `<div class="plr"><span>${esc(x[0])}</span><b>${fmt(x[1])}</b></div>`).join('')}`).join('')}</details>`).join('')}</div>${MATNOTE}`;
+  return `<h3 style="margin:16px 0 2px">Mga presyo ng serbisyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">I-tap ang serbisyo para makita ang presyo.</p><div class="plist">${CAT.map(c => isSoon(c) ? `<details class="pl soon"><summary><b>${esc(c.t)}</b><span class="sbadge">Soon to open</span></summary><p class="mute" style="margin:0 0 4px;font-size:13px">Wala pang technician para sa serbisyong ito. Bubuksan namin ito sa lalong madaling panahon.</p></details>` : `<details class="pl"><summary><b>${esc(c.t)}</b>${lo(c)}</summary>${c.n ? `<p class="mute" style="margin:2px 0 4px;font-size:12px">${esc(c.n)}</p>` : ''}${c.g.map(g => `<p class="gh">${esc(g[0])}</p>${g[1].map(x => `<div class="plr"><span>${esc(x[0])}</span><b>${fmt(x[1])}</b></div>`).join('')}`).join('')}</details>`).join('')}</div>${MATNOTE}`;
 }
 async function loadQ() { if (!USER || USER.role == 'admin') return; const { data } = await sb.from('quote_requests').select('*').order('created_at', { ascending: false }).limit(50); QREQ = data || [] }
 const qOpen = q => ['hinihintay', 'may_presyo'].includes(q.status);
@@ -959,12 +1002,12 @@ function home() {
   if (GL) gClear(); $("route").innerHTML = ""; sel = null;
   pins();
   const L = list(), act = myBookings().filter(x => ACTIVE.includes(x.st)), unr = myBookings().find(x => x.st == 'Natapos' && !x.rating && Date.now() - tms(x.done_at || x.updated_at) < 7 * 864e5), inCart = (c, x) => CART.find(y => y.c == c.k && y.n == x[0]);
-  QBK = null;
-  const hd = `<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox()}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${!cat ? savedBox() : ''}`;
+  QBK = null; if (isSoon(cat)) cat = null;
+  const hd = `${pinBanner(act)}<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox(true)}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${!cat ? savedBox() : ''}`;
   let body;
-  if (!cat) body = `<h2>${CART.length ? 'Magdagdag pa ng serbisyo' : 'Anong serbisyo ang kailangan mo?'}</h2><div class="cats">${CAT.map((c, i) => `<button class="cat" data-c="${i}"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>`).join("")}</div><p class="mute" style="font-size:13px">Pwedeng magdagdag ng ilang serbisyo sa iisang booking.</p>${priceList()}`;
+  if (!cat) body = `<h2>${CART.length ? 'Magdagdag pa ng serbisyo' : 'Anong serbisyo ang kailangan mo?'}</h2><div class="cats">${CAT.map((c, i) => isSoon(c) ? `<button class="cat soon" type="button" disabled aria-disabled="true"><span class="sbadge">Soon to open</span><b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>` : `<button class="cat${hasImg(c) ? ' wimg' : ''}" data-c="${i}">${hasImg(c) ? `<span class="cim">${applSvg(applKey(c.k, c.t, ''))}</span>` : ''}<b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>`).join("")}</div><p class="mute" style="font-size:13px">Pwedeng magdagdag ng ilang serbisyo sa iisang booking.</p>${priceList()}`;
   else body = `<button class="selsvc" id="cb"><span class="hand" aria-hidden="true">👉</span>Select service</button><h2 style="margin:10px 0 2px">${esc(cat.t)}</h2><p class="mute" style="margin:0 0 4px;font-size:13px">${esc(cat.n)} I-tap ang Add to cart.</p>
- ${cat.g.map((g, gi) => `<p class="gh">${esc(g[0])}</p>${g[1].map((x, xi) => { const c = inCart(cat, x); return `<button class="sv" aria-pressed="${!!c}" data-g="${gi}" data-x="${xi}"><span>${esc(x[0])}${isNC2({ t: cat.t, n: x[0] }) ? ' <small class="nct">NC II lang</small>' : ''}</span><span class="sva"><b>${fmt(x[1])}</b><i>${c ? '✓ ' + c.q : '+ Add to cart'}</i></span></button>` }).join("")}`).join("")}${MATNOTE}`;
+ ${cat.g.map((g, gi) => `<p class="gh">${esc(g[0])}</p>${hasImg(cat) ? `<div class="svgrid">${g[1].map((x, xi) => { const c = inCart(cat, x); return `<button class="sv svc" aria-pressed="${!!c}" data-g="${gi}" data-x="${xi}"><span class="sim">${applSvg(applKey(cat.k, x[0], g[0]))}</span><span class="sn">${esc(x[0])}${isNC2({ t: cat.t, n: x[0] }) ? ' <small class="nct">NC II lang</small>' : ''}</span><small class="sd">${esc(g[0])}</small><b class="sp">${fmt(x[1])}</b><i>${c ? '✓ ' + c.q + ' sa cart' : '+ Add to cart'}</i></button>` }).join("")}</div>` : g[1].map((x, xi) => { const c = inCart(cat, x); return `<button class="sv" aria-pressed="${!!c}" data-g="${gi}" data-x="${xi}"><span>${esc(x[0])}${isNC2({ t: cat.t, n: x[0] }) ? ' <small class="nct">NC II lang</small>' : ''}</span><span class="sva"><b>${fmt(x[1])}</b><i>${c ? '✓ ' + c.q : '+ Add to cart'}</i></span></button>` }).join("")}`).join("")}${MATNOTE.replace('class="note mat"', 'class="note mat attn"')}`;
   // Wala nang listahan ng technician: ang app mismo ang pipili ng pinakamalapit.
   const AL = autoList(), tech = CART.length ? `${cartNC2() ? `<p class="note">Para sa kaligtasan, <b>NC II certified</b> na technician lang ang pwede sa ${esc(CART.filter(isNC2).map(x => x.n).join(', '))}.</p>` : ''}${AL.length ? `<p class="mute" style="font-size:13px;margin:6px 0 0">📍 Ang app ang pipili ng <b>pinakamalapit na technician</b> sa lugar mo na kaya ang lahat ng nasa cart.</p>` : ''}`
     : cat ? `<h3 style="margin:16px 0 4px">Pumili muna ng serbisyo sa itaas</h3>` : '';
@@ -978,6 +1021,7 @@ function home() {
   $("hav").onclick = () => { TAB = 'me'; show() };
   if ($("rtb")) $("rtb").onclick = () => { TRACK = unr; trackView() };
   bindRcp($("panel")); bindClean($("panel")); bindSaved($("panel"));
+  $("pinb").onclick = () => { const x = $("sitebx"); if (x) { x.scrollIntoView({ behavior: "smooth", block: "center" }); x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash") } };
   document.querySelectorAll(".cat").forEach(b => b.onclick = () => { cat = CAT[b.dataset.c]; home() });
   if (cat) {
     $("cb").onclick = () => { cat = null; home() };
@@ -1003,7 +1047,7 @@ const savedList = () => SAVED.map(id => TECHS.find(t => t.id == id) || ALLT.find
 const lastWith = id => myBookings().filter(b => b.tech_id == id && b.items && b.items.cart && !b.warranty_of).sort((a, b) => (a.st == 'Natapos' ? 0 : 1) - (b.st == 'Natapos' ? 0 : 1) || b.ts - a.ts)[0] || null;
 // Ibalik sa cart ang parehong serbisyo ng isang lumang booking (presyo ayon sa kasalukuyang listahan).
 function cartOfB(b) {
-  const out = []; ((b && b.items && b.items.cart) || []).forEach(x => { const c = CAT.find(k => k.k == x.c); if (!c) return; for (const g of c.g) { const it = g[1].find(y => y[0] == x.n); if (it) { out.push({ c: c.k, t: c.t, m: c.m || c.k, n: it[0], p: it[1], q: x.q || 1 }); return } } });
+  const out = []; ((b && b.items && b.items.cart) || []).forEach(x => { const c = CAT.find(k => k.k == x.c); if (!c || isSoon(c)) return; for (const g of c.g) { const it = g[1].find(y => y[0] == x.n); if (it) { out.push({ c: c.k, t: c.t, m: c.m || c.k, n: it[0], p: it[1], q: x.q || 1 }); return } } });
   return out;
 }
 function rebook(t, b) {
@@ -1049,7 +1093,7 @@ function cleanDue() {
 }
 function cleanBox() {
   const b = cleanDue(); if (!b) return ''; const late = Date.now() - doneAt(b) >= MO6;
-  return `<div class="clr${late ? ' late' : ''}"><b>🧽 ${late ? 'Lampas 6 na buwan na! ' : ''}Oras na para ipalinis ulit ang aircon mo</b><small>Huling linis: ${dabs(doneAt(b))} (${monthsAgo(doneAt(b))} buwan na) kay ${esc(first(b.tech_name))}. Inirerekomenda ang paglilinis tuwing 3 hanggang 6 na buwan para lumamig nang maayos at makatipid sa kuryente.</small><div class="row2"><button class="btn" data-clb="${b.id}">I-book ulit kay ${esc(first(b.tech_name))}</button><button class="btn alt" data-cls>Paalalahanan ako sa isang linggo</button></div></div>`;
+  return `<div class="clr attn${late ? ' late' : ''}"><b>🧽 ${late ? 'Lampas 6 na buwan na! ' : ''}Oras na para ipalinis ulit ang aircon mo</b><small>Huling linis: ${dabs(doneAt(b))} (${monthsAgo(doneAt(b))} buwan na) kay ${esc(first(b.tech_name))}. Inirerekomenda ang paglilinis tuwing 3 hanggang 6 na buwan para lumamig nang maayos at makatipid sa kuryente.</small><div class="row2"><button class="btn" data-clb="${b.id}">I-book ulit kay ${esc(first(b.tech_name))}</button><button class="btn alt" data-cls>Paalalahanan ako sa isang linggo</button></div></div>`;
 }
 function bindClean(root) {
   root.querySelectorAll('[data-clb]').forEach(x => x.onclick = () => { const b = TX.find(y => y.id == x.dataset.clb); if (!b) return; const t = TECHS.find(y => y.id == b.tech_id) || ALLT.find(y => y.id == b.tech_id) || techOf(b.tech_id, b.tech_name); CART = []; rebook(t, b) });
@@ -1107,13 +1151,15 @@ function bindVoice(root, re) {
   root.querySelectorAll('[data-vtest]').forEach(b => b.onclick = () => say(USER.role == 'technician' ? VT.job : VC.acc, true));
 }
 // ---------- Schedule ----------
-// Pumipili ang customer ng petsa (14 na araw) at oras (8 AM hanggang 5 PM). Bawat booking ay may 2 oras na laan.
+// Pumipili ang customer ng petsa (14 na araw) at oras: 6-9 AM, 9 AM-12 PM, 12-3 PM o 3-5 PM. Ang sched_at ay ang simula ng oras na pinili.
 const WD = ['Lin', 'Lun', 'Mar', 'Miy', 'Huw', 'Biy', 'Sab'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const SLOTS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17], SPAN = 2 * 3600e3, LEAD = 3600e3, DAYS = 14;
+const SLOTS = [6, 9, 12, 15], WIN = { 6: 9, 9: 12, 12: 15, 15: 17 }, SPAN = 2 * 3600e3, LEAD = 3600e3, DAYS = 14;
 const d0 = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x };
 const dkey = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0') };
 const kdate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d) };
-const tlabel = d => { const x = new Date(d), h = x.getHours(); return `${(h + 11) % 12 + 1}:${String(x.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` };
+const tlabel = d => { const x = new Date(d), h = x.getHours(); if (!x.getMinutes() && WIN[h]) return wlabel(h, WIN[h]); return `${(h + 11) % 12 + 1}:${String(x.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` };
+// Oras na pinili ng customer, hal. "6–9 AM", "9 AM–12 PM", "3–5 PM".
+const hh = h => (h + 11) % 12 + 1, ap = h => h < 12 ? 'AM' : 'PM', wlabel = (a, b) => ap(a) == ap(b) ? `${hh(a)}–${hh(b)} ${ap(b)}` : `${hh(a)} ${ap(a)}–${hh(b)} ${ap(b)}`;
 const dabs = d => { const x = new Date(d); return `${WD[x.getDay()]}, ${MO[x.getMonth()]} ${x.getDate()}` };
 const dlabel = d => { const n = Math.round((d0(d) - d0(new Date())) / 864e5); return (n == 0 ? 'Ngayon, ' : n == 1 ? 'Bukas, ' : '') + dabs(d) };
 const schedLabel = d => `${dlabel(d)} · ${tlabel(d)}`;
@@ -1140,7 +1186,20 @@ const siteName = k => (SITES.find(x => x[0] == k) || SITES[0])[1];
 const PMON2 = { customer: 'Customer ang kukuha', tech: 'Technician ang kukuha', wala: 'Hindi kailangan' };
 const parkNote = k => k == 'bahay' ? '' : `<p class="note park"><b>Sagot ng customer ang parking fee.</b> ${k == 'subdivision' ? 'Kung may bayad ang parking o gate pass sa subdivision' : 'Sa condo o establishment na may bayad na parking'}, ang customer ang magbabayad nito, direkta sa parking o ibabalik sa technician ayon sa resibo. Hindi ito kasama sa total sa app.</p>`;
 const siteInfo = (b, tech) => !b.site || b.site == 'bahay' ? '' : `<div class="note park"><b>${esc(siteName(b.site))}</b> · Sagot ng customer ang parking fee.${b.pmo && b.pmo != 'wala' ? `<br>PMO permit: <b>${b.pmo == 'tech' ? (tech ? 'ikaw ang kukuha' : 'technician ang kukuha') + ` (+${fmt(b.pmo_fee || PMOFEE)}, kasama na sa presyo)` : (tech ? 'customer ang kukuha' : 'ikaw ang kukuha sa PMO')}</b>` : ''}</div>`;
-const siteBox = () => `<div class="note park sitebox"><b>Nasa condo, subdivision o commercial na lugar ka ba?</b><ul><li><b>Parking fee:</b> sagot ng customer ang parking ng technician kung may bayad ang parking sa condo o establishment.</li><li><b>PMO permit:</b> may mga condo at subdivision na kailangang kumuha ng work permit sa PMO (Property Management Office) bago makapasok ang technician. Ang customer ang kukuha nito. Kung ipapakuha mo sa technician, may dagdag na <b>${fmt(PMOFEE)}</b>.</li></ul></div>`;
+// Naka-pin na gumagalaw na paalala sa itaas ng dashboard ng customer. I-tap para makita ang buong paalala.
+function pinBanner(act) {
+  const lad = OC.find(o => /ladder/i.test(o.n) && o.k == 'fixed'), due = typeof cleanDue == 'function' && cleanDue(), qa = QREQ.some(q => q.customer_id == USER.id && q.status == 'may_presyo');
+  const M = [act && act.length ? '🔔 May aktibo kang booking. I-tap ang "Tingnan" sa ibaba para i-track ang technician.' : '',
+    qa ? '💬 May quotation na naghihintay ng approval mo.' : '',
+    due ? '🧽 Oras na para ipalinis ulit ang aircon mo (tuwing 3 hanggang 6 na buwan).' : '',
+    '🔧 Labor lang ang presyo ng mga repair. Hindi kasama ang parts o materials na bibilhin.',
+    `🏢 Nasa condo o subdivision? Sagot ng customer ang parking fee at PMO permit (dagdag na ${fmt(PMOFEE)} kung ipapakuha sa technician).`,
+    lad ? `🪜 Walang ladder? Magdadala si tech: dagdag na ${fmt(lad.p)}.` : '',
+    '🕘 Pumili ng oras ng schedule: 6–9 AM, 9 AM–12 PM, 12–3 PM o 3–5 PM.'].filter(Boolean);
+  const run = M.map(m => `<span>${esc(m)}</span>`).join('');
+  return `<button type="button" class="pinb" id="pinb" aria-label="Paalala: ${esc(M.join(' '))}"><span class="pinl" aria-hidden="true">📌 PAALALA</span><span class="pint" aria-hidden="true"><span class="pinm" style="--d:${Math.max(18, M.join('').length / 7) | 0}s">${run}<span class="dup">${run}</span></span></span></button>`;
+}
+const siteBox = hl => `<div class="note park sitebox${hl ? ' attn' : ''}" id="${hl ? 'sitebx' : ''}"><b>${hl ? '📌 ' : ''}Nasa condo, subdivision o commercial na lugar ka ba?</b><ul><li><b>Parking fee:</b> sagot ng customer ang parking ng technician kung may bayad ang parking sa condo o establishment.</li><li><b>PMO permit:</b> may mga condo at subdivision na kailangang kumuha ng work permit sa PMO (Property Management Office) bago makapasok ang technician. Ang customer ang kukuha nito. Kung ipapakuha mo sa technician, may dagdag na <b>${fmt(PMOFEE)}</b>.</li></ul></div>`;
 const ocs = o => o.k == 'pct' ? '+' + o.p + '%' : o.k == 'custom' ? 'Custom quotation' : fmt(o.p);
 function pick(t, auto) {
   setTimeout(() => { if (AUTO != t.id) reviewsInto($("rvw"), t.id, first(t.n)) }, 0);
@@ -2098,6 +2157,7 @@ function admSv() {
  <label>Pangalan ng kategorya<input data-f='t' value='${E(c.t)}'></label>
  <label>Maikling paglalarawan<input data-f='d' value='${E(c.d)}'></label>
  <label>Paalala sa customer<input data-f='n' value='${E(c.n)}'></label>
+ <label class='ck'><input type='checkbox' id='coff' ${c.off ? 'checked' : ''}> <span><b>Soon to open</b> · naka-off muna sa customer (lalabas pero hindi mapipili) hangga't wala pang technician</span></label>
  <p class='mute' style='font-size:13px;margin:10px 0 0'>I-tsek ang <b>NC II lang</b> sa mga serbisyong NC II certified na technician lang ang pwedeng tumanggap (installation at major repair).</p><label>Technician na pwedeng kumuha<select data-f='m'>${SERVICES.slice(1).map(s => `<option ${(c.m || c.k) == s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
  ${c.g.map((g, gi) => `<div class='ged'><div class='grow'><input data-gn='${gi}' value='${E(g[0])}' aria-label='Pangalan ng group'><button class='chip' data-dg='${gi}'>Alisin ang group</button></div><div class='irow mute' style='margin:8px 0 0;font-size:12px'><span style='flex:3 1 160px'>Serbisyo</span><span style='flex:1 1 90px'>Presyo (₱)</span><span style='width:44px'></span></div>${g[1].map((x, xi) => `<div class='irow'><input data-i='${gi}:${xi}:0' value='${E(x[0])}' aria-label='Serbisyo'>${num(`i='${gi}:${xi}:1'`, x[1])}<label class='ck nck' title='NC II holder lang ang pwedeng tumanggap'><input type='checkbox' data-nc='${E(x[0])}' ${ED.n.includes(x[0]) ? 'checked' : ''}> NC II lang</label><button class='chip' data-dx='${gi}:${xi}' aria-label='Alisin ang serbisyo'>✕</button></div>`).join('')}<button class='chip' data-ax='${gi}'>+ Dagdag na serbisyo</button></div>`).join('')}
  <button class='btn alt' id='ag'>+ Dagdag na group</button><button class='btn alt' id='dcat'>Alisin ang kategoryang ito</button>
@@ -2107,6 +2167,7 @@ function admSv() {
  <p class='err' id='se' role='alert'></p><button class='btn' id='ss'>I-save</button><button class='btn alt' id='sr'>Ibalik sa default</button></div>`;
   const q = s => A.querySelectorAll(s), re = () => admSv();
   q('[data-f]').forEach(i => i.oninput = i.onchange = () => { c[i.dataset.f] = i.value; if (i.dataset.f == 't') q('[data-ec]')[EC].textContent = i.value || 'Walang pangalan' });
+  $('coff').onchange = () => { if ($('coff').checked) c.off = true; else delete c.off };
   q('[data-gn]').forEach(i => i.oninput = () => { c.g[i.dataset.gn][0] = i.value });
   q('[data-i]').forEach(i => i.oninput = () => { const [a, b, f] = i.dataset.i.split(':').map(Number); c.g[a][1][b][f] = f ? (i.value === '' ? '' : Number(i.value)) : i.value });
   q('[data-o]').forEach(i => { const h = () => { const [n, f] = i.dataset.o.split(':'), o = ED.o[n]; o[f] = f == 'a' ? i.checked : f == 'p' ? (i.value === '' ? '' : Number(i.value)) : i.value }; i.oninput = h; i.onchange = h });
