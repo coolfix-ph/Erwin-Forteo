@@ -1537,10 +1537,11 @@ function bindAcct() {
     if (!/^09\d{9}$/.test(ph)) return say('Mali ang mobile number. 11 digit ito na nagsisimula sa 09, hal. 09171234567.');
     if (ph == USER.phone) return say('Ito na ang contact number mo ngayon.');
     busy('aphb', true);
-    const { data, error } = await sb.from('profiles').update({ phone: ph }).eq('id', USER.id).select('phone').single();
+    // phone is private (not readable via the API), so only ask back for the id to confirm the row was saved
+    const { error } = await sb.from('profiles').update({ phone: ph }).eq('id', USER.id).select('id').single();
     busy('aphb', false);
     if (error) return say('Hindi na-save: ' + error.message);
-    USER.phone = (data && data.phone) || ph; $('aph').value = '';
+    USER.phone = ph; $('aph').value = '';
     say('', `<b>Na-save ang bagong contact number: ${esc(USER.phone)}.</b>`);
   };
   $('apf').onsubmit = async ev => {
