@@ -1545,6 +1545,7 @@ function techDash() {
   const act = J.filter(x => ACTIVE.includes(x.st)).sort((a, b) => (a.st == 'Bago' ? 0 : 1) - (b.st == 'Bago' ? 0 : 1) || bTime(a) - bTime(b));
   const low = wLow(), acc = (id, st, l) => `<button class="btn" data-s="${st}" data-b="${id}" ${low ? 'disabled title="Mag-top up muna"' : ''}>${l}</button>`;
   const card = b => `<div class="jb" id="job-${b.id}">${b.warranty_of ? `<span class="pill wt">Warranty · libreng balik</span> ` : b.plan_id ? `<span class="pill">🔁 Paulit-ulit na cleaning</span> ` : ''}<b>${esc(b.svc)}</b>${b.sched_at ? `<p class="when">${esc(bWhen(b))}</p>` : ''}${b.cust_note ? `<p class="note" style="margin:6px 0">Problema: ${esc(b.cust_note)}</p>` : ''}${siteInfo(b, true)}${/FRP/i.test(b.svc || '') ? `<p class="note park" style="margin:6px 0"><b>FRP bypass:</b> tingnan muna ang proof of ownership (resibo o box na tugma ang IMEI, at valid ID). Huwag ituloy kung wala.</p>` : ''}${b.discount ? `<p class="note wty" style="margin:6px 0">May ${fmt(b.discount)} discount ang customer (${b.promo == 'CREDIT' ? 'credit' : esc(b.promo)}), na sagot ng CoolFix. Singilin lang ang ${fmt(total(b))}; papasok ang ${fmt(b.discount)} sa wallet mo pagka-Natapos.</p>` : ''}<p class="mute" style="margin:4px 0">${esc(b.cust_name)}<br>${esc(b.address)}<br>${b.sched_at ? '' : esc(b.sched || '') + ' · '}<b>${fmt(total(b))}</b> sisingilin · <span class="pill">${esc(b.st)}</span></p>
+  <div class="cph" data-cph="${b.id}">${cphLink(b)}</div>
   ${['Tinanggap', 'Papunta na', 'Dumating na'].includes(b.st) ? `<div class="jmap" data-jm="${b.id}"></div>` : ''}
   ${b.extra_amt ? `<p class="mute" style="margin:0 0 6px;font-size:13px">Kasama ang aprubadong dagdag: ${fmt(b.extra_amt)} (${esc(b.extra_note)})</p>` : ''}
   ${b.st == 'Bago' && low ? `<p class="note">Kulang ang wallet mo para tanggapin ito. <button class="chip" data-gowl>Mag-top up</button></p>` : ''}
@@ -1599,7 +1600,7 @@ function techDash() {
   A.querySelectorAll("[data-s]").forEach(b => b.onclick = async () => { b.disabled = true; const r = await setStatus(+b.dataset.b, b.dataset.s); if (r) { $("de").textContent = r; b.disabled = false } else if (b.dataset.s == 'Papunta na') { const j = TX.find(x => x.id == +b.dataset.b); if (j) techMap(j) } });
   bindAcct(); bindTechClean(A); bindVoice(A, () => { const y = scrollY; techDash(); scrollTo(0, y) });
   bindEdit(A, () => { const y = scrollY; techDash(); scrollTo(0, y) }); bindDocs(A); ncInline(); nearLoad(); if ($("goir")) $("goir").onclick = () => { TAB = 'cs'; show(); scrollTo(0, 0) };
-  miniMaps(); bindComm(); bindPush(); bindSR(techDash); bindQT(); reviewsInto($("myrv"), u.id, null); if ($("gopf")) $("gopf").onclick = () => { TAB = 'me'; show(); const h = A.querySelector('.pform'); if (h) h.scrollIntoView({ block: 'start' }) };
+  cphLoad(act); miniMaps(); bindComm(); bindPush(); bindSR(techDash); bindQT(); reviewsInto($("myrv"), u.id, null); if ($("gopf")) $("gopf").onclick = () => { TAB = 'me'; show(); const h = A.querySelector('.pform'); if (h) h.scrollIntoView({ block: 'start' }) };
   A.querySelectorAll("[data-map]").forEach(b => b.onclick = () => { const j = TX.find(x => x.id == +b.dataset.map); if (j) techMap(j) });
   A.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const j = TX.find(x => x.id == b.dataset.c); openChatWithCustomer(j) });
   A.querySelectorAll("#tcal [data-day]").forEach(b => b.onclick = () => { TD = b.dataset.day; techDash(); const c = $("tcal"); if (c) c.scrollIntoView({ block: "nearest" }) });
@@ -3012,6 +3013,16 @@ const NKM = 25;
 const ncNear = () => { const me = ncMe(); return me ? NC.pts.filter(p => hv(me, p) <= NKM).reduce((t, p) => t + (p.n || 0), 0) : 0 };
 const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer sa mapa.' : ncN() ? `${ncN()} customer sa mapa · ${ncNear()} sa loob ng ${NKM} km mula sa iyo.` : 'Wala pang customer sa mapa. Lalabas dito ang bawat bagong customer pagka-register nila.';
 const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Lahat ng customer na may CoolFix account. I-zoom out para makita ang mas malayo. Ang pin ay nasa lugar nila (mga 100 m ang layo, mula sa GPS o address nila), walang pangalan o address para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><div id="ncslot"></div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><img src="img/cust-pin.png" alt="" width="14" height="17">Customer</span></div></section>`;
+// Contact number ng customer na nag-book (045): sa technician lang ng booking, habang aktibo pa ito.
+let CPH = {};
+const cphLink = b => { const n = CPH[b.id]; return n ? `<a class="btn alt callb" href="tel:${esc(n.replace(/[^\d+]/g, ''))}" aria-label="Tawagan si ${esc(first(b.cust_name))} sa ${esc(n)}">📞 Tawagan si ${esc(first(b.cust_name))} · <b>${esc(n)}</b></a>` : '' };
+async function cphLoad(act) {
+  if (!act.length || act.every(b => b.id in CPH) || !sb.rpc) return;
+  const { data, error } = await sb.rpc('tech_job_phones'); if (error) return;
+  act.forEach(b => { if (!(b.id in CPH)) CPH[b.id] = '' });
+  (data || []).forEach(r => { CPH[r.booking_id] = r.phone || '' });
+  act.forEach(b => { const el = A.querySelector(`[data-cph="${b.id}"]`); if (el) el.innerHTML = cphLink(b) });
+}
 async function nearLoad(force) {
   const me = ncMe(); if (!me || NC.busy || (!force && Date.now() - NC.at < 60e3)) return;
   NC.busy = true; const { data, error } = await sb.rpc('near_customers', { la: me.lat, ln: me.lng, km: 3000 }); NC.busy = false;
