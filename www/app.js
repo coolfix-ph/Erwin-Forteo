@@ -3013,7 +3013,7 @@ const NKM = 25;
 const ncNear = () => { const me = ncMe(); return me ? NC.pts.filter(p => hv(me, p) <= NKM).reduce((t, p) => t + (p.n || 0), 0) : 0 };
 const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer sa mapa.' : ncN() ? `${ncN()} customer sa mapa · ${ncNear()} sa loob ng ${NKM} km mula sa iyo.` : 'Wala pang customer sa mapa. Lalabas dito ang bawat bagong customer pagka-register nila.';
 const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Lahat ng customer na may CoolFix account. I-zoom out para makita ang mas malayo. Ang pin ay nasa lugar nila (mga 100 m ang layo, mula sa GPS o address nila), walang pangalan o address para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><div id="ncslot"></div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><img src="img/cust-pin.png" alt="" width="14" height="17">Customer</span></div></section>`;
-// Contact number ng customer na nag-book (044): sa technician lang ng booking, habang aktibo pa ito.
+// Contact number ng customer na nag-book (045): sa technician lang ng booking, habang aktibo pa ito.
 let CPH = {};
 const cphLink = b => { const n = CPH[b.id]; return n ? `<a class="btn alt callb" href="tel:${esc(n.replace(/[^\d+]/g, ''))}" aria-label="Tawagan si ${esc(first(b.cust_name))} sa ${esc(n)}">📞 Tawagan si ${esc(first(b.cust_name))} · <b>${esc(n)}</b></a>` : '' };
 async function cphLoad(act) {

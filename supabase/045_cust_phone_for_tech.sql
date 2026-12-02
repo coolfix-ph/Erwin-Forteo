@@ -1,4 +1,4 @@
--- CoolFix 044: makikita ng technician ang contact number ng customer na nag-book sa kanya.
+-- CoolFix 045: makikita ng technician ang contact number ng customer na nag-book sa kanya.
 -- Ang technician lang ng booking ang makakakita, at habang aktibo lang ang booking
 -- (Bago, Tinanggap, Papunta na, Dumating na). Pagka-Natapos, Kinansela o Tinanggihan, nakatago na ulit.
 -- Nakatago pa rin ang phone sa profiles table; dito lang ito makukuha. Ligtas patakbuhin ulit.

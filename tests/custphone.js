@@ -1,4 +1,4 @@
-// Test: makikita ng technician ang contact number ng customer na nag-book sa kanya (044).
+// Test: makikita ng technician ang contact number ng customer na nag-book sa kanya (045).
 
 // Patakbuhin: node tests/custphone.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
