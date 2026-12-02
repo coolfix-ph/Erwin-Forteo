@@ -56,7 +56,9 @@ const SOON0 = ['Civil works', 'TV repair', 'Computer repair', 'Water heater', 'C
   const AR = C('Aircon repair'); AR.g = AR.g.filter(g => g[0] != 'Reprocess / refrigerant charging').concat([
     ['Re-process · Window type (non-inverter at inverter)', [['Re-process Window 0.5 HP', 4500], ['Re-process Window 1.0 HP', 4500], ['Re-process Window 1.5 HP', 4500], ['Re-process Window 2.0 HP', 5000], ['Re-process Window 2.5 HP', 5500]]],
     ['Re-process · Split type', [['Re-process Split 1.0 HP', 5500], ['Re-process Split 1.5 HP', 5500], ['Re-process Split 2.0 HP', 6000], ['Re-process Split 2.5 HP', 6500]]],
-    ['Re-process · Floor standing at cassette', [['Re-process Floor Standing', 10500], ['Re-process Ceiling Cassette', 10500]]]]);
+    ['Re-process · Floor standing at cassette', [['Re-process Floor Standing', 10500], ['Re-process Ceiling Cassette', 10500]]],
+    // 043: freon charging. Ang "kg" = aktwal na kilo ang ilalagay ng technician (pwedeng may decimal).
+    ['Freon charging (walang warranty)', [['Freon charging 1-1.5 HP', 1500], ['Freon charging 2 HP pataas, bawat kilo', 1000, 'kg']]]]);
   C('Washing machine').g = [['Check-up', [['Check-up / diagnosis', 800]]],
     ['Cleaning', [['General cleaning: front load', 2500], ['General cleaning: top load', 4500], ['Deep cleaning: top load automatic', 2500], ['Deep cleaning: front load automatic', 3500]]],
     ['Repair at parts', [['Hindi umiikot / hindi nag-spin', 1500], ['Drain pump repair o replacement', 1500], ['Belt replacement', 900], ['Water inlet valve replacement', 1500], ['Timer / control board repair', 2000], ['Motor replacement', 2000], ['Bearing replacement (front load)', 7500], ['Leak repair', 4500], ['System reprocess (kasama na ang materials)', 5000]]],
