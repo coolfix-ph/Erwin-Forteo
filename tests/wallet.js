@@ -59,9 +59,9 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const bk = await p.evaluate(() => __DB.bookings[0]);
   ok(bk.items && bk.items.cart[0].n == "Split 1.5 HP" && !("cust_phone" in bk && bk.cust_phone), "booking sends items for server pricing and no customer phone");
 
-  // 5) Technician: walang numero ng customer, magpadala ng quote
+  // 5) Technician: makikita ang numero ng customer na nag-book (044), magpadala ng quote
   await login("rodel");
-  ok(!(await p.textContent("#auth")).includes("09181234567"), "technician cannot see the customer's phone");
+  ok((await p.textContent("#auth")).includes("09181234567"), "booked technician sees the customer's phone");
   for (const s of ["Papunta na", "Dumating na"]) { await p.click(`[data-s="${s}"]`); await p.waitForTimeout(300); if (await p.isVisible("#tmx")) { await p.click("#tmx"); await p.waitForTimeout(200) } }
   await p.click(".qf summary"); await p.fill(`#qa-${bk.id}`, "800"); await p.fill(`#qn-${bk.id}`, "Bagong capacitor at labor"); await p.click(`[data-q="${bk.id}"]`); await p.waitForTimeout(300);
   ok(await p.evaluate(() => __DB.bookings[0].q_status) == "hinihintay", "technician sends a quote");

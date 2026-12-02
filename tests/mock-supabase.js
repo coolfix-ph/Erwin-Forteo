@@ -49,6 +49,7 @@ const RPC={quote_ask:a=>{const me=DB.profiles.find(x=>x.id==uid),t=DB.profiles.f
  quote_answer:a=>{const q=qr(a.qid);if(!q||q.customer_id!=uid)throw 'Hindi mo request ito';if(!qopen(q))throw 'Sarado na ang request na ito';if(a.ok)throw 'I-book ang quotation para tanggapin ito';q.status=q.status=='hinihintay'?'kinansela':'tinanggihan';emit('quote_requests','UPDATE',q)},
  tech_reviews:a=>DB.bookings.filter(b=>b.tech_id==a.t&&b.rating).map(b=>{const p=DB.profiles.find(x=>x.id==b.customer_id)||{};const w=(p.name||'Customer').trim().split(/\s+/);return{rating:b.rating,review:b.review||'',rated_at:b.rated_at||b.updated_at,who:w[0]+(w[1]?' '+w[1][0]+'.':'')}}),
  avatars_of:a=>DB.profiles.filter(p=>a.ids.includes(p.id)&&p.avatar).map(p=>({id:p.id,avatar:p.avatar})),
+ tech_job_phones:()=>DB.bookings.filter(b=>b.tech_id==uid&&ACT.includes(b.status)).map(b=>({booking_id:b.id,phone:(DB.profiles.find(x=>x.id==b.customer_id)||{}).phone||''})).filter(r=>r.phone),
  my_profile:()=>{const p=DB.profiles.find(x=>x.id==uid);return p?{...p}:null},
  admin_profiles:()=>DB.profiles.map(x=>({...x})),
  admin_set_tech_password:({t,pw})=>{const me=DB.profiles.find(x=>x.id==uid);if(!me||me.role!='admin')throw 'Admin lang ang pwedeng magpalit ng password';const p=DB.profiles.find(x=>x.id==t);if(!p)throw 'Wala nang ganitong account';if(p.role!='technician')throw 'Technician lang ang mapapalitan ng password dito';if(!pw||pw.length<8)throw 'Hindi bababa sa 8 character ang password';const u=users.find(x=>x.id==t);u.password=pw;delete u.unconfirmed},
