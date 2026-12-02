@@ -783,9 +783,9 @@ async function enter() {
   subscribe(); techPoll(); document.body.classList.toggle('adm', u.role == 'admin'); document.documentElement.style.background = u.role == 'admin' ? '#091233' : '';
   TAB = u.role == "customer" ? "find" : u.role == "admin" ? "ov" : u.role == "company" ? "co" : "dash"; CUR = null;
   if (u.role == "customer") {
-    await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits()]); const rn = await autoRef(); show(); initGM(); if (rn) alertNote2(rn);
+    await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits()]); const rn = await autoRef(); show(); initGM(); addrPin(); if (rn) alertNote2(rn);
     getLoc().then(p => { if (p) { C = p; CK = true; custPing(); TECHS.forEach(place); if (VIEW == "home") home(); if (GL) mapMe() } });
-  } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts()]); show() }
+  } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts()]); show(); admPins() }
   else if (u.role == "company") { await Promise.all([loadCo(), loadSR()]); show() }
   else { await Promise.all([loadWallet(), loadSR(), loadCerts(), loadReports(), loadEdits()]); syncWatch(); { const k = techPending(); if (k) nag(k) } if (PMRET) TAB = 'wl'; show(); if (PMRET) { const r = PMRET; PMRET = ''; A.firstElementChild.insertAdjacentHTML('afterbegin', r == 'ok' ? `<p class="note">Salamat! Papasok ang credits sa wallet mo sa loob ng ilang segundo, kapag nakumpirma na ng PayMongo ang bayad.</p>` : `<p class="note">Hindi natuloy ang bayad. Walang nabawas sa iyo. Pwede mong subukan ulit.</p>`) } }
   deepLink();
@@ -2845,9 +2845,9 @@ function bindDocs(root) {
 const NC = { pts: [], at: 0, busy: false };
 const ncMe = () => USER && USER.lat != null ? { lat: USER.lat, lng: USER.lng } : lastPos;
 const ncN = () => NC.pts.reduce((t, p) => t + (p.n || 0), 0);
-const NKM = 15;
-const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer na malapit sa iyo.' : ncN() ? `${ncN()} customer malapit sa iyo (${NKM} km).` : `Wala pang customer na may lokasyon malapit sa iyo (${NKM} km). Lalabas sila dito pagbukas nila ng CoolFix app.`;
-const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Mga customer na nakabukas na ng CoolFix app, sa loob ng ${NKM} km. Ang pin ay nasa lugar nila (mga 100 m ang layo), walang pangalan o address para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><div id="ncslot"></div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><img src="img/cust-pin.png" alt="" width="14" height="17">Customer</span></div></section>`;
+const NKM = 25;
+const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer na malapit sa iyo.' : ncN() ? `${ncN()} customer malapit sa iyo (${NKM} km).` : `Wala pang customer malapit sa iyo (${NKM} km). Lalabas dito ang bawat bagong customer pagka-register nila.`;
+const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Lahat ng customer na may CoolFix account, sa loob ng ${NKM} km. Ang pin ay nasa lugar nila (mga 100 m ang layo, mula sa GPS o address nila), walang pangalan o address para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><div id="ncslot"></div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><img src="img/cust-pin.png" alt="" width="14" height="17">Customer</span></div></section>`;
 async function nearLoad(force) {
   const me = ncMe(); if (!me || NC.busy || (!force && Date.now() - NC.at < 60e3)) return;
   NC.busy = true; const { data, error } = await sb.rpc('near_customers', { la: me.lat, ln: me.lng, km: NKM }); NC.busy = false;
@@ -2889,6 +2889,15 @@ function ncDraw() {
   }
 }
 setInterval(() => { if (USER && USER.role == 'technician' && VIEW == 'dash' && !document.hidden) nearLoad() }, 60e3);
+// Address → tinatayang lokasyon (Google Geocoder sa browser).
+async function geoAddr(a) { if (!a || !GM || !await loadGM() || GMBAD) return null; try { const { Geocoder } = await google.maps.importLibrary('geocoding'); const { results } = await new Geocoder().geocode({ address: a, region: 'ph', componentRestrictions: { country: 'PH' } }); const l = results[0]?.geometry.location; return l ? { lat: l.lat(), lng: l.lng() } : null } catch (e) { return null } }
+// Customer: kapag bagong account o wala pang lokasyon, gawing pin ang address (hindi papalitan ang GPS).
+async function addrPin() { const u = USER; if (!u || u.role != 'customer' || !u.addr || localStorage.getItem('cf_ap_' + u.id)) return; const p = await geoAddr(u.addr); if (!p || USER != u) return; const { error } = await sb.rpc('cust_addr_pin', { la: p.lat, ln: p.lng }); if (!error) localStorage.setItem('cf_ap_' + u.id, '1') }
+// Admin: i-pin ang address ng mga customer na wala pang lokasyon (para sa mapa ng technician).
+async function admPins() {
+  const { data, error } = await sb.rpc('admin_unpinned'); if (error || !data || !data.length) return;
+  for (const r of data) { const id = typeof r == 'string' ? r : r.admin_unpinned, u = PROFILES.find(p => p.id == id); if (USER?.role != 'admin') return; if (!u || !u.addr) continue; const p = await geoAddr(u.addr); if (p) await sb.rpc('admin_cust_pin', { u: id, la: p.lat, ln: p.lng }); await new Promise(z => setTimeout(z, 250)) }
+}
 // Customer: ipaalam ang tinatayang lokasyon habang bukas ang app (para sa mapa ng technician).
 let PINGAT = 0;
 function custPing() { if (!USER || USER.role != 'customer' || !CK || Date.now() - PINGAT < 240e3) return; PINGAT = Date.now(); sb.rpc('cust_ping', { la: C.lat, ln: C.lng }).then(() => { }, () => { }) }
