@@ -47,9 +47,11 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => { __DB.profiles[0].doc_status = "sinusuri" }); await p.click("#lo"); await p.fill("#f_e", "maria@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(400);
   ok((await p.textContent("#auth")).includes("naghihintay ng pag-apruba"), "admin overview shows pending documents");
   await p.click("#gotc"); await p.waitForTimeout(400);
-  ok(await p.locator(".card.rq .dv img").count() == 2, "Requirements tab shows the valid ID and NC II");
+  ok(await p.locator(".card.rq .dv img").count() == 0 && await p.locator(".card.rq .dvb").count() == 2, "Requirements tab lists the valid ID and NC II without downloading them");
+  while (await p.locator(".card.rq .dvb").count()) { await p.locator(".card.rq .dvb").first().click(); await p.waitForTimeout(100) }
+  ok(await p.locator(".card.rq .dv img").count() == 2, "pressing Tingnan shows the valid ID and NC II");
   await p.click("[data-rv]"); await p.waitForTimeout(300);
-  ok(await p.locator(".dv img").count() == 2, "admin can open the technician's requirements");
+  ok(await p.locator(".dv img").count() == 2, "admin can open the technician's requirements (already opened, no new download)");
   await p.click("#dno"); ok((await p.textContent("#dre")).includes("bakit"), "rejecting needs a reason");
   await p.fill("#dn", "Malabo ang litrato"); await p.click("#dno"); await p.waitForTimeout(200);
   ok(await p.evaluate(() => __DB.profiles[0].doc_status) == "tinanggihan", "admin can reject documents");

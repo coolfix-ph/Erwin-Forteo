@@ -107,10 +107,13 @@ async function uploadDocs(ct, files) {
   for (const k of docKeys(ct)) {
     const f = files[k];
     if (!f) { if (old[k] && (k == 'vid' || USER.cert_type == ct)) docs[k] = old[k]; continue }
-    const ext = ((f.name || '').split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin', path = `${USER.id}/${k}-${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from('tech-docs').upload(path, f, { upsert: true, contentType: f.type });
+    // Litrato: pinapaliit muna (1600 px, JPG) para mas mabilis at mas mura i-download ng admin. PDF: as is.
+    let blob = f, type = f.type, ext = ((f.name || '').split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+    if (/^image\//.test(f.type || '')) { try { blob = await shrink(f, 1600, false); type = 'image/jpeg'; ext = 'jpg' } catch (e) { blob = f; type = f.type } }
+    const path = `${USER.id}/${k}-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from('tech-docs').upload(path, blob, { upsert: true, contentType: type, cacheControl: '31536000' });
     if (error) return 'Hindi na-upload ang ' + DOCS[k] + ': ' + error.message;
-    docs[k] = { path, name: f.name || k, type: f.type, at: new Date().toISOString() };
+    docs[k] = { path, name: f.name || k, type, at: new Date().toISOString() };
   }
   const { data, error } = await sb.from('profiles').update({ cert_type: ct, docs, doc_status: 'sinusuri' }).eq('id', USER.id).select(PUB).single();
   if (error) return 'Hindi na-save ang dokumento: ' + error.message;
@@ -561,7 +564,7 @@ async function loadProfiles() { const { data } = await sb.rpc("admin_profiles");
 let INST = [];
 async function loadInstalls() { const { data } = await sb.from("app_installs").select("device,platform,via,created_at").order("created_at", { ascending: true }).limit(10000); INST = data || [] }
 
-// Bantay kung sakaling hindi dumating ang realtime: i-reload ang mga online na technician kada 30 segundo at pagbalik sa app.
+// Bantay kung sakaling hindi dumating ang realtime: i-reload ang mga online na technician kada 60 segundo at pagbalik sa app.
 let pollT = null;
 async function reTechs() {
   if (!USER || USER.role != 'customer' || document.hidden) return;
@@ -572,7 +575,7 @@ async function reTechs() {
   nearCheck();
   if (TECHS.map(t => t.id + (t.online ? 1 : 0) + ':' + t.lat).sort().join() != before && VIEW == "home") home();
 }
-function techPoll() { clearInterval(pollT); if (USER.role == 'customer') pollT = setInterval(reTechs, 30000) }
+function techPoll() { clearInterval(pollT); if (USER.role == 'customer') pollT = setInterval(reTechs, 60000) }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) reTechs() });
 function subscribe() {
   if (channel) sb.removeChannel(channel);
@@ -1953,15 +1956,25 @@ function admWl() {
     WREQ = $('wreq').checked; PMON = $('pmon').checked; WMIN = mn; TMIN = tn; setRate(pc); WDAYS = dy; WCLEAN = dc; WREPAIR = dr; PMOFEE = pf; TOPUP = ti; admWl(); const e2 = $('wse'); e2.className = 'mute'; e2.textContent = 'Na-save na.';
   };
 }
-// Mga requirement: litrato o PDF ng bawat dokumento, gamit ang pansamantalang link (10 minuto).
-const docTile = (u, k) => { const d = u.docs && u.docs[k]; return `<div class='dc ${d ? '' : 'miss'}'><b>${DOCS[k]}</b><small class='mute'>${d ? esc(d.name || '') + ' · ' + dstr(d.at || Date.now()) : 'Wala pang na-upload'}</small>${d ? `<div class='dv' data-du='${esc(u.id)}' data-dk='${k}'><span class='mute'>Naglo-load…</span></div>` : ''}</div>` };
+// Mga requirement: litrato o PDF ng bawat dokumento, gamit ang pansamantalang link (1 oras).
+// Para makatipid sa bandwidth ng Supabase: HINDI na awtomatikong dina-download ang lahat ng litrato.
+// Pipindutin muna ng admin ang "Tingnan" sa dokumentong gusto niyang makita. Iisang link bawat file
+// sa loob ng isang oras, kaya galing na sa cache ng browser kapag binuksan ulit.
+const DURL = {};
+async function docUrl(p) { const u = DURL[p]; if (u && u.exp > Date.now()) return u.url; const { data } = await sb.storage.from('tech-docs').createSignedUrl(p, 3600); if (!data) return ''; DURL[p] = { url: data.signedUrl, exp: Date.now() + 3300e3 }; return data.signedUrl }
+const docTile = (u, k) => { const d = u.docs && u.docs[k]; return `<div class='dc ${d ? '' : 'miss'}'><b>${DOCS[k]}</b><small class='mute'>${d ? esc(d.name || '') + ' · ' + dstr(d.at || Date.now()) : 'Wala pang na-upload'}</small>${d ? `<div class='dv' data-du='${esc(u.id)}' data-dk='${k}'><button class='chip dvb' type='button'>${/^image\//.test(d.type || '') ? 'Tingnan ang litrato' : 'Buksan ang PDF'}</button></div>` : ''}</div>` };
+async function showTile(el) {
+  const u = PROFILES.find(p => p.id == el.dataset.du), d = u && u.docs && u.docs[el.dataset.dk]; if (!d) return;
+  el.innerHTML = `<span class='mute'>Naglo-load…</span>`;
+  const url = await docUrl(d.path), k = el.dataset.dk; if (!el.isConnected) return;
+  el.innerHTML = url ? `${/^image\//.test(d.type) ? `<a href='${esc(url)}' target='_blank' rel='noopener'><img src='${esc(url)}' alt='${DOCS[k]} ni ${esc(u.name)}'></a>` : `<a class='pdf' href='${esc(url)}' target='_blank' rel='noopener'>PDF</a>`}<a class='chip' href='${esc(url)}' target='_blank' rel='noopener'>Buksan ang buong file</a>` : `<span class='err'>Hindi mabuksan ang file.</span>`;
+}
 async function fillTiles(view) {
   for (const el of [...A.querySelectorAll('[data-du]')]) {
     const u = PROFILES.find(p => p.id == el.dataset.du), d = u && u.docs && u.docs[el.dataset.dk]; if (!d) continue;
-    const { data } = await sb.storage.from('tech-docs').createSignedUrl(d.path, 600);
-    if (VIEW != view || !el.isConnected) return;
-    const url = data && data.signedUrl, k = el.dataset.dk;
-    el.innerHTML = url ? `${/^image\//.test(d.type) ? `<a href='${esc(url)}' target='_blank' rel='noopener'><img src='${esc(url)}' alt='${DOCS[k]} ni ${esc(u.name)}'></a>` : `<a class='pdf' href='${esc(url)}' target='_blank' rel='noopener'>PDF</a>`}<a class='chip' href='${esc(url)}' target='_blank' rel='noopener'>Buksan ang buong file</a>` : `<span class='err'>Hindi mabuksan ang file.</span>`;
+    // Kung nabuksan na ito kanina (may link pa sa cache), ipakita agad: walang bagong download.
+    if (DURL[d.path] && DURL[d.path].exp > Date.now()) { showTile(el); continue }
+    const b = el.querySelector('.dvb'); if (b) b.onclick = () => showTile(el);
   }
 }
 let RQF = 'sinusuri';
