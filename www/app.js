@@ -793,7 +793,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); SAVED = []; EDITS = []; EDT = null; nearClose(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); SAVED = []; EDITS = []; EDT = null; ncKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 const rk = () => USER.role == 'customer' ? 'c' : 't';
@@ -885,6 +885,7 @@ function tabsBar() {
   nb.querySelectorAll('button').forEach(b => b.onclick = () => { TAB = b.dataset.t; CUR = null; if (TAB == 'find') TRACK = null; show() });
 }
 function show() {
+  ncPark();
   const c = USER.role == 'customer', ad = USER.role == 'admin';
   tabsBar();
   const mapTab = c && TAB == 'find';
@@ -1492,7 +1493,7 @@ function techDash() {
   });
   A.querySelectorAll("[data-s]").forEach(b => b.onclick = async () => { b.disabled = true; const r = await setStatus(+b.dataset.b, b.dataset.s); if (r) { $("de").textContent = r; b.disabled = false } else if (b.dataset.s == 'Papunta na') { const j = TX.find(x => x.id == +b.dataset.b); if (j) techMap(j) } });
   bindAcct(); bindTechClean(A); bindVoice(A, () => { const y = scrollY; techDash(); scrollTo(0, y) });
-  bindEdit(A, () => { const y = scrollY; techDash(); scrollTo(0, y) }); bindDocs(A); nearLoad(); if ($('ncopen')) $('ncopen').onclick = nearOpen; if ($("goir")) $("goir").onclick = () => { TAB = 'cs'; show(); scrollTo(0, 0) };
+  bindEdit(A, () => { const y = scrollY; techDash(); scrollTo(0, y) }); bindDocs(A); ncInline(); nearLoad(); if ($("goir")) $("goir").onclick = () => { TAB = 'cs'; show(); scrollTo(0, 0) };
   miniMaps(); bindComm(); bindPush(); bindSR(techDash); bindQT(); reviewsInto($("myrv"), u.id, null); if ($("gopf")) $("gopf").onclick = () => { TAB = 'me'; show(); const h = A.querySelector('.pform'); if (h) h.scrollIntoView({ block: 'start' }) };
   A.querySelectorAll("[data-map]").forEach(b => b.onclick = () => { const j = TX.find(x => x.id == +b.dataset.map); if (j) techMap(j) });
   A.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const j = TX.find(x => x.id == b.dataset.c); openChatWithCustomer(j) });
@@ -2211,10 +2212,11 @@ const svgPin = (px, c, txt, ring) => { const r = px / 2, v = `<svg xmlns="http:/
 const techIcon = big => { const w = big ? 50 : 40, h = Math.round(w * 116 / 96); return { url: 'img/tech-pin.png', scaledSize: new google.maps.Size(w, h), anchor: new google.maps.Point(w / 2, h - 2) } };
 let GMBAD = false; // tinanggihan ng Google ang key (hal. ibang domain)
 window.gm_authFailure = () => { GMBAD = true; GL = false; $('gm').hidden = true; $('svg').style.display = ''; pins() };
-function loadGM() { return new Promise(r => { if (!GM) return r(false); if (window.google?.maps) return r(true); window.__gm = () => r(true); const s = document.createElement('script'); s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(CFG.mapsKey) + '&callback=__gm&loading=async'; s.onerror = () => r(false); document.head.appendChild(s) }) }
+let GMP = null; // iisang pag-load lang ng Google Maps kahit sabay-sabay ang tawag
+function loadGM() { if (GMP && !window.google?.maps) return GMP; return GMP = new Promise(r => { if (!GM) return r(false); if (window.google?.maps) return r(true); window.__gm = () => r(true); const s = document.createElement('script'); s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(CFG.mapsKey) + '&callback=__gm&loading=async'; s.onerror = () => r(false); document.head.appendChild(s) }) }
 async function initGM() {
   if (!GM) return initLM();
-  if (GL || !await loadGM()) return;
+  if (GL || !await loadGM() || GMBAD) return;
   GL = true; $('svg').style.display = 'none'; const el = $('gm'); el.hidden = false;
   gmap = new google.maps.Map(el, { center: C, zoom: 14, disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: 'greedy' });
   gme = new google.maps.Marker({ position: C, map: gmap, title: 'Ikaw', icon: svgPin(30, '#2F7FE0', '', true), zIndex: 1 });
@@ -2840,46 +2842,51 @@ function bindDocs(root) {
 
 // ---------- Mapa ng mga customer na malapit (para sa technician) ----------
 // Tinatayang lugar lang (grid na ~500 m) at bilang ng customer na bukas ang app nitong huling oras. Walang pangalan o address.
-const NC = { pts: [], at: 0, busy: false, el: null, map: null, lay: [], t: null };
+const NC = { pts: [], at: 0, busy: false };
 const ncMe = () => USER && USER.lat != null ? { lat: USER.lat, lng: USER.lng } : lastPos;
 const ncN = () => NC.pts.reduce((t, p) => t + (p.n || 0), 0);
-const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer na malapit sa iyo.' : ncN() ? `${ncN()} customer ang aktibo sa app malapit sa iyo ngayon (10 km).` : 'Wala pang aktibong customer malapit sa iyo ngayon. Nag-a-update ito kada minuto.';
-const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Mga customer na bukas ang CoolFix app nitong huling oras, sa loob ng 10 km. Tinatayang lugar lang ang makikita (walang pangalan o eksaktong address) para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><button class="btn alt mapb" id="ncopen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg> Buksan ang mapa ng mga customer</button></section>`;
+const NKM = 15;
+const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer na malapit sa iyo.' : ncN() ? `${ncN()} customer malapit sa iyo (${NKM} km).` : `Wala pang customer na may lokasyon malapit sa iyo (${NKM} km). Lalabas sila dito pagbukas nila ng CoolFix app.`;
+const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Mga customer na nakabukas na ng CoolFix app, sa loob ng ${NKM} km. Ang pin ay nasa lugar nila (mga 100 m ang layo), walang pangalan o address para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><div id="ncslot"></div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><img src="img/cust-pin.png" alt="" width="14" height="17">Customer</span></div></section>`;
 async function nearLoad(force) {
   const me = ncMe(); if (!me || NC.busy || (!force && Date.now() - NC.at < 60e3)) return;
-  NC.busy = true; const { data, error } = await sb.rpc('near_customers', { la: me.lat, ln: me.lng, km: 10 }); NC.busy = false;
+  NC.busy = true; const { data, error } = await sb.rpc('near_customers', { la: me.lat, ln: me.lng, km: NKM }); NC.busy = false;
   if (!error) { NC.pts = data || []; NC.at = Date.now() }
-  const s = $('ncs'); if (s) s.textContent = ncTxt();
+  const s = $('ncs'); if (s) s.textContent = ncTxt(); ncDraw();
 }
-function nearClose() { if (!NC.el) return; clearInterval(NC.t); NC.el.remove(); Object.assign(NC, { el: null, map: null, lay: [], t: null }); document.body.style.overflow = '' }
-async function nearOpen() {
-  nearClose();
-  const el = document.createElement('div'); el.className = 'tmap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Mapa ng mga customer na malapit');
-  el.innerHTML = `<div class="tm-h"><button class="chip" id="ncx">‹ Bumalik</button><div class="nt"><b>Mga customer na malapit sa iyo</b><small>Tinatayang lugar lang, walang pangalan o address</small></div></div><div id="ncm" class="tm-m"></div>
-  <div class="tm-f"><div class="tm-s" id="ncst" role="status">Kinukuha…</div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><i></i>Customer na aktibo (bilog = tinatayang lugar)</span></div></div>`;
-  document.body.appendChild(el); document.body.style.overflow = 'hidden'; NC.el = el;
-  $('ncx').onclick = nearClose;
-  const live = () => NC.el == el;
-  const draw = async force => {
-    await nearLoad(force); if (!live()) return;
-    const me = ncMe(); $('ncst').textContent = ncTxt(); if (!me) return;
-    if (NC.map && NC.map.gm) {
-      NC.lay.forEach(x => x.setMap(null)); NC.lay = []; const bb = new google.maps.LatLngBounds(); bb.extend(me);
-      NC.lay.push(new google.maps.Marker({ position: me, map: NC.map, title: 'Ikaw', icon: svgPin(28, '#2F7FE0', '', true), zIndex: 3 }));
-      NC.pts.forEach(p => { const c = { lat: p.lat, lng: p.lng }; bb.extend(c); NC.lay.push(new google.maps.Circle({ center: c, radius: 300, map: NC.map, strokeColor: '#D93636', strokeOpacity: .6, strokeWeight: 1, fillColor: '#D93636', fillOpacity: .22, clickable: false })); NC.lay.push(new google.maps.Marker({ position: c, map: NC.map, title: p.n + ' customer', icon: svgPin(26, '#D93636', String(p.n)), zIndex: 2 })) });
-      if (NC.pts.length) NC.map.fitBounds(bb, 50); else { NC.map.setCenter(me); NC.map.setZoom(14) }
-    } else if (NC.map) {
-      NC.map.invalidateSize(); NC.lay.forEach(x => x.remove()); NC.lay = []; const pts = [[me.lat, me.lng]];
-      NC.lay.push(window.L.marker(me, { icon: window.L.divIcon({ className: 'lme', iconSize: [18, 18] }), interactive: false, title: 'Ikaw' }).addTo(NC.map));
-      NC.pts.forEach(p => { pts.push([p.lat, p.lng]); NC.lay.push(window.L.circle([p.lat, p.lng], { radius: 300, color: '#D93636', weight: 1, fillOpacity: .22 }).addTo(NC.map)); NC.lay.push(window.L.marker([p.lat, p.lng], { icon: ldot(String(p.n), 26), title: p.n + ' customer' }).addTo(NC.map)) });
-      if (pts.length > 1) NC.map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); else NC.map.setView(me, 14);
-    } else $('ncm').innerHTML = NC.pts.length ? `<ul class="nclist">${NC.pts.map(p => `<li>${p.n} customer · mga ${hv(me, p).toFixed(1)} km ang layo</li>`).join('')}</ul>` : '';
-  };
-  const c = ncMe() || C;
-  if (GM && await loadGM() && !GMBAD) { if (!live()) return; NC.map = new google.maps.Map($('ncm'), { center: c, zoom: 13, disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: 'greedy' }); NC.map.gm = true }
-  else if (window.L) { if (!live()) return; NC.map = osm($('ncm'), 13) }
-  if (!live()) return;
-  await draw(true); NC.t = setInterval(() => { if (live() && !document.hidden) draw() }, 60e3);
+// Mapang laging nakikita sa dashboard. Iisang map lang ang ginagawa at inililipat sa bawat render (para hindi paulit-ulit ang map load).
+const NI = { el: null, map: null, gm: false, lay: [], fit: false, busy: false };
+function ncInline() {
+  const slot = $('ncslot'); if (!slot) return;
+  if (!NI.el) { NI.el = document.createElement('div'); NI.el.className = 'ncim'; NI.el.setAttribute('role', 'region'); NI.el.setAttribute('aria-label', 'Mapa ng mga customer na malapit sa iyo') }
+  slot.appendChild(NI.el);
+  if (!NI.map) ncInit(); else { if (!NI.gm) NI.map.invalidateSize(); ncDraw() }
+}
+async function ncInit() {
+  if (NI.busy) return; NI.busy = true; const el = NI.el, c = ncMe() || C;
+  if (GM && await loadGM() && !GMBAD) { if (NI.el != el || !el.isConnected) { NI.busy = false; return } NI.map = new google.maps.Map(el, { center: c, zoom: 13, disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: 'cooperative' }); NI.gm = true }
+  else if (window.L) { if (!el.isConnected) { NI.busy = false; return } NI.map = osm(el, 13); NI.gm = false }
+  NI.busy = false; ncDraw();
+}
+// Laging nasa DOM ang map node (nakatago kapag wala sa dashboard) para hindi magka-error ang Google Maps.
+function ncPark() { if (!NI.el || (NI.el.parentNode && NI.el.parentNode.id == 'ncpark')) return; let k = $('ncpark'); if (!k) { k = document.createElement('div'); k.id = 'ncpark'; k.setAttribute('aria-hidden', 'true'); k.style.cssText = 'position:fixed;left:-9999px;top:0;width:320px;height:340px;visibility:hidden'; document.body.appendChild(k) } k.appendChild(NI.el) }
+function ncKill() { NI.lay.forEach(x => NI.gm ? x.setMap(null) : x.remove()); NI.lay = []; NI.fit = false; ncPark() }
+const ncLbl = p => (p.n > 1 ? p.n + ' customer' : 'Customer') + (p.mins != null && p.mins < 60 ? ' · aktibo ngayon' : p.mins != null ? ' · huling nakita ' + (p.mins < 1440 ? Math.round(p.mins / 60) + ' oras' : Math.round(p.mins / 1440) + ' araw') + ' na ang nakalipas' : '');
+function ncDraw() {
+  if (!NI.map) return; const me = ncMe();
+  NI.lay.forEach(x => NI.gm ? x.setMap(null) : x.remove()); NI.lay = [];
+  if (!me) return;
+  if (NI.gm) {
+    const bb = new google.maps.LatLngBounds(), ic = { url: 'img/cust-pin.png', scaledSize: new google.maps.Size(34, 41), anchor: new google.maps.Point(17, 40) };
+    bb.extend(me); NI.lay.push(new google.maps.Marker({ position: me, map: NI.map, title: 'Ikaw', icon: svgPin(28, '#2F7FE0', '', true), zIndex: 3 }));
+    NC.pts.forEach(p => { const c = { lat: p.lat, lng: p.lng }; bb.extend(c); NI.lay.push(new google.maps.Marker({ position: c, map: NI.map, title: ncLbl(p), icon: ic, zIndex: 2 })) });
+    if (!NI.fit) { if (NC.pts.length) NI.map.fitBounds(bb, 60); else { NI.map.setCenter(me); NI.map.setZoom(14) } NI.fit = NC.at > 0 }
+  } else {
+    const ic = window.L.icon({ iconUrl: 'img/cust-pin.png', iconSize: [34, 41], iconAnchor: [17, 40] }), pts = [[me.lat, me.lng]];
+    NI.lay.push(window.L.marker(me, { icon: window.L.divIcon({ className: 'lme', iconSize: [18, 18] }), interactive: false, title: 'Ikaw' }).addTo(NI.map));
+    NC.pts.forEach(p => { pts.push([p.lat, p.lng]); NI.lay.push(window.L.marker([p.lat, p.lng], { icon: ic, title: ncLbl(p), alt: ncLbl(p) }).addTo(NI.map)) });
+    if (!NI.fit) { if (pts.length > 1) NI.map.fitBounds(pts, { padding: [50, 50], maxZoom: 15 }); else NI.map.setView(me, 14); NI.fit = NC.at > 0 }
+  }
 }
 setInterval(() => { if (USER && USER.role == 'technician' && VIEW == 'dash' && !document.hidden) nearLoad() }, 60e3);
 // Customer: ipaalam ang tinatayang lokasyon habang bukas ang app (para sa mapa ng technician).

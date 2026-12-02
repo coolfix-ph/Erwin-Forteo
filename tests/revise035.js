@@ -97,11 +97,14 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const nb = await p.textContent("#ncbox");
   ok(nb.includes("4 customer") || nb.includes("3 customer"), "dashboard counts active customers nearby");
   await p.evaluate(() => scrollTo(0, 0)); await shot("map-0-tech-top", false);
-  await p.click("#ncopen"); await p.waitForTimeout(800);
-  ok(await p.isVisible(".tmap") && (await p.textContent(".tmap")).includes("Tinatayang lugar"), "map of nearby customers opens");
-  ok(!(await p.textContent(".tmap")).includes("Maria"), "map shows no customer names");
-  await shot("map-1-tech-near-customers", false);
-  await p.click("#ncx"); await p.waitForTimeout(200);
+  await p.waitForTimeout(1500);
+  ok(await p.isVisible("#ncslot .ncim"), "map of nearby customers is always visible on the dashboard");
+  const pins = await p.evaluate(() => NI.lay.length);
+  ok(pins >= 3, "map shows my pin plus customer pins (" + pins + ")");
+  ok(!(await p.textContent("#ncbox")).includes("Maria"), "map shows no customer names");
+  await p.evaluate(() => $("ncbox").scrollIntoView({ block: "start" })); await shot("map-2-inline", false);
+  await p.click('[data-t="wl"]'); await p.waitForTimeout(300); await p.click('[data-t="dash"]'); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => document.querySelectorAll(".ncim").length == 1 && !!$("ncslot").querySelector(".ncim")), "the same map moves back after re-render");
   await p.click('#job-950 [data-s="Natapos"]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => __DB.bookings.find(x => x.id == 950).status == "Natapos"), "technician finishes the job with the updated price");
 
