@@ -2182,11 +2182,13 @@ function admSv() {
   EC = Math.max(0, Math.min(EC, ED.c.length - 1)); const c = ED.c[EC], E = x => esc(String(x ?? ''));
   const num = (d, v) => `<input type="number" min="0" inputmode="numeric" data-${d} value="${v == null ? '' : v}">`;
   A.innerHTML = `<div class='panel au wide'><h2>Mga serbisyo at presyo</h2><p class='mute' style='margin:0'>I-edit ang presyo at serbisyo, o magdagdag ng bago. Pindutin ang I-save sa ibaba para lumabas ito sa customer.</p>
+ <h3 style='margin:16px 0 2px'>Bukas na serbisyo sa customer</h3><p class='mute' style='margin:0;font-size:13px'>I-tap para i-on o i-off. <b>ON</b>: makikita at mabu-book ng customer. <b>OFF</b>: "Soon to open" (lalabas pero hindi mapipili). Nase-save agad.</p>
+ <div class='svtg'>${ED.c.map((x, i) => `<button type='button' class='olbar svt${x.off ? '' : ' on'}' role='switch' aria-checked='${!x.off}' data-svt='${i}'><span class='nt'><b>${E(x.t || 'Walang pangalan')}</b><small>${x.off ? 'OFF · Soon to open' : 'ON · bukas sa customer'}</small></span><span class='sw' aria-hidden='true'><i></i></span></button>`).join('')}</div><p class='mute' id='svte' role='status' style='font-size:13px;margin:4px 0 0'></p>
+ <h3 style='margin:22px 0 0'>I-edit ang presyo</h3>
  <div class='chips' style='margin-top:12px'>${ED.c.map((x, i) => `<button class='chip' aria-pressed='${i == EC}' data-ec='${i}'>${E(x.t || 'Walang pangalan')}</button>`).join('')}<button class='chip' id='acat'>+ Bagong kategorya</button></div>
  <label>Pangalan ng kategorya<input data-f='t' value='${E(c.t)}'></label>
  <label>Maikling paglalarawan<input data-f='d' value='${E(c.d)}'></label>
  <label>Paalala sa customer<input data-f='n' value='${E(c.n)}'></label>
- <label class='ck'><input type='checkbox' id='coff' ${c.off ? 'checked' : ''}> <span><b>Soon to open</b> · naka-off muna sa customer (lalabas pero hindi mapipili) hangga't wala pang technician</span></label>
  <p class='mute' style='font-size:13px;margin:10px 0 0'>I-tsek ang <b>NC II lang</b> sa mga serbisyong NC II certified na technician lang ang pwedeng tumanggap (installation at major repair).</p><label>Technician na pwedeng kumuha<select data-f='m'>${SERVICES.slice(1).map(s => `<option ${(c.m || c.k) == s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
  ${c.g.map((g, gi) => `<div class='ged'><div class='grow'><input data-gn='${gi}' value='${E(g[0])}' aria-label='Pangalan ng group'><button class='chip' data-dg='${gi}'>Alisin ang group</button></div><div class='irow mute' style='margin:8px 0 0;font-size:12px'><span style='flex:3 1 160px'>Serbisyo</span><span style='flex:1 1 90px'>Presyo (₱)</span><span style='width:44px'></span></div>${g[1].map((x, xi) => `<div class='irow'><input data-i='${gi}:${xi}:0' value='${E(x[0])}' aria-label='Serbisyo'>${num(`i='${gi}:${xi}:1'`, x[1])}<label class='ck nck' title='NC II holder lang ang pwedeng tumanggap'><input type='checkbox' data-nc='${E(x[0])}' ${ED.n.includes(x[0]) ? 'checked' : ''}> NC II lang</label><button class='chip' data-dx='${gi}:${xi}' aria-label='Alisin ang serbisyo'>✕</button></div>`).join('')}<button class='chip' data-ax='${gi}'>+ Dagdag na serbisyo</button></div>`).join('')}
  <button class='btn alt' id='ag'>+ Dagdag na group</button><button class='btn alt' id='dcat'>Alisin ang kategoryang ito</button>
@@ -2196,7 +2198,16 @@ function admSv() {
  <p class='err' id='se' role='alert'></p><button class='btn' id='ss'>I-save</button><button class='btn alt' id='sr'>Ibalik sa default</button></div>`;
   const q = s => A.querySelectorAll(s), re = () => admSv();
   q('[data-f]').forEach(i => i.oninput = i.onchange = () => { c[i.dataset.f] = i.value; if (i.dataset.f == 't') q('[data-ec]')[EC].textContent = i.value || 'Walang pangalan' });
-  $('coff').onchange = () => { if ($('coff').checked) c.off = true; else delete c.off };
+  // On/off ng serbisyo: naka-save agad sa catalog (hindi na kailangang pindutin ang I-save sa ibaba).
+  q('[data-svt]').forEach(b => b.onclick = async () => {
+    const x = ED.c[+b.dataset.svt], on = !!x.off, live = CAT.find(k => k.k == x.k), e = $('svte'), sv = (o, v) => { if (v) delete o.off; else o.off = true };
+    sv(x, on); if (!live) { re(); const e2 = $('svte'); e2.className = 'mute'; e2.textContent = `Bagong kategorya pa ito. Pindutin ang I-save sa ibaba para ma-save ang ${x.t}.`; return }
+    const nc = cl(CAT); sv(nc.find(k => k.k == x.k), on);
+    b.disabled = true; const err = await saveSetting('catalog', nc); b.disabled = false;
+    if (err) { sv(x, !on); e.className = 'err'; e.textContent = 'Hindi na-save: ' + err.message; return }
+    CAT = nc; if (isSoon(cat)) cat = null; CART = CART.filter(y => !isSoon(CAT.find(k => k.k == y.c))); re();
+    const e2 = $('svte'); e2.className = 'mute'; e2.textContent = `${on ? 'Naka-ON na' : 'Naka-OFF na'} ang ${x.t}. ${on ? 'Makikita at mabu-book na ito ng customer.' : 'Soon to open na ito sa customer.'}`;
+  });
   q('[data-gn]').forEach(i => i.oninput = () => { c.g[i.dataset.gn][0] = i.value });
   q('[data-i]').forEach(i => i.oninput = () => { const [a, b, f] = i.dataset.i.split(':').map(Number); c.g[a][1][b][f] = f ? (i.value === '' ? '' : Number(i.value)) : i.value });
   q('[data-o]').forEach(i => { const h = () => { const [n, f] = i.dataset.o.split(':'), o = ED.o[n]; o[f] = f == 'a' ? i.checked : f == 'p' ? (i.value === '' ? '' : Number(i.value)) : i.value }; i.oninput = h; i.onchange = h });
