@@ -2847,11 +2847,12 @@ const NC = { pts: [], at: 0, busy: false };
 const ncMe = () => USER && USER.lat != null ? { lat: USER.lat, lng: USER.lng } : lastPos;
 const ncN = () => NC.pts.reduce((t, p) => t + (p.n || 0), 0);
 const NKM = 25;
-const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer na malapit sa iyo.' : ncN() ? `${ncN()} customer malapit sa iyo (${NKM} km).` : `Wala pang customer malapit sa iyo (${NKM} km). Lalabas dito ang bawat bagong customer pagka-register nila.`;
-const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Lahat ng customer na may CoolFix account, sa loob ng ${NKM} km. Ang pin ay nasa lugar nila (mga 100 m ang layo, mula sa GPS o address nila), walang pangalan o address para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><div id="ncslot"></div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><img src="img/cust-pin.png" alt="" width="14" height="17">Customer</span></div></section>`;
+const ncNear = () => { const me = ncMe(); return me ? NC.pts.filter(p => hv(me, p) <= NKM).reduce((t, p) => t + (p.n || 0), 0) : 0 };
+const ncTxt = () => !ncMe() ? 'Mag-Online at payagan ang location para makita ang mga customer sa mapa.' : ncN() ? `${ncN()} customer sa mapa · ${ncNear()} sa loob ng ${NKM} km mula sa iyo.` : 'Wala pang customer sa mapa. Lalabas dito ang bawat bagong customer pagka-register nila.';
+const nearBox = () => `<section class="earn" id="ncbox"><h3>Mga customer na malapit sa iyo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Lahat ng customer na may CoolFix account. I-zoom out para makita ang mas malayo. Ang pin ay nasa lugar nila (mga 100 m ang layo, mula sa GPS o address nila), walang pangalan o address para sa privacy nila.</p><p class="ncs" id="ncs" role="status">${ncTxt()}</p><div id="ncslot"></div><div class="nclg"><span><i class="me"></i>Ikaw</span><span><img src="img/cust-pin.png" alt="" width="14" height="17">Customer</span></div></section>`;
 async function nearLoad(force) {
   const me = ncMe(); if (!me || NC.busy || (!force && Date.now() - NC.at < 60e3)) return;
-  NC.busy = true; const { data, error } = await sb.rpc('near_customers', { la: me.lat, ln: me.lng, km: NKM }); NC.busy = false;
+  NC.busy = true; const { data, error } = await sb.rpc('near_customers', { la: me.lat, ln: me.lng, km: 3000 }); NC.busy = false;
   if (!error) { NC.pts = data || []; NC.at = Date.now() }
   const s = $('ncs'); if (s) s.textContent = ncTxt(); ncDraw();
 }
@@ -2878,14 +2879,16 @@ function ncDraw() {
   NI.lay.forEach(x => NI.gm ? x.setMap(null) : x.remove()); NI.lay = [];
   if (!me) return;
   if (NI.gm) {
-    const bb = new google.maps.LatLngBounds(), ic = { url: 'img/cust-pin.png', scaledSize: new google.maps.Size(34, 41), anchor: new google.maps.Point(17, 40) };
+    const bb = new google.maps.LatLngBounds(), ic = { url: 'img/cust-pin.png', scaledSize: new google.maps.Size(34, 41), anchor: new google.maps.Point(17, 40), labelOrigin: new google.maps.Point(32, 2) };
     bb.extend(me); NI.lay.push(new google.maps.Marker({ position: me, map: NI.map, title: 'Ikaw', icon: svgPin(28, '#2F7FE0', '', true), zIndex: 3 }));
-    NC.pts.forEach(p => { const c = { lat: p.lat, lng: p.lng }; bb.extend(c); NI.lay.push(new google.maps.Marker({ position: c, map: NI.map, title: ncLbl(p), icon: ic, zIndex: 2 })) });
+    const fitAll = !NC.pts.some(p => hv(me, p) <= 60);
+    NC.pts.forEach(p => { const c = { lat: p.lat, lng: p.lng }; if (fitAll || hv(me, p) <= 60) bb.extend(c); NI.lay.push(new google.maps.Marker({ position: c, map: NI.map, title: ncLbl(p), icon: ic, label: p.n > 1 ? { text: String(p.n), color: '#B42318', fontSize: '12px', fontWeight: '700' } : null, zIndex: 2 })) });
     if (!NI.fit) { if (NC.pts.length) NI.map.fitBounds(bb, 60); else { NI.map.setCenter(me); NI.map.setZoom(14) } NI.fit = NC.at > 0 }
   } else {
     const ic = window.L.icon({ iconUrl: 'img/cust-pin.png', iconSize: [34, 41], iconAnchor: [17, 40] }), pts = [[me.lat, me.lng]];
     NI.lay.push(window.L.marker(me, { icon: window.L.divIcon({ className: 'lme', iconSize: [18, 18] }), interactive: false, title: 'Ikaw' }).addTo(NI.map));
-    NC.pts.forEach(p => { pts.push([p.lat, p.lng]); NI.lay.push(window.L.marker([p.lat, p.lng], { icon: ic, title: ncLbl(p), alt: ncLbl(p) }).addTo(NI.map)) });
+    const fitAll = !NC.pts.some(p => hv(me, p) <= 60);
+    NC.pts.forEach(p => { if (fitAll || hv(me, p) <= 60) pts.push([p.lat, p.lng]); NI.lay.push(window.L.marker([p.lat, p.lng], { icon: ic, title: ncLbl(p), alt: ncLbl(p) }).addTo(NI.map)) });
     if (!NI.fit) { if (pts.length > 1) NI.map.fitBounds(pts, { padding: [50, 50], maxZoom: 15 }); else NI.map.setView(me, 14); NI.fit = NC.at > 0 }
   }
 }

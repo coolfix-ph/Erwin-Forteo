@@ -1,0 +1,20 @@
+-- 039: Ipakita ang lahat ng customer sa mapa ng technician (hindi na limitado sa 50 km).
+create or replace function public.near_customers(la double precision, ln double precision, km double precision default 10)
+returns table (lat double precision, lng double precision, n integer, mins integer)
+language plpgsql stable security definer set search_path = public as $$
+declare r double precision := least(greatest(coalesce(km, 10), 1), 3000);
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and role = 'technician') then
+    raise exception 'Technician lang ang makakakita nito';
+  end if;
+  if la is null or ln is null then return; end if;
+  return query
+    select round(p.lat::numeric, 3)::double precision, round(p.lng::numeric, 3)::double precision,
+           count(*)::integer, min(extract(epoch from now() - p.seen_at) / 60)::integer
+    from public.cust_pings p
+    where p.user_id <> auth.uid()
+      and 6371 * 2 * asin(sqrt(power(sin(radians(p.lat - la) / 2), 2)
+          + cos(radians(la)) * cos(radians(p.lat)) * power(sin(radians(p.lng - ln) / 2), 2))) <= r
+    group by 1, 2
+    limit 5000;
+end $$;
