@@ -1,4 +1,4 @@
-// Test ng customer revisions (055-057): Company "Soon to open", Facebook at mobile number sa sign-up, opsyonal na ID,
+// Test ng customer revisions (055-057): Company "Soon to open", mobile number sa sign-up, opsyonal na ID,
 // nakalimutang email, account ng customer (pagbura), paalala sa ladder, palit ng schedule, cancellation fee,
 // Service Receipt na may 8% tax, at QR ng GCash/BDO sa top-up.
 // Patakbuhin: node tests/revise055.js   (SHOTS=folder para mag-save ng screenshots)
@@ -31,20 +31,16 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // #1 #16 #20: sign-up
   await p.click("[data-m=signup]"); await p.waitForTimeout(200);
   ok(!(await p.isVisible("[data-r=company]")) && (await p.textContent(".chip.soon")).includes("Soon to open") && await p.isDisabled(".chip.soon"), "Company sign-up is off and shows Soon to open");
-  ok(await p.isVisible("#f_fb") && await p.isVisible("#f_cid"), "customer sign-up asks for Facebook (required) and Valid ID (optional)");
+  ok(!(await p.$("#f_fb")) && await p.isVisible("#f_cid"), "customer sign-up has no Facebook field; Valid ID is optional");
   await p.fill("#f_n", "Maria Reyes"); await p.fill("#f_e", "maria@test.com"); await p.fill("#f_w", "password123"); await p.fill("#f_a", "12 Mabini St, Quezon City");
   await p.click("#go"); await p.waitForTimeout(200);
   ok((await p.textContent("#er")).includes("mobile number"), "contact number is required");
-  await p.fill("#f_p", "918 123 4567"); await p.click("#go"); await p.waitForTimeout(200);
-  ok((await p.textContent("#er")).includes("Facebook"), "cannot create an account without Facebook");
-  await p.fill("#f_fb", "instagram.com/maria"); await p.click("#go"); await p.waitForTimeout(200);
-  ok((await p.textContent("#er")).includes("Mali ang Facebook link"), "a non-Facebook link is rejected");
-  await p.fill("#f_fb", "facebook.com/maria.reyes"); await p.setInputFiles("#f_cid", path.join(__dirname, "fixtures/nc2.png"));
+  await p.fill("#f_p", "918 123 4567"); await p.setInputFiles("#f_cid", path.join(__dirname, "fixtures/nc2.png"));
   await p.evaluate(() => { document.getElementById("er").textContent = ""; document.querySelector("[data-m=signup]").scrollIntoView({ block: "start" }) }); await shot("cs-1-signup", false);
   ok(await p.evaluate(async () => (await sb.auth.signUp({ email: "x@test.com", password: "password123", options: { data: { role: "company", name: "X", phone: "09170001111" } } })).error.message.includes("Soon to open")), "server also refuses Company sign-up");
   await p.click("#go"); await p.waitForTimeout(900);
   const maria = await p.evaluate(() => __DB.profiles.find(x => x.email == "maria@test.com"));
-  ok(maria && maria.phone == "09181234567" && maria.socials.facebook == "https://facebook.com/maria.reyes", "account created with contact number and Facebook");
+  ok(maria && maria.phone == "09181234567", "account created with the contact number");
   ok(maria.docs && maria.docs.cid && maria.docs.cid.path.startsWith(maria.id + "/cid-"), "optional ID uploaded on first log in");
 
   // #5: ladder sa paalala at sa booking form
@@ -99,10 +95,8 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // #7: account ng customer
   await tab("me");
   const acc = await p.textContent("#auth");
-  ok(acc.includes("Facebook at Valid ID") && acc.includes("Naka-upload na") && acc.includes("Palitan ang password") && acc.includes("Burahin ang account ko"), "customer account has Facebook, ID, change password/email and delete");
+  ok(!acc.includes("Facebook") && acc.includes("Valid ID") && acc.includes("Naka-upload na") && acc.includes("Palitan ang password") && acc.includes("Burahin ang account ko"), "customer account has ID, change password/email and delete (no Facebook)");
   await p.evaluate(() => { document.getElementById("acct").open = true; document.getElementById("cdel").open = true; document.getElementById("cacct").scrollIntoView({ block: "start" }) }); await shot("cs-3-account", false);
-  await p.fill("#cfb", "fb.com/maria.r"); await p.click("#cfbb"); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => __DB.profiles.find(x => x.email == "maria@test.com").socials.facebook) == "https://fb.com/maria.r", "customer can update their Facebook link");
   // Nakalimutan ang email
   await p.click("#lo"); await p.waitForTimeout(300);
   await p.click("#fem"); await p.fill("#fe_p", "0918 123 4567"); await p.click("#fe_go"); await p.waitForTimeout(300);
@@ -115,7 +109,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => { document.getElementById("cdel").open = true });
   await p.click("#cdb"); ok((await p.textContent("#cde")).includes("BURAHIN"), "delete asks to type BURAHIN");
   await p.fill("#cdx", "burahin"); await p.click("#cdb"); await p.waitForTimeout(500);
-  ok((await p.textContent("#auth")).includes("Nabura na ang account mo") && await p.evaluate(() => __DB.profiles.find(x => x.name == "Binurang account" && x.phone == "" && !x.socials.facebook)), "customer deleted the account; personal info removed, booking records kept");
+  ok((await p.textContent("#auth")).includes("Nabura na ang account mo") && await p.evaluate(() => __DB.profiles.find(x => x.name == "Binurang account" && x.phone == "")), "customer deleted the account; personal info removed, booking records kept");
   ok(!(await p.evaluate(() => __users.some(u => u.email == "maria@test.com"))), "deleted customer can no longer log in");
 
   // #9: QR ng GCash at BDO sa top-up

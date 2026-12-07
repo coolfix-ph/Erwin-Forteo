@@ -670,7 +670,7 @@ function authView(notice) {
  <label>Email<input id="f_e" type="email" autocomplete="email"></label>
  <label>Password${su ? " (hindi bababa sa 8 character)" : ""}<input id="f_w" type="password" autocomplete="${su ? "new-password" : "current-password"}"></label>
  ${su && co ? `<label>Address ng negosyo<input id="f_a" placeholder="Brgy., Lungsod"></label>` : ""}
- ${cu ? `<label>Facebook account <b>(kailangan)</b><input id="f_fb" type="text" inputmode="url" maxlength="200" autocomplete="url" placeholder="facebook.com/juan.delacruz"><small class="mute">I-paste ang link ng Facebook profile mo. Para ma-verify ka ng CoolFix. Hindi ka makakagawa ng account kung wala ito.</small></label><label class="fl">Valid ID (hindi kailangan)<small class="mute">Para mas madali kang ma-verify. Admin lang ng CoolFix ang makakakita nito.</small><input type="file" id="f_cid" accept="image/jpeg,image/png,application/pdf"></label>` : ""}
+ ${cu ? `<label class="fl">Valid ID (hindi kailangan)<small class="mute">Para mas madali kang ma-verify. Admin lang ng CoolFix ang makakakita nito.</small><input type="file" id="f_cid" accept="image/jpeg,image/png,application/pdf"></label>` : ""}
  ${su && !tc && !co ? `<label>Address<input id="f_a" placeholder="Brgy., Lungsod"></label><label>Referral code ng kaibigan (kung meron)<input id="f_r" maxlength="12" autocapitalize="characters" value="${esc(localStorage.getItem('cf_ref') || '')}" placeholder="hal. MARIA482"></label>` : ""}
  ${su && tc ? `<p class="mute" style="margin:12px 0 6px">Anong serbisyo ang kaya mo?</p><div class="chips">${SERVICES.slice(1).map(s => `<button class="chip" data-v="${s}" aria-pressed="${sset.has(s)}">${svl(s)}</button>`).join("")}</div><label>Lugar na sakop<input id="f_a" placeholder="hal. Quezon City, Marikina"></label>
  <p class="mute" style="margin:12px 0 6px">Under ka ba ng isang company?</p><div class="chips"><button class="chip" data-un="0" aria-pressed="${!UNDER}">Hindi, solo ako</button><button class="chip" data-un="1" aria-pressed="${UNDER}">Oo, under ng company</button></div>
@@ -711,7 +711,7 @@ async function doSignup() {
   if (bad) { $("er").textContent = err = bad; return }
   const rc = v("f_r").toUpperCase(); if (rc && /^[A-Z0-9]{4,12}$/.test(rc)) localStorage.setItem("cf_ref", rc); else if ($("f_r")) localStorage.removeItem("cf_ref");
   busy("go", true);
-  const { data, error } = await sb.auth.signUp({ email: e, password: w, options: { emailRedirectTo: redirect(), data: { role, name: n, phone: p, addr: a, terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}), ...(role == "customer" ? { facebook: fbNorm(v("f_fb")) } : {}) } } });
+  const { data, error } = await sb.auth.signUp({ email: e, password: w, options: { emailRedirectTo: redirect(), data: { role, name: n, phone: p, addr: a, terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}), } } });
   busy("go", false);
   if (error) { $("er").textContent = err = authErr(error); return }
   if (role == "technician") { const fs = {}; docKeys(CT).forEach(k => { if (FILES[k]) fs[k] = FILES[k] }); await stashDocs(e, { ct: CT, files: fs }) }
@@ -3216,14 +3216,10 @@ function admCp() {
 }
 // ---------- Customer revisions (055-057): sign-up, account, booking at top-up ----------
 let CO_OPEN = false; // #1: gawing true kapag bukas na ang sign-up ng Company / Business owner
-const fbNorm = x => { let u = String(x || '').trim(); if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u; return u };
-const fbOk = x => { const v = String(x || '').trim(); return v.length >= 5 && v.length <= 200 && /^(https?:\/\/)?((www|m|web)\.)?(facebook\.com|fb\.com|fb\.me)\/\S+$/i.test(v) };
 const idOk = f => !f || (/^(image\/(jpeg|png)|application\/pdf)$/.test(f.type) && f.size <= 5242880);
-// #16 #20: sa sign-up ng customer, kailangan ang Facebook (at mobile number, sinusuri sa doSignup). Opsyonal ang ID.
+// #20: required ang mobile number (sinusuri sa doSignup). Opsyonal ang Valid ID.
 function custSignupErr() {
-  const fb = ($("f_fb")?.value || "").trim(), f = $("f_cid")?.files?.[0];
-  if (!fb) return "Ilagay ang link ng Facebook account mo. Kailangan ito para makagawa ng account.";
-  if (!fbOk(fb)) return "Mali ang Facebook link. Halimbawa: facebook.com/juan.delacruz";
+  const f = $("f_cid")?.files?.[0];
   if (!idOk(f)) return "Valid ID: JPG, PNG o PDF lang, hanggang 5 MB.";
   return "";
 }
@@ -3257,27 +3253,18 @@ function forgotEmailView() {
     $("fe_r").innerHTML = L.length ? `<div class="note wty"><b>Nakita ang account mo:</b>${L.map(x => `<div class="fem">${esc(x)}</div>`).join('')}<span style="font-size:13px">Ito ang email na gamitin sa pag-log in. Kung hindi mo rin maalala ang password, pindutin ang "Nakalimutan din ang password".</span></div>` : `<p class="note">Walang account na may ganitong mobile number. Subukan ang ibang number na ginamit mo.</p>`;
   };
 }
-// #7 #16: Account ng customer: Facebook, Valid ID, palit ng number/password/email at pagbura ng account.
+// #7: Account ng customer: Valid ID, palit ng number/password/email at pagbura ng account.
 function custAcctBox() {
-  const fb = USER.socials && USER.socials.facebook, id = USER.docs && USER.docs.cid;
-  return `<section class="cacct" id="cacct"><h3>Facebook at Valid ID</h3>${fb ? '' : `<p class="note">Ilagay ang Facebook account mo. Kailangan na ito sa lahat ng customer ng CoolFix.</p>`}
-  <form id="cfbf"><label>Facebook account <b>(kailangan)</b><input id="cfb" type="text" inputmode="url" maxlength="200" value="${esc(fb || '')}" placeholder="facebook.com/juan.delacruz"></label><button class="btn alt" id="cfbb">I-save ang Facebook</button></form>
+  const id = USER.docs && USER.docs.cid;
+  return `<section class="cacct" id="cacct"><h3>Valid ID</h3>
   <label class="fl">Valid ID (hindi kailangan)<small class="${id ? 'okt' : 'mute'}">${id ? '✓ Naka-upload na. Pumili lang ng bago kung papalitan.' : 'JPG, PNG o PDF, hanggang 5 MB. Admin lang ng CoolFix ang makakakita nito.'}</small><input type="file" id="ccid" accept="image/jpeg,image/png,application/pdf"></label>
   <p class="err" id="cae" role="alert"></p><p class="note" id="cam" role="status" hidden></p></section>
   ${acctBox()}
-  <details class="acct jb" id="cdel"><summary>Burahin ang account ko</summary><p class="mute" style="font-size:14px;margin:6px 0">Mabubura ang pangalan, cellphone, address, Facebook, ID at login mo, at hindi na ito maibabalik. Maiiwan lang ang record ng mga dating booking at bayad, para sa technician at ayon sa batas. Kailangang walang aktibong booking.</p><label>I-type ang <b>BURAHIN</b> para kumpirmahin<input id="cdx" autocomplete="off" autocapitalize="characters"></label><p class="err" id="cde" role="alert"></p><button class="btn danger" id="cdb" type="button">Burahin ang account ko</button></details>`;
+  <details class="acct jb" id="cdel"><summary>Burahin ang account ko</summary><p class="mute" style="font-size:14px;margin:6px 0">Mabubura ang pangalan, cellphone, address, ID at login mo, at hindi na ito maibabalik. Maiiwan lang ang record ng mga dating booking at bayad, para sa technician at ayon sa batas. Kailangang walang aktibong booking.</p><label>I-type ang <b>BURAHIN</b> para kumpirmahin<input id="cdx" autocomplete="off" autocapitalize="characters"></label><p class="err" id="cde" role="alert"></p><button class="btn danger" id="cdb" type="button">Burahin ang account ko</button></details>`;
 }
 function bindCustAcct(re) {
   if (!$('cacct')) return; bindAcct();
   const say = (e, ok) => { $('cae').textContent = e || ''; const m = $('cam'); m.hidden = !ok; m.innerHTML = ok || '' };
-  $('cfbf').onsubmit = async ev => {
-    ev.preventDefault(); say(); const v = $('cfb').value.trim();
-    if (!fbOk(v)) return say('Mali ang Facebook link. Halimbawa: facebook.com/juan.delacruz');
-    busy('cfbb', true); const socials = { ...(USER.socials || {}), facebook: fbNorm(v) };
-    const { error } = await sb.from('profiles').update({ socials }).eq('id', USER.id).select('id').single(); busy('cfbb', false);
-    if (error) return say('Hindi na-save: ' + error.message);
-    USER.socials = socials; say('', '<b>Na-save ang Facebook account mo.</b>');
-  };
   $('ccid').onchange = async () => { const f = $('ccid').files[0]; if (!f) return; say(); if (!idOk(f)) return say('JPG, PNG o PDF lang, hanggang 5 MB.'); const e = await uploadCustId(f); if (e) return say(e); re() };
   $('cdb').onclick = async () => {
     if ($('cdx').value.trim().toUpperCase() != 'BURAHIN') { $('cde').textContent = 'I-type ang BURAHIN para kumpirmahin.'; return }

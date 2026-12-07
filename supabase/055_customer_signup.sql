@@ -1,13 +1,13 @@
--- CoolFix 055: sign-up ng customer at account (revision #1, #7, #16, #20).
+-- CoolFix 055: sign-up ng customer at account (revision #1, #7, #20).
 -- 1. Sarado muna ang sign-up ng Company ("Soon to open").
--- 2. Customer: required ang contact number (09XXXXXXXXX) at Facebook account. Opsyonal ang Valid ID (profiles.docs.cid).
+-- 2. Customer: required ang contact number (09XXXXXXXXX). Opsyonal ang Valid ID (profiles.docs.cid).
 -- 3. Nakalimutan ang email: hanapin ang email gamit ang mobile number (naka-mask, may limit).
 -- 4. Burahin ang sariling customer account.
 
 -- 1 at 2: sinusuri bago gawin ang login (auth.users).
 create or replace function public.cf_signup_rules()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb); fb text := trim(coalesce(m->>'facebook', ''));
+declare m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
 begin
   if m->>'role' = 'company' then
     raise exception 'Soon to open: hindi pa bukas ang sign-up para sa Company / Business owner';
@@ -17,30 +17,33 @@ begin
     if coalesce(m->>'phone', '') !~ '^09[0-9]{9}$' then
       raise exception 'Kailangan ang mobile number (hal. 09171234567)';
     end if;
-    if char_length(fb) < 5 or char_length(fb) > 200
-       or fb !~* '^(https?://)?((www|m|web)\.)?(facebook\.com|fb\.com|fb\.me)/[^ ]+$' then
-      raise exception 'Kailangan ang link ng Facebook account mo (hal. facebook.com/juan.delacruz)';
-    end if;
   end if;
   return new;
 end $$;
 drop trigger if exists cf_signup_rules on auth.users;
 create trigger cf_signup_rules before insert on auth.users for each row execute function public.cf_signup_rules();
 
--- Pagkatapos magawa ang profile (on_auth_user_created): i-save ang Facebook ng customer sa profiles.socials.
-create or replace function public.cf_signup_cust()
+-- 3. Nakalimutan ang email: hanapin ang email gamit ang mobile number (naka-mask, may limit).
+-- 4. Burahin ang sariling customer account.
+
+-- 1 at 2: sinusuri bago gawin ang login (auth.users).
+create or replace function public.cf_signup_rules()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb); fb text := left(trim(coalesce(m->>'facebook', '')), 200);
+declare m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
 begin
-  if m->>'role' = 'customer' and fb <> '' then
-    if fb !~* '^https?://' then fb := 'https://' || fb; end if;
-    update public.profiles set socials = coalesce(socials, '{}'::jsonb) || jsonb_build_object('facebook', fb)
-     where id = new.id and role = 'customer';
+  if m->>'role' = 'company' then
+    raise exception 'Soon to open: hindi pa bukas ang sign-up para sa Company / Business owner';
+  end if;
+  -- Ang app ay laging nagpapadala ng role. Ang Google sign-in (walang role) ay dumadaan sa ibang daloy.
+  if m->>'role' = 'customer' then
+    if coalesce(m->>'phone', '') !~ '^09[0-9]{9}$' then
+      raise exception 'Kailangan ang mobile number (hal. 09171234567)';
+    end if;
   end if;
   return new;
 end $$;
-drop trigger if exists on_auth_user_zcust on auth.users;
-create trigger on_auth_user_zcust after insert on auth.users for each row execute function public.cf_signup_cust();
+drop trigger if exists cf_signup_rules on auth.users;
+create trigger cf_signup_rules before insert on auth.users for each row execute function public.cf_signup_rules();
 
 -- 3. Nakalimutan ang email. Ibinabalik lang ang naka-mask na email (hal. ma***@gm***.com), at
 --    hanggang 5 subok lang kada number kada oras para hindi magamit sa paghahanap ng tao.
