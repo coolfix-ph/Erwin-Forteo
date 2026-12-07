@@ -15,6 +15,18 @@ function pmKey(): { key: string; from: string } {
   return { key: clean(env.PAYMONGO_SECRET_KEY), from: "PAYMONGO_SECRET_KEY" };
 }
 
+// Admin lang ang pwedeng tumawag (login token ng admin, o ang service role key ng project).
+async function isAdmin(req: Request, admin: ReturnType<typeof createClient>): Promise<boolean> {
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!jwt) return false;
+  if (jwt === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) return true;
+  const { data } = await admin.auth.getUser(jwt);
+  const uid = data?.user?.id;
+  if (!uid) return false;
+  const { data: p } = await admin.from("profiles").select("role").eq("id", uid).maybeSingle();
+  return p?.role === "admin";
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return out({ error: "POST lang" }, 405);
   const PK = pmKey(), SK = PK.key;
@@ -22,6 +34,7 @@ Deno.serve(async (req) => {
   const mode = SK.startsWith("sk_live_") ? "live" : "test";
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  if (!(await isAdmin(req, admin))) return out({ error: "Admin lang" }, 403);
 
   const key = "webhook_secret", idKey = "webhook_id_" + mode;
   const { data: have } = await admin.from("pm_config").select("key, value").in("key", [key, "webhook_mode"]);
