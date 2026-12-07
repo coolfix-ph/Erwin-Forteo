@@ -89,6 +89,27 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await tab("tx"); await p.click("#rsun"); await p.waitForTimeout(300);
   ok(await p.$$eval(".tw tbody tr", r => r.length) == 3, "#1 undo brings totals back");
 
+  // ===== #1b Pumili ng technician na hindi kasama sa reset =====
+  await p.click("#rsgo"); await p.waitForTimeout(150);
+  ok(await p.$$eval("[data-rsk]", r => r.length) == 6, "#1b reset lists every technician with a checkbox");
+  await p.check("#rsall"); await p.waitForTimeout(100);
+  ok(await p.$$eval("[data-rsk]", r => r.every(x => x.checked)), "#1b select all checks every technician");
+  await p.uncheck("#rsall"); await p.waitForTimeout(100);
+  ok(await p.$$eval("[data-rsk]", r => r.every(x => !x.checked)), "#1b select all can uncheck everyone");
+  await p.fill("#rsq", "ana"); await p.waitForTimeout(100);
+  await p.check("[data-rsk=ana]"); await p.fill("#rsq", ""); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => $('rsall').indeterminate) && (await p.textContent("#rsn")).includes("1 technician"), "#1b shows how many are not included");
+  await p.fill("#rsc", "RESET"); await shot("rs-5-reset-keep-tech", false); await p.click("#rsok"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => JSON.stringify(__DB.settings.find(x => x.key == "tx_reset_keep").value)) == '["ana"]', "#1b excluded technicians are saved");
+  const txr = await p.$$eval(".tw tbody tr", r => r.map(x => x.textContent));
+  ok(txr.length == 1 && txr[0].includes("ana"), "#1b only the excluded technician's transactions stay");
+  ok((await p.textContent("#rstc")).includes("Ana Cruz"), "#1b reset card names who was not included");
+  await shot("rs-6-after-keep", false);
+  await tab("tt");
+  ok((await p.textContent(".tw tbody")).includes("2,400") && !(await p.textContent(".tw tbody")).includes("1,500"), "#1b technician totals keep Ana and reset the others");
+  await tab("tx"); await p.click("#rsun"); await p.waitForTimeout(300);
+  ok(await p.$$eval(".tw tbody tr", r => r.length) == 3 && await p.evaluate(() => __DB.settings.find(x => x.key == "tx_reset_keep").value.length) == 0, "#1b undo clears the excluded list");
+
   // ===== #12 Ban / delete ng customer =====
   await tab("cu");
   await p.click("[data-cas='maria:banned']"); await p.waitForTimeout(150);
