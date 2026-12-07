@@ -565,6 +565,7 @@ async function loadSettings() {
   if (typeof m.support_fb == "string") FBPAGE = m.support_fb; if (typeof m.support_email == "string") SUPMAIL = m.support_email;
   if (typeof m.community_link == "string") COMM_LINK = m.community_link;
   CATM = Array.isArray(m.catalog) && m.catalog.length ? m.catalog : (CATM || CAT); CATP = Array.isArray(m.catalog_prov) && m.catalog_prov.length ? m.catalog_prov : null; CBON = m.cashbond_on === true; if (typeof m.cashbond_min == 'number' && m.cashbond_min >= 0) CBMIN = Math.round(m.cashbond_min); useRegion();
+  TOPON = m.topup_on !== false;
   if (typeof m.support_email == 'string') SUPEM = m.support_email; if (typeof m.support_fb == 'string') SUPFB = m.support_fb;
   if (m.topup_info && typeof m.topup_info == "object") TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' }, bdo: { name: '', number: '' }, gotyme: { name: '', number: '' }, ...m.topup_info };
   if (typeof m.receipt_tax_pct == "number" && m.receipt_tax_pct >= 0 && m.receipt_tax_pct <= 50) TAXP = m.receipt_tax_pct;
@@ -1610,9 +1611,9 @@ const h12 = s => { const m = hm(s), h = Math.floor(m / 60) % 24; return `${(h + 
 const availTxt = a => !avOn(a) ? 'Kahit anong araw at oras' : `${(a.days || []).length == 7 ? 'Araw-araw' : [1, 2, 3, 4, 5, 6, 0].filter(d => (a.days || []).includes(d)).map(d => WDS[d]).join(', ')} · ${h12(a.from || '08:00')} hanggang ${h12(a.to || '18:00')}`;
 function remitBox() {
   const r = REMIT; if (!r || !r.on_) return '';
-  if (r.owed > 0) return `<div class="jb doc tinanggihan remit"><b>Mag-remit muna ng ${fmt(r.owed)} sa CoolFix</b><p class="mute" style="margin:4px 0">Hindi pa nare-remit ang ${PCT} commission mula sa mga nakaraang araw. Hindi ka muna makakapag-online o makakatanggap ng booking hangga't hindi ito nababayaran at naaprubahan ng admin.</p><button class="btn" data-gowl>Mag-remit (Wallet, Top-up)</button></div>`;
+  if (r.owed > 0) return `<div class="jb doc tinanggihan remit"><b>Mag-remit muna ng ${fmt(r.owed)} sa CoolFix</b><p class="mute" style="margin:4px 0">Hindi pa nare-remit ang ${PCT} commission mula sa mga nakaraang araw. Hindi ka muna makakapag-online o makakatanggap ng booking hangga't hindi ito nababayaran at naaprubahan ng admin.</p><button class="btn" data-gowl>${TOPON ? 'Mag-remit (Wallet, Top-up)' : 'Paano mag-remit'}</button></div>`;
   const due = r.balance < 0 ? -r.balance : 0;
-  return `<div class="jb remit"><b>Remittance ngayong araw</b><p class="mute" style="margin:4px 0;font-size:14px">${r.today_jobs} natapos na job ngayon · commission ng CoolFix (${PCT} ng labor, hindi kasama ang parts): <b>${fmt(r.today_due)}</b><br>${due ? `I-remit ang <b>${fmt(due)}</b> bago matapos ang araw (11:59 PM). Kapag hindi, hindi ka makakatanggap ng booking bukas.` : 'Wala kang kailangang i-remit ngayon.'}</p>${due ? `<button class="btn alt" data-gowl>Mag-remit (Wallet, Top-up)</button>` : ''}</div>`;
+  return `<div class="jb remit"><b>Remittance ngayong araw</b><p class="mute" style="margin:4px 0;font-size:14px">${r.today_jobs} natapos na job ngayon · commission ng CoolFix (${PCT} ng labor, hindi kasama ang parts): <b>${fmt(r.today_due)}</b><br>${due ? `I-remit ang <b>${fmt(due)}</b> bago matapos ang araw (11:59 PM). Kapag hindi, hindi ka makakatanggap ng booking bukas.` : 'Wala kang kailangang i-remit ngayon.'}</p>${due ? `<button class="btn alt" data-gowl>${TOPON ? 'Mag-remit (Wallet, Top-up)' : 'Paano mag-remit'}</button>` : ''}</div>`;
 }
 function availBox(u) {
   const a = u.avail || {}, on = avOn(a), days = new Set(a.days || [1, 2, 3, 4, 5, 6]);
@@ -1875,7 +1876,7 @@ function walletView() {
   A.innerHTML = `<div class="panel au"><h2>Wallet</h2>
   <div class="wbig${low ? ' low' : ''}"><small>Balance (credits)</small><b>${fmt(b)}</b><span>${low ? `Kulang ang balance mo. Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job.` : WREQ ? `Minimum na balance: ${fmt(WMIN)}` : 'Hindi pa required ang minimum balance.'}</span></div>
   <p class="mute" style="font-size:13px">Sa bawat <b>cash</b> na job na natapos, awtomatikong ibinabawas dito ang ${PCT} commission ng CoolFix at ang ${fmt(FEE)} booking fee na sinisingil mo sa customer. Credits ito para sa app at hindi ma-withdraw.</p>
-  <h3 style="margin:16px 0 4px">Mag-top up</h3><p class="mute" style="margin:0 0 8px;font-size:13px">Pinakamababang top-up: <b>${fmt(TMIN)}</b>.${WREQ ? ` Kapag bumaba sa ${fmt(WMIN)} ang wallet mo, hindi ka makakatanggap ng booking hanggang mag-top up ka.` : ''}</p>
+  ${TOPON ? '' : topOffNote()}<div${TOPON ? '' : ' hidden'}><h3 style="margin:16px 0 4px">Mag-top up</h3><p class="mute" style="margin:0 0 8px;font-size:13px">Pinakamababang top-up: <b>${fmt(TMIN)}</b>.${WREQ ? ` Kapag bumaba sa ${fmt(WMIN)} ang wallet mo, hindi ka makakatanggap ng booking hanggang mag-top up ka.` : ''}</p>
   ${pmOn() ? `<div class="pmbox"><b>Bayad online</b><p class="mute" style="margin:2px 0 8px;font-size:13px">GCash, Maya, QR Ph o card. Awtomatikong papasok ang credits pagkabayad, hindi na kailangang hintayin ang admin.</p>
   <div class="chips" role="group" aria-label="Halaga">${tchips().map(v => `<button type="button" class="chip" data-pa="${v}">${fmt(v)}</button>`).join('')}</div>
   <label>Halaga (₱, hindi bababa sa ${fmt(TMIN)})<input type="number" id="pa" min="${TMIN}" max="50000" step="1" inputmode="numeric" placeholder="hal. ${TMIN}"></label>
@@ -1887,7 +1888,7 @@ function walletView() {
   <label>Paraan<select id="tmth">${ways.map(m => `<option value="${m}">${PAYN[m]}</option>`).join('')}</select></label>
   <label>Reference number<input id="tref" maxlength="40" placeholder="Nasa resibo ng GCash, Maya, GoTyme o BDO"></label>
   <label>Screenshot ng resibo<input type="file" id="tpf" accept="image/jpeg,image/png"></label>
-  <p class="err" id="tpe" role="alert"></p><button class="btn" id="tps">I-submit ang top-up</button>` : pmOn() ? '' : `<p class="note">Wala pang nakalagay na GCash o Maya number ng CoolFix para sa top-up. Makipag-ugnayan sa admin.</p>`}
+  <p class="err" id="tpe" role="alert"></p><button class="btn" id="tps">I-submit ang top-up</button>` : pmOn() ? '' : `<p class="note">Wala pang nakalagay na GCash o Maya number ng CoolFix para sa top-up. Makipag-ugnayan sa admin.</p>`}</div>
   ${TOPS.filter(tmine).length ? `<h3 style="margin:18px 0 4px">Mga top-up mo</h3>${TOPS.filter(tmine).map(x => `<div class="row"><span>${fmt(x.amt)} · ${TMTH[x.method] || x.method}${x.paid_with ? ' (' + esc(TMTH[x.paid_with] || x.paid_with) + ')' : ''}<br><small class="mute">${x.method == 'paymongo' ? 'PayMongo' : x.method == 'xendit' ? 'Xendit' : 'Ref ' + esc(x.ref)} · ${dstr(x.created_at)}${x.status == 'tinanggihan' && x.note ? ' · ' + esc(x.note) : ''}</small></span>${tpill(x.status)}</div>`).join('')}` : ''}
   <h3 style="margin:18px 0 4px">Mga galaw ng wallet</h3>${WTX.length ? WTX.map(x => `<div class="row"><span>${esc(WK[x.kind] || x.kind)}<br><small class="mute">${esc(x.note)} · ${dstr(x.created_at)}</small></span><span style="text-align:right"><b class="${x.amt < 0 ? 'neg' : 'pos'}">${x.amt < 0 ? '−' : '+'}${fmt(Math.abs(x.amt))}</b><br><small class="mute">${fmt(x.balance_after)}</small></span></div>`).join('') : '<p class="mute">Wala pang galaw. Lalabas dito ang mga top-up at ang commission na ibinawas.</p>'}</div>`;
   A.querySelectorAll("[data-ta]").forEach(x => x.onclick = () => { $("ta").value = x.dataset.ta });
@@ -2218,7 +2219,7 @@ function admWl() {
    <p class='mute' id='wse' role='status'></p><button class='btn' id='wss'>I-save</button>
    <p class='mute' style='font-size:12px'>Ang bagong commission % ay para lang sa mga bagong booking.</p>
   </section></div>
-  ${remitCard()}${cashbondCard()}${topupLog()}${qrAdmCard()}${done.length ? `<section class='card'><div class='ch'><h3>Mga nasuring top-up</h3></div>${done.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b><small>${fmt(x.amt)} · ${mth(x.method)}${x.paid_with ? ' (' + E(mth(x.paid_with)) + ')' : ''} · ${x.method == 'paymongo' ? 'PayMongo, awtomatiko' : x.method == 'xendit' ? 'Xendit, awtomatiko' : 'Ref ' + E(x.ref)} · ${dtm(x.created_at)}${x.reviewed_at ? ' · nasuri ' + dtm(x.reviewed_at) : ''}${x.note ? ' · ' + E(x.note) : ''}</small></div><div class='km'>${tpill(x.status)}</div></div>`).join('')}</section>` : ''}</div>`;
+  ${topSwCard()}${remitCard()}${cashbondCard()}${topupLog()}${qrAdmCard()}${done.length ? `<section class='card'><div class='ch'><h3>Mga nasuring top-up</h3></div>${done.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b><small>${fmt(x.amt)} · ${mth(x.method)}${x.paid_with ? ' (' + E(mth(x.paid_with)) + ')' : ''} · ${x.method == 'paymongo' ? 'PayMongo, awtomatiko' : x.method == 'xendit' ? 'Xendit, awtomatiko' : 'Ref ' + E(x.ref)} · ${dtm(x.created_at)}${x.reviewed_at ? ' · nasuri ' + dtm(x.reviewed_at) : ''}${x.note ? ' · ' + E(x.note) : ''}</small></div><div class='km'>${tpill(x.status)}</div></div>`).join('')}</section>` : ''}</div>`;
   bindQrAdm(() => { const y = scrollY; admWl(); scrollTo(0, y) });
   // Litrato ng resibo (pansamantalang link)
   (async () => { for (const el of [...A.querySelectorAll('[data-tp]')]) { const x = TOPS.find(t => t.id == el.dataset.tp); if (!x || !x.proof) { el.innerHTML = `<span class='mute'>Walang screenshot</span>`; continue } const { data } = await sb.storage.from('topup-proofs').createSignedUrl(x.proof, 600); if (!el.isConnected) return; const u = data && data.signedUrl; el.innerHTML = u ? `<a href='${esc(u)}' target='_blank' rel='noopener'><img src='${esc(u)}' alt='Resibo ng top-up ni ${esc(nm(x.tech_id))}'></a>` : `<span class='err'>Hindi mabuksan</span>` } })();
@@ -2231,6 +2232,7 @@ function admWl() {
     await loadTopups(); tabsBar(); admWl();
   };
   bindCashbond();
+  if ($('tpon')) $('tpon').onclick = async () => { const v = !TOPON; busy('tpon', true); const er = await saveSetting('topup_on', v); busy('tpon', false); if (er) return $('tpne').textContent = 'Hindi na-save: ' + er.message; TOPON = v; admWl(); $('tpsw').scrollIntoView({ block: 'center' }) };
   A.querySelectorAll('[data-tok]').forEach(b => b.onclick = () => review(b.dataset.tok, true));
   A.querySelectorAll('[data-tno]').forEach(b => b.onclick = () => review(b.dataset.tno, false));
   let AJ = null;
@@ -3395,7 +3397,7 @@ function admCp() {
 // ---------- Admin revisions (046_admin_revisions.sql) ----------
 // Metro Manila vs Probinsya na presyo, ban/pause/delete ng technician, cashbond, VRV/VRF quotation,
 // booking monitor, refresh at Excel download ng lahat ng report.
-var AREMIT = null, SUPEM = '', SUPFB = '', CATM = null, CATP = null, RG = 'mm', SVR = 'mm', CBON = false, CBMIN = 2000, CBS = [], RFQ = [], ARFAT = 0, ARFT = null, BKP = 1, VQF = 'bukas';
+var TOPON = true, AREMIT = null, SUPEM = '', SUPFB = '', CATM = null, CATP = null, RG = 'mm', SVR = 'mm', CBON = false, CBMIN = 2000, CBS = [], RFQ = [], ARFAT = 0, ARFT = null, BKP = 1, VQF = 'bukas';
 // Balangkas ng NCR (lat, lng). Kapareho ng cf_region() sa 046.
 var NCR = [[14.780, 121.030], [14.780, 121.060], [14.770, 121.080], [14.750, 121.090], [14.730, 121.100], [14.700, 121.110], [14.670, 121.130], [14.640, 121.130], [14.620, 121.110], [14.600, 121.105], [14.580, 121.110], [14.560, 121.110], [14.540, 121.105], [14.510, 121.100], [14.480, 121.070], [14.450, 121.060], [14.420, 121.055], [14.380, 121.065], [14.355, 121.050], [14.360, 121.020], [14.400, 120.990], [14.420, 120.980], [14.440, 120.975], [14.460, 120.960], [14.475, 120.965], [14.500, 120.975], [14.535, 120.975], [14.570, 120.975], [14.620, 120.955], [14.650, 120.935], [14.670, 120.915], [14.720, 120.930], [14.745, 120.950], [14.760, 120.970], [14.765, 121.000]];
 var PROVRX = /\b(cavite|rizal|bulacan|laguna|batangas|pampanga|bataan|tarlac|nueva ecija|zambales|quezon province|pangasinan|cebu|davao|iloilo|bacolod|negros|bohol|leyte|samar|palawan|mindoro|albay|camarines|sorsogon|isabela|cagayan|benguet|baguio|ilocos|la union|aurora|marinduque|romblon|masbate|antique|capiz|aklan|zamboanga|misamis|bukidnon|lanao|cotabato|sultan kudarat|sarangani|agusan|surigao|basilan|sulu|tawi)\b/;
@@ -3466,6 +3468,9 @@ function remitCard() {
   return `<section class='card' id='rmc'><div class='ch'><h3>Remittance ngayon (20% ng gawa)</h3><span class='mute'>${L.length} may utang</span></div><p class='mute' style='margin:0 0 8px;font-size:13px'>Kailangang makapag-remit ang technician bago matapos ang araw, kung hindi ay wala siyang matatanggap na booking bukas. Kapag nagbayad siya, i-credit sa "Magdagdag ng pera sa wallet" sa itaas o aprubahan ang top-up niya.</p>
   ${L.length ? `<div class='tw'><table><thead><tr><th>Technician</th><th>Cellphone</th><th>Dapat i-remit</th><th>Sa gawa ngayon</th><th>Wallet</th><th></th></tr></thead><tbody>${L.map(r => `<tr><td>${E(r.name)}</td><td>${E(r.phone || '')}</td><td><b class='neg'>${fmt(r.owed)}</b></td><td>${fmt(r.today_due || 0)}</td><td>${fmt(r.balance || 0)}</td><td><button class='chip' data-adj='${E(r.tech_id)}'>Na-remit na</button></td></tr>`).join('')}</tbody></table></div>` : `<p class='mute' style='margin:0'>Lahat ng technician ay bayad na ngayong araw.</p>`}</section>`;
 }
+// ----- On/off ng top-up ng technician (047_topup_switch.sql) -----
+const topOffNote = () => `<div class="note" id="topoff"><b>Naka-off muna ang top-up sa app.</b> Para sa remittance o load ng wallet, magbayad nang direkta sa CoolFix (cash, GCash o bank transfer) at ipadala ang resibo. Ang admin ang maglalagay nito sa wallet mo at makikita mo ito sa "Mga galaw ng wallet".${SUPEM || SUPFB ? ` Makipag-ugnayan: ${SUPEM ? esc(SUPEM) : ''}${SUPEM && SUPFB ? ' o ' : ''}${SUPFB ? `<a href="${esc(SUPFB)}" target="_blank" rel="noopener">Facebook page ng CoolFix</a>` : ''}.` : ''}</div>`;
+const topSwCard = () => `<section class='card wact ${TOPON ? 'on' : ''}' id='tpsw'><div><h3>Top-up ng technician</h3><p class='mute' style='margin:4px 0 0'>${TOPON ? `<span class='pill ok'>ACTIVE</span> Pwedeng mag-top up ang technician (QR/resibo o online).` : `<span class='pill no'>NAKA-OFF</span> Hindi makakapag-top up ang technician. Ikaw ang maglalagay ng load at magre-record ng remittance gamit ang "Magdagdag ng pera sa wallet" sa ibaba.`}</p><p class='err' id='tpne' role='alert'></p></div><button class='btn ${TOPON ? 'alt' : ''}' id='tpon' aria-pressed='${TOPON}'>${TOPON ? 'I-off' : 'I-activate'}</button></section>`;
 // ----- Cashbond -----
 async function loadCB() { const { data } = await sb.from('cashbonds').select('*').order('created_at', { ascending: false }).limit(1000); CBS = data || [] }
 const cbBal = id => CBS.filter(x => x.tech_id == id).reduce((n, x) => n + x.amt, 0);

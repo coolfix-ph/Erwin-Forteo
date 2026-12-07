@@ -159,6 +159,19 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await login("pedro@test.com"); await p.click("#rfqb"); await p.waitForTimeout(300);
   ok((await p.textContent("#panel")).includes("Quotation ₱450,000"), "#24 customer sees the quotation from CoolFix");
   await shot("ad-12-cust-vrv-answer", false);
+  // 047: on/off ng top-up
+  await p.evaluate(() => __DB.settings.push({ key: "topup_on", value: false }));
+  await login("jun@test.com"); await tab("wl");
+  ok(await p.isVisible("#topoff") && !(await p.isVisible("#tps")), "047 technician sees top-up is OFF and no top-up form");
+  await shot("ad-13-tech-topup-off", false);
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await login("boss@test.com"); await tab("wl");
+  ok((await p.textContent("#tpsw")).includes("NAKA-OFF"), "047 admin sees the top-up switch OFF");
+  await p.locator("#tpsw").scrollIntoViewIfNeeded(); await shot("ad-14-admin-topup-switch", false);
+  await p.click("#tpon"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __DB.settings.find(s => s.key == "topup_on").value === true), "047 admin can turn top-up back ON");
+  await p.click("#tpon"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __DB.settings.find(s => s.key == "topup_on").value === false), "047 and OFF again");
   // Region rules
   const rg = await p.evaluate(() => [rgOf('', 14.5547, 121.0244), rgOf('', 14.4296, 120.9367), rgOf('Taytay, Rizal'), rgOf('Makati, Metro Manila'), rgOf('', 14.65, 121.05), rgOf('', 14.80, 120.96)]);
   ok(JSON.stringify(rg) == JSON.stringify(["mm", "prov", "prov", "mm", "mm", "prov"]), "region rule matches the database (Makati, Bacoor, Taytay, NCR text, QC, Meycauayan)");
