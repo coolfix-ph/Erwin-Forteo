@@ -28,7 +28,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(await p.isVisible("#f_ha"), "technician sign-up has an address field");
   await p.fill("#f_n", "Ramon Dela Cruz"); await p.fill("#f_p", "9171112233"); await p.fill("#f_e", "ramon@test.com"); await p.fill("#f_w", "password123");
   await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Quezon City, Marikina");
-  await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_in", "0111-2222333-4"); await p.setInputFiles("#fd_vid", path.join(__dirname, "fixtures/nc2.png"));
+  await p.selectOption("#f_it", { index: 1 }); await p.setInputFiles("#fd_vid", path.join(__dirname, "fixtures/nc2.png"));
   await p.click("#go"); await p.waitForTimeout(200);
   ok((await p.textContent("#er")).includes("buong address"), "sign-up is refused without an address");
   await p.fill("#f_ha", "QC"); await p.click("#go"); await p.waitForTimeout(200);
@@ -41,6 +41,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(u, "account is created once the address is filled in");
   const meta = await p.evaluate(() => { const c = __DB.profiles.find(x => x.email == "ramon@test.com"); return c ? c : null });
   ok(meta && meta.home_addr == "12 Mabini St, Brgy Malinis, Quezon City, Metro Manila", "address is saved to the technician's profile");
+  ok(meta.id_type && meta.id_no == "", "sign-up saves the ID type with no ID number");
 
   // 2) #5: admin sees name and ID number beside the ID photo, with quick reject reasons
   await p.evaluate(() => { const c = __DB.profiles.find(x => x.email == "ramon@test.com"); Object.assign(c, { id_type: "UMID", id_no: "0111-2222333-4", docs: { vid: { path: "r/vid.jpg", name: "id.jpg" } }, cert_type: null, doc_status: "sinusuri" }) });
