@@ -1,5 +1,5 @@
-// Test ng 070: promo code ng technician (#14) at promo banner ng admin (#15, 12.12).
-// Patakbuhin: node tests/promo070.js   (SHOTS=folder para mag-save ng screenshots)
+// Test ng 075: promo code ng technician (#14) at promo banner ng admin (#15, 12.12).
+// Patakbuhin: node tests/promo075.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;

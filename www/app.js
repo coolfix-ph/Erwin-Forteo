@@ -1358,7 +1358,7 @@ function pick(t, auto) {
   $("site").querySelectorAll("[data-site]").forEach(b => b.onclick = () => { SITE = b.dataset.site; drawSite() });
   const chkPromo = async () => { const c = $("pc").value.trim().toUpperCase(); if (!c) { PROMO = null; $("pcm").textContent = ''; return up() } busy("pca", true); let { data, error } = await sb.rpc("check_promo", { p_code: c, p_amt: est()[0], p_tech: t.id }); if (error && /function|schema cache/i.test(error.message || '')) ({ data, error } = await sb.rpc("check_promo", { p_code: c, p_amt: est()[0] })); busy("pca", false); if (error) { PROMO = null; $("pcm").className = 'err'; $("pcm").textContent = error.message } else { PROMO = { code: c, d: data }; $("pcm").className = 'mute'; $("pcm").textContent = `Na-apply: −${fmt(data)}.` + (credNext() ? ' Hindi muna gagamitin ang credit mo; maiiwan ito para sa susunod.' : '') } up() };
   $("pca").onclick = chkPromo; $("pc").onkeydown = e => { if (e.key == "Enter") { e.preventDefault(); chkPromo() } };
-  // Promo code mula sa link o banner (070): ilagay at i-apply agad.
+  // Promo code mula sa link o banner (075): ilagay at i-apply agad.
   if (PPROMO && !QQ && (!PPROMO.tech_id || PPROMO.tech_id == t.id)) { $("pc").value = PPROMO.code; $("pc").closest("details").open = true; chkPromo() }
   $("sum").addEventListener("cf", up);
   document.querySelectorAll("[data-oc]").forEach(i => i.onchange = () => { up(); if (PROMO) chkPromo() }); if ($("wrc")) $("wrc").onchange = up; up();
@@ -2966,7 +2966,7 @@ async function receipt(b) {
   return '';
 }
 
-// ---------- Promo banner at promo code ng technician (070) ----------
+// ---------- Promo banner at promo code ng technician (075) ----------
 // Banner: settings.promo_banner { on, title, text (customer), tnote (technician), img, code, who: all|customer|tech, until }.
 // Promo code ng technician: siya ang sasagot ng discount, at sa kanya lang magagamit. Link: coollfix.com/?promo=CODE
 let PBAN = null, PPROMO = null, TPROMOS = [];

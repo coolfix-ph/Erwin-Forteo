@@ -1,5 +1,5 @@
--- CoolFix 070: Promo code ng technician (revision #14) at promo banner ng admin (revision #15, 12.12).
--- Patakbuhin pagkatapos ng 067. Ligtas patakbuhin ulit.
+-- CoolFix 075: Promo code ng technician (revision #14) at promo banner ng admin (revision #15, 12.12).
+-- Patakbuhin pagkatapos ng 067 (hindi nakadepende sa 070-074). Ligtas patakbuhin ulit.
 --
 --  #14 Promo code ng technician: gumagawa ang technician ng sariling code at siya ang pumipili kung magkano
 --      ang discount (₱20 hanggang ₱1,000). Shareable ang link (coollfix.com/?promo=CODE).
