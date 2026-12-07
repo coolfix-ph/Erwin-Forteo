@@ -572,6 +572,7 @@ async function loadSettings() {
   CATM = Array.isArray(m.catalog) && m.catalog.length ? m.catalog : (CATM || CAT); CATP = Array.isArray(m.catalog_prov) && m.catalog_prov.length ? m.catalog_prov : null; CBON = m.cashbond_on === true; if (typeof m.cashbond_min == 'number' && m.cashbond_min >= 0) CBMIN = Math.round(m.cashbond_min); useRegion();
   TOPON = m.topup_on !== false;
   TXR = typeof m.tx_reset_at == 'number' && m.tx_reset_at > 0 ? m.tx_reset_at : 0;
+  TXK = TXR && Array.isArray(m.tx_reset_keep) ? m.tx_reset_keep.map(String) : [];
   if (typeof m.support_email == 'string') SUPEM = m.support_email; if (typeof m.support_fb == 'string') SUPFB = m.support_fb;
   if (m.topup_info && typeof m.topup_info == "object") TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' }, bdo: { name: '', number: '' }, gotyme: { name: '', number: '' }, ...m.topup_info };
   if (typeof m.cancel_fee == "number" && m.cancel_fee >= 0) CXFEE = Math.round(m.cancel_fee);
@@ -2129,7 +2130,7 @@ function admOv() {
   A.innerHTML = `<div class='dash'>${rfqNew() ? `<p class='note attn'><b>${rfqNew()}</b> bagong VRV/VRF quotation request mula sa customer. <button class='chip' id='govq'>Tingnan</button></p>` : ''}${pend ? `<p class='note'><b>${pend}</b> technician ang naghihintay ng pag-apruba ng dokumento. <button class='chip' id='gotc'>Suriin</button></p>` : ''}
   <div class='dh'><div><h2>Overview</h2><p class='mute'>${t0.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p></div>
    <div class='chips' role='group' aria-label='Period'>${[[1, 'Ngayon'], [7, '7 araw'], [30, '30 araw']].map(([n, l]) => `<button class='chip' aria-pressed='${AP == n}' data-ap='${n}'>${l}</button>`).join('')}</div></div>
-  ${TXR ? `<p class='note'>Naka-reset sa zero ang bilang noong <b>${dtm(TXR)}</b>. Ang mga booking mula noon lang ang kasama sa totals. <button class='chip' id='gorst'>Tingnan</button></p>` : ''}<div class='kpis'>${kpi('Kabuuang bayad', fmt(g), dl(g, gp))}${kpi('Kita ng CoolFix', fmt(rev(cur)), `${PCT} + ${fmt(bf(done(cur)))} booking fee`)}${kpi('Natapos na booking', nd + `<small> / ${cur.length}</small>`, dl(nd, ndp))}${kpi('Aktibong booking', act.length, act.filter(x => x.st == 'Bago').length + ' naghihintay ng technician')}</div>
+  ${TXR ? `<p class='note'>Naka-reset sa zero ang bilang noong <b>${dtm(TXR)}</b>. Ang mga booking mula noon lang ang kasama sa totals${TXK.length ? `, maliban sa ${TXK.length} technician na hindi isinama sa reset` : ''}. <button class='chip' id='gorst'>Tingnan</button></p>` : ''}<div class='kpis'>${kpi('Kabuuang bayad', fmt(g), dl(g, gp))}${kpi('Kita ng CoolFix', fmt(rev(cur)), `${PCT} + ${fmt(bf(done(cur)))} booking fee`)}${kpi('Natapos na booking', nd + `<small> / ${cur.length}</small>`, dl(nd, ndp))}${kpi('Aktibong booking', act.length, act.filter(x => x.st == 'Bago').length + ' naghihintay ng technician')}</div>
   <div class='grid2'>
    <section class='card'><div class='ch'><h3>Kita kada araw</h3><span class='mute'>Natapos na booking lang</span></div>
     ${AP == 1 ? `<div class='hero'><b>${fmt(g)}</b><span class='mute'>${nd} natapos na booking ngayong araw</span></div>` : `<div class='chart' id='ch'><div class='yax'>${ticks.map(t => `<span>${t >= 1000 ? '₱' + (t / 1000) + 'k' : fmt(t)}</span>`).join('')}</div>
@@ -3610,7 +3611,7 @@ function admCp() {
 // ---------- Admin revisions (046_admin_revisions.sql) ----------
 // Metro Manila vs Probinsya na presyo, ban/pause/delete ng technician, cashbond, VRV/VRF quotation,
 // booking monitor, refresh at Excel download ng lahat ng report.
-var TXR = 0, TOPON = true, AREMIT = null, SUPEM = '', SUPFB = '', CATM = null, CATP = null, RG = 'mm', SVR = 'mm', CBON = false, CBMIN = 2000, CBS = [], RFQ = [], ARFAT = 0, ARFT = null, BKP = 1, VQF = 'bukas';
+var TXR = 0, TXK = [], TOPON = true, AREMIT = null, SUPEM = '', SUPFB = '', CATM = null, CATP = null, RG = 'mm', SVR = 'mm', CBON = false, CBMIN = 2000, CBS = [], RFQ = [], ARFAT = 0, ARFT = null, BKP = 1, VQF = 'bukas';
 // Balangkas ng NCR (lat, lng). Kapareho ng cf_region() sa 046.
 var NCR = [[14.780, 121.030], [14.780, 121.060], [14.770, 121.080], [14.750, 121.090], [14.730, 121.100], [14.700, 121.110], [14.670, 121.130], [14.640, 121.130], [14.620, 121.110], [14.600, 121.105], [14.580, 121.110], [14.560, 121.110], [14.540, 121.105], [14.510, 121.100], [14.480, 121.070], [14.450, 121.060], [14.420, 121.055], [14.380, 121.065], [14.355, 121.050], [14.360, 121.020], [14.400, 120.990], [14.420, 120.980], [14.440, 120.975], [14.460, 120.960], [14.475, 120.965], [14.500, 120.975], [14.535, 120.975], [14.570, 120.975], [14.620, 120.955], [14.650, 120.935], [14.670, 120.915], [14.720, 120.930], [14.745, 120.950], [14.760, 120.970], [14.765, 121.000]];
 var PROVRX = /\b(cavite|rizal|bulacan|laguna|batangas|pampanga|bataan|tarlac|nueva ecija|zambales|quezon province|pangasinan|cebu|davao|iloilo|bacolod|negros|bohol|leyte|samar|palawan|mindoro|albay|camarines|sorsogon|isabela|cagayan|benguet|baguio|ilocos|la union|aurora|marinduque|romblon|masbate|antique|capiz|aklan|zamboanga|misamis|bukidnon|lanao|cotabato|sultan kudarat|sarangani|agusan|surigao|basilan|sulu|tawi)\b/;
@@ -3692,20 +3693,30 @@ function locOf(u) {
 
 // ----- Reset ng bilang ng transaction (#1) -----
 // Hindi binubura ang booking. Ang tx_reset_at (ms) ang simula ng bilang sa Overview, Transactions, Technicians at Customers.
-const RTX = () => TXR ? TX.filter(x => x.ts >= TXR) : TX;
+// tx_reset_keep: mga technician na hindi isinama sa reset (buo pa rin ang bilang ng mga booking nila).
+const RTX = () => TXR ? TX.filter(x => x.ts >= TXR || TXK.includes(String(x.tech_id))) : TX;
 function resetCard() {
-  return `<section class='card' id='rstc' style='margin:0 0 12px'><div class='ch'><h3>I-reset ang transaction sa zero</h3>${TXR ? `<span class='pill wt'>Naka-reset</span>` : ''}</div><p class='mute' style='margin:0 0 8px;font-size:13px'>${TXR ? `Naka-reset noong <b>${dtm(TXR)}</b>. Ang mga booking mula noon lang ang binibilang sa Overview, Transactions, Technicians at Customers.` : 'Babalik sa ₱0 ang kabuuang bayad, kita ng CoolFix at bilang ng booking sa Overview, Transactions, Technicians at Customers.'} Hindi nabubura ang mga booking, resibo at history ng customer at technician, at kasama pa rin ang lahat sa Excel report.</p>
+  const kn = TXK.map(id => (PROFILES.find(p => p.id == id) || {}).name).filter(Boolean);
+  return `<section class='card' id='rstc' style='margin:0 0 12px'><div class='ch'><h3>I-reset ang transaction sa zero</h3>${TXR ? `<span class='pill wt'>Naka-reset</span>` : ''}</div><p class='mute' style='margin:0 0 8px;font-size:13px'>${TXR ? `Naka-reset noong <b>${dtm(TXR)}</b>. Ang mga booking mula noon lang ang binibilang sa Overview, Transactions, Technicians at Customers.${kn.length ? ` Hindi kasama sa reset (buo pa rin ang bilang): <b>${kn.map(esc).join(', ')}</b>.` : ''}` : 'Babalik sa ₱0 ang kabuuang bayad, kita ng CoolFix at bilang ng booking sa Overview, Transactions, Technicians at Customers. Pwede kang pumili ng technician na hindi isasama sa reset.'} Hindi nabubura ang mga booking, resibo at history ng customer at technician, at kasama pa rin ang lahat sa Excel report.</p>
   <div id='rsbox'></div><div class='row2' id='rsbtn'><button class='btn danger' id='rsgo'>${TXR ? 'I-reset ulit sa zero' : 'I-reset sa zero'}</button>${TXR ? `<button class='btn alt' id='rsun'>I-undo ang reset</button>` : ''}</div><p class='err' id='rse' role='alert'></p></section>`;
 }
 function bindReset() {
-  const e = $('rse'), done = async (v, b) => { busy(b, true); const er = await saveSetting('tx_reset_at', v); busy(b, false); if (er) return e.textContent = 'Hindi na-save: ' + er.message; TXR = v; admTx() };
+  const e = $('rse'), done = async (v, keep, b) => { busy(b, true); const er = await saveSetting('tx_reset_keep', keep) || await saveSetting('tx_reset_at', v); busy(b, false); if (er) return e.textContent = 'Hindi na-save: ' + er.message; TXR = v; TXK = keep; admTx() };
   $('rsgo').onclick = () => {
     $('rsbtn').hidden = true;
-    $('rsbox').innerHTML = `<p class='note'><b>I-reset sa zero ang lahat ng transaction totals?</b> Magsisimula ulit sa ₱0 ang bilang mula ngayon. Pwede itong i-undo.</p><label>I-type ang <b>RESET</b> para ituloy<input id='rsc' autocomplete='off'></label><div class='row2'><button class='btn danger' id='rsok'>I-reset na</button><button class='btn alt' id='rsx'>Huwag</button></div>`;
+    const T = PROFILES.filter(u => u.role == 'technician').sort((a, b) => String(a.name).localeCompare(b.name)), nb = id => TX.filter(x => x.tech_id == id).length;
+    $('rsbox').innerHTML = `<p class='note'><b>I-reset sa zero ang transaction totals?</b> Magsisimula ulit sa ₱0 ang bilang mula ngayon. Pwede itong i-undo.</p>
+    <p class='gh' style='margin:8px 0 4px'>Lagyan ng check ang technician na <b>hindi isasama</b> sa reset (mananatili ang bilang nila)</p>
+    ${T.length ? `<label class='ck' style='font-weight:700'><input type='checkbox' id='rsall'> Piliin lahat (${T.length})</label><input id='rsq' type='search' placeholder='Hanapin ang technician' aria-label='Hanapin ang technician' style='margin:4px 0'><div id='rsl' style='max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px'>${T.map(u => `<label class='ck' data-rsn='${esc(String(u.name || '').toLowerCase())}'><input type='checkbox' data-rsk='${esc(u.id)}' ${TXK.includes(String(u.id)) ? 'checked' : ''}> ${esc(u.name || 'Technician')} <small class='mute'>· ${nb(u.id)} booking</small></label>`).join('')}</div><p class='mute' id='rsn' style='font-size:13px;margin:4px 0 8px'></p>` : `<p class='mute'>Wala pang technician.</p>`}
+    <label>I-type ang <b>RESET</b> para ituloy<input id='rsc' autocomplete='off'></label><div class='row2'><button class='btn danger' id='rsok'>I-reset na</button><button class='btn alt' id='rsx'>Huwag</button></div>`;
+    const ks = () => [...A.querySelectorAll('[data-rsk]')], sync = () => { const c = ks().filter(x => x.checked).length; if ($('rsall')) { $('rsall').checked = c && c == ks().length; $('rsall').indeterminate = c > 0 && c < ks().length } if ($('rsn')) $('rsn').textContent = c ? `${c} technician ang hindi isasama sa reset.` : 'Lahat ng technician ay isasama sa reset.' };
+    ks().forEach(x => x.onchange = sync); sync();
+    if ($('rsall')) $('rsall').onchange = ev => { ks().forEach(x => { if (!x.closest('label').hidden) x.checked = ev.target.checked }); sync() };
+    if ($('rsq')) $('rsq').oninput = ev => { const q = ev.target.value.toLowerCase().trim(); A.querySelectorAll('[data-rsn]').forEach(l => l.hidden = q && !l.dataset.rsn.includes(q)) };
     $('rsx').onclick = () => admTx(); $('rsc').oninput = () => { e.textContent = '' };
-    $('rsok').onclick = () => $('rsc').value.trim().toUpperCase() != 'RESET' ? e.textContent = 'I-type ang RESET.' : done(Date.now(), 'rsok');
+    $('rsok').onclick = () => $('rsc').value.trim().toUpperCase() != 'RESET' ? e.textContent = 'I-type ang RESET.' : done(Date.now(), ks().filter(x => x.checked).map(x => x.dataset.rsk), 'rsok');
   };
-  if ($('rsun')) $('rsun').onclick = () => done(0, 'rsun');
+  if ($('rsun')) $('rsun').onclick = () => done(0, [], 'rsun');
 }
 
 
