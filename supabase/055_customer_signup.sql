@@ -23,28 +23,6 @@ end $$;
 drop trigger if exists cf_signup_rules on auth.users;
 create trigger cf_signup_rules before insert on auth.users for each row execute function public.cf_signup_rules();
 
--- 3. Nakalimutan ang email: hanapin ang email gamit ang mobile number (naka-mask, may limit).
--- 4. Burahin ang sariling customer account.
-
--- 1 at 2: sinusuri bago gawin ang login (auth.users).
-create or replace function public.cf_signup_rules()
-returns trigger language plpgsql security definer set search_path = public as $$
-declare m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
-begin
-  if m->>'role' = 'company' then
-    raise exception 'Soon to open: hindi pa bukas ang sign-up para sa Company / Business owner';
-  end if;
-  -- Ang app ay laging nagpapadala ng role. Ang Google sign-in (walang role) ay dumadaan sa ibang daloy.
-  if m->>'role' = 'customer' then
-    if coalesce(m->>'phone', '') !~ '^09[0-9]{9}$' then
-      raise exception 'Kailangan ang mobile number (hal. 09171234567)';
-    end if;
-  end if;
-  return new;
-end $$;
-drop trigger if exists cf_signup_rules on auth.users;
-create trigger cf_signup_rules before insert on auth.users for each row execute function public.cf_signup_rules();
-
 -- 3. Nakalimutan ang email. Ibinabalik lang ang naka-mask na email (hal. ma***@gm***.com), at
 --    hanggang 5 subok lang kada number kada oras para hindi magamit sa paghahanap ng tao.
 create table if not exists public.email_lookups (phone text not null, at timestamptz not null default now());
