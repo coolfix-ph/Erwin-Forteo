@@ -143,7 +143,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const rgT = await p.textContent("#auth"); ok(!rgT.includes("Market reference") && rgT.includes("Rate guide ng CoolFix"), "technician rate guide has no market reference");
   await p.evaluate(() => scrollTo(0, 0)); await shot("rv-12-tech-rate-guide", false);
   await login("maria@test.com"); await p.click("[data-t=rg]"); await p.waitForTimeout(300);
-  ok((await p.textContent("#auth")).includes("Market reference"), "customer rate guide still has the market reference");
+  ok(!(await p.textContent("#auth")).includes("Market reference") && (await p.textContent("#auth")).includes("Rate guide ng CoolFix"), "customer rate guide has no market reference");
   ok(errs.length == 0, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });
