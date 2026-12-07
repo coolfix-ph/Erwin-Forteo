@@ -1382,19 +1382,21 @@ function pick(t, auto) {
     CART = []; cat = null; await loadQ(); home();
     $("panel").insertAdjacentHTML("afterbegin", `<p class="note wty" role="status">Naipadala ang request mo ${auto ? 'sa technician' : 'kay ' + esc(nm)}. Sasabihan ka namin kapag may presyo na.</p>`);
   };
-  if ($("adm")) $("adm").onclick = () => addressPicker(C, v => { if (!v) return; $("ad").value = v.text; C = { lat: v.lat, lng: v.lng }; CK = true; { const r0 = RG; useRegion(); if (r0 != RG) $("be").textContent = `Nagbago ang presyo: ${RGN[RG]} na ang lokasyon mo. Tingnan ulit ang cart.` } TECHS.forEach(place); if (GL) mapMe() });
+  let BPK = null;
+  if ($("ad")) $("ad").oninput = () => { BPK = null };
+  if ($("adm")) $("adm").onclick = () => addressPicker(homePin($("ad").value) || C, v => { if (!v) return; $("ad").value = v.text; C = { lat: v.lat, lng: v.lng }; CK = true; BPK = { ...C }; { const r0 = RG; useRegion(); if (r0 != RG) $("be").textContent = `Nagbago ang presyo: ${RGN[RG]} na ang lokasyon mo. Tingnan ulit ang cart.` } TECHS.forEach(place); if (GL) mapMe() });
   $("bk").onclick = async () => {
     const ad = $("ad").value.trim(); if (ad.length < 5) { $("be").textContent = "Ilagay ang buong address mo."; return }
     if (ST == null) { $("be").textContent = "Pumili ng oras sa kalendaryo."; return }
     if ($("own") && !$("own").checked) { $("be").textContent = "Kumpirmahin muna na ikaw ang may-ari ng cellphone (para sa FRP bypass)."; return }
     if (ST != 'now' && !slotOk(ST, BUSY)) { $("be").textContent = "Hindi na pwede ang oras na iyon. Pumili ng ibang oras."; drawSched(); return }
-    const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n);
+    const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n), bp = BPK || homePin(ad) || (CK ? C : null);
     busy("bk", true);
     // Ang server ang nagkukuwenta ng presyo mula sa items; ang amt dito ay pantantiya lang.
-    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(CK ? { cust_lat: C.lat, cust_lng: C.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}), ...($("wrc") && $("wrc").checked ? { want_receipt: true } : {}) }).select().single();
+    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(bp ? { cust_lat: bp.lat, cust_lng: bp.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}), ...($("wrc") && $("wrc").checked ? { want_receipt: true } : {}) }).select().single();
     busy("bk", false);
     if (error) { $("be").textContent = "Hindi na-book: " + error.message; return }
-    if (!USER.addr) { USER.addr = ad; sb.from("profiles").update({ addr: ad }).eq("id", USER.id) }
+    if (!USER.addr) saveAddr(ad, bp ? { lat: bp.lat, lng: bp.lng } : null);
     CART = []; cat = null; if (QQ) { QBK = null; loadQ() }
     if (data.promo == 'CREDIT') { const c = credNext(); if (c) c.booking_id = data.id }
     TRACK = upsertTx(data); trackView(); loadMine();
@@ -1735,7 +1737,7 @@ function techDash() {
     : `<div class="jb doc ${ds}"><b>${noId && ds != "kulang" ? "Kailangan na rin ng Valid ID" : ds == "aprubado" ? "Palitan ang dokumento" : ds == "sinusuri" ? "Sinusuri na ng admin ang dokumento mo" : ds == "tinanggihan" ? "Hindi naaprubahan ang dokumento mo" : "Kailangan ng dokumento bago makatanggap ng booking"}</b>
     <p class="mute" style="margin:4px 0">${noId && ds != "kulang" ? `Bagong requirement ang valid ID para sa lahat ng technician. I-upload ito sa ibaba.${ds == "aprubado" ? " Susuriin ulit ito ng admin, kaya hindi ka muna makakapag-online hangga't hindi naaaprubahan." : ""}` : ds == "sinusuri" && !RE ? `${ctName(u.cert_type)} · ${REQ ? "Makakapag-online ka kapag naaprubahan na ng admin." : "Pwede ka nang mag-online habang sinusuri."}` : ds == "tinanggihan" ? `Dahilan: ${esc(u.doc_note || "—")}. Mag-upload ulit ng malinaw na kopya.` : ds == "aprubado" ? "Kapag nagpalit ka, susuriin ulit ito ng admin at hindi ka muna makakapag-online." : "I-upload ang valid ID mo. Kung may NC II o training certificate ka, i-upload din para sa Certified and Verified Technician badge."}</p>
     ${form ? `<div id="dz"></div><p class="err" id="dze" role="alert"></p><button class="btn" id="dsub">I-submit ang dokumento</button>${RE ? `<button class="btn alt" id="dcx">Huwag na</button>` : ""}` : `<button class="chip" id="reup">Palitan ang dokumento</button>`}</div>`;
-  A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2>${acctOff ? `<div class="jb doc tinanggihan"><b>Naka-pause ang account mo</b><p class="mute" style="margin:4px 0">${u.acct_note ? 'Dahilan: ' + esc(u.acct_note) + '. ' : ''}Kumpletuhin ang kulang na requirements sa ibaba. Hindi ka muna makakapag-online o makakatanggap ng booking. Para sa reactivation, ${contactH()}.</p></div>` : ''}${qBoxT(u)}<p class="mute" style="margin:0">${esc((u.services || []).map(svl).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. Sumusunod sa iyo ang lokasyon mo habang bukas ang app. I-tap para mag-offline." : lock ? (!dlock ? (acctOff ? 'Naka-pause ang account mo. Tingnan ang paalala sa itaas.' : owe ? `Mag-remit muna ng ${fmt(REMIT.owed)} sa CoolFix para makapag-online.` : offH ? `Wala ka sa oras ng iskedyul mo (${esc(availTxt(u.avail))}).` : `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.`) : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button><div id="rmb">${remitBox()}</div>${availBox(u)}${idBox(u)}${nearBox()}${pushBox()}${voiceBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div>${undoBox(J)}${custSearchBox()}<button class="btn alt" id="goir">🚨 Mag-report ng incident sa CoolFix</button>${techCleanBox()}${docsBox(J)}${srBox(J)}${earnBox(J)}<div id="myrv"></div>${commBox(u)}${acctBox()}<p class="err" id="pe" role="alert"></p></div>`;
+  A.innerHTML = `<div class="panel au"><h2>Kumusta, ${esc(first(u.name))}!</h2>${acctOff ? `<div class="jb doc tinanggihan"><b>Naka-pause ang account mo</b><p class="mute" style="margin:4px 0">${u.acct_note ? 'Dahilan: ' + esc(u.acct_note) + '. ' : ''}Kumpletuhin ang kulang na requirements sa ibaba. Hindi ka muna makakapag-online o makakatanggap ng booking. Para sa reactivation, ${contactH()}.</p></div>` : ''}${qBoxT(u)}<p class="mute" style="margin:0">${esc((u.services || []).map(svl).join(", "))} · ${esc(u.addr || "—")}</p><button type="button" class="olbar${u.online ? " on" : ""}" id="ol" role="switch" aria-checked="${!!u.online}" ${lock ? "disabled" : ""}><span class="old"></span><span class="nt"><b>${u.online ? "Online ka" : "Offline ka"}</b><small>${u.online ? "Nakikita ka ng mga customer at pwede kang ma-book. Sumusunod sa iyo ang lokasyon mo habang bukas ang app. I-tap para mag-offline." : lock ? (!dlock ? (acctOff ? 'Naka-pause ang account mo. Tingnan ang paalala sa itaas.' : owe ? `Mag-remit muna ng ${fmt(REMIT.owed)} sa CoolFix para makapag-online.` : offH ? `Wala ka sa oras ng iskedyul mo (${esc(availTxt(u.avail))}).` : `Kulang ang wallet mo (minimum ${fmt(WMIN)}). Mag-top up muna para makapag-online.`) : ds == "sinusuri" ? "Hinihintay ang pag-apruba ng admin sa dokumento mo." : "I-upload muna ang dokumento sa ibaba para makapag-online.") : "Hindi ka nakikita ng mga customer. I-tap para mag-online."}</small></span><span class="sw" aria-hidden="true"><i></i></span></button><div id="rmb">${remitBox()}</div>${availBox(u)}${addrBox()}${idBox(u)}${nearBox()}${pushBox()}${voiceBox()}${docBox}${certBox()}${profMini()}${walletMini()}<div class='stats'><div><b>${fmt(earn)}</b><small>Kita ngayon (${TPCT})</small></div><div><b>${done.length}</b><small>Natapos</small></div><div><b>${unreadN()}</b><small>Bagong mensahe</small></div></div><p class="err" id="de" role="alert"></p>${techCal(J)}<h3 style="margin:16px 0 4px">Mga aktibong booking</h3><div aria-live="polite">${act.length ? act.map(card).join('') : `<p class="mute">${u.online ? "Naghihintay ng request… Lalabas dito ang bagong booking." : lock ? "Makikita ka ng mga customer kapag aprubado na ang dokumento mo at naka-Online ka." : "Offline ka. I-on ang Online para makita ka ng mga customer."}</p>`}</div>${undoBox(J)}${custSearchBox()}<button class="btn alt" id="goir">🚨 Mag-report ng incident sa CoolFix</button>${techCleanBox()}${docsBox(J)}${srBox(J)}${earnBox(J)}<div id="myrv"></div>${commBox(u)}${acctBox()}<p class="err" id="pe" role="alert"></p></div>`;
   if ($("dz")) { if (!CT) CT = u.cert_type || null; mountDocs($("dz")) }
   bindCertBox();
   if ($("reup")) $("reup").onclick = () => { RE = true; techDash() };
@@ -1772,7 +1774,7 @@ function techDash() {
   A.querySelectorAll("[data-tcx]").forEach(b => b.onclick = () => { const id = +b.dataset.tcx, w = $("cx-" + id).value.trim(); if (w.length < 3) { $("de").textContent = "Ilagay ang dahilan ng pag-cancel."; return } rpcB(b, "tech_cancel_booking", { bid: id, why: w }, id) });
   A.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => rpcB(b, "tech_undo_done", { bid: +b.dataset.undo }, +b.dataset.undo));
   bindCS();
-  bindAvail(); bindId(); A.querySelectorAll("#rmb [data-gowl]").forEach(b => b.onclick = () => { TAB = 'wl'; show() });
+  bindAvail(); bindAddr(() => { const y = scrollY; techDash(); scrollTo(0, y) }); bindId(); A.querySelectorAll("#rmb [data-gowl]").forEach(b => b.onclick = () => { TAB = 'wl'; show() });
   A.querySelectorAll("[data-s]").forEach(b => b.onclick = async () => { b.disabled = true; const r = await setStatus(+b.dataset.b, b.dataset.s); if (r) { $("de").textContent = r; b.disabled = false } else if (b.dataset.s == 'Papunta na') { const j = TX.find(x => x.id == +b.dataset.b); if (j) techMap(j) } });
   bindAcct(); bindTechClean(A); bindVoice(A, () => { const y = scrollY; techDash(); scrollTo(0, y) });
   bindEdit(A, () => { const y = scrollY; techDash(); scrollTo(0, y) }); bindDocs(A); ncInline(); nearLoad(); if ($("goir")) $("goir").onclick = () => { TAB = 'cs'; show(); scrollTo(0, 0) };
@@ -2039,9 +2041,9 @@ function chatView(f) {
 function profile() {
   VIEW = "me"; const u = USER, c = u.role == 'customer', row = (a, b) => `<div class='row'><span class='mute'>${a}</span><span>${esc(b)}</span></div>`;
   const B = c ? myBookings() : myJobs();
-  A.innerHTML = `<div class='panel au'>${picBox()}${row('Email', u.email || '')}${u.phone ? row('Cellphone', u.phone) : ''}${c && u.addr ? row('Address', u.addr) : ''}${pushBox()}${voiceBox()}${c ? custAcctBox() + savedBox() + refBox() + plansBox() : techCoBox() + techProfForm()}
+  A.innerHTML = `<div class='panel au'>${picBox()}${row('Email', u.email || '')}${u.phone ? row('Cellphone', u.phone) : ''}${addrBox()}${pushBox()}${voiceBox()}${c ? custAcctBox() + savedBox() + refBox() + plansBox() : techCoBox() + techProfForm()}
  <h2 style='margin-top:16px'>${c ? 'Mga booking' : 'Mga trabaho'}</h2>${B.length ? B.slice(0, 10).map(b => `<div class='row'><span>${esc(b.svc)}<br><small class='mute'>${esc(c ? b.tech_name : b.cust_name)} · ${esc(b.code || '')}</small></span><span style="text-align:right"><span class='pill ${b.st == 'Natapos' ? 'ok' : ['Kinansela', 'Tinanggihan'].includes(b.st) ? 'no' : ''}'>${esc(b.st)}</span><br><small class='mute'>${dstr(b.ts)}</small>${c && (ACTIVE.includes(b.st) || b.st == 'Natapos') ? `<br><button class="chip" data-tr="${b.id}">${b.st == 'Natapos' ? (b.rating ? 'Tingnan' : 'I-rate') : 'I-track'}</button>` : ''}${c && b.st == 'Natapos' ? ` <button class="chip" data-rcp="${b.id}">Resibo</button>` : ''}</span></div>`).join('') : '<p class="mute">Wala pa.</p>'}<button class='btn alt' id='pl'>Mag-log out</button></div>`;
-  $('pl').onclick = () => $('lo').click(); if (!c) bindTechCo(); bindPic(() => { const y = scrollY; profile(); scrollTo(0, y) }); bindTechProf(); bindPush();
+  $('pl').onclick = () => $('lo').click(); if (!c) bindTechCo(); bindPic(() => { const y = scrollY; profile(); scrollTo(0, y) }); bindTechProf(); bindPush(); bindAddr(() => { const y = scrollY; profile(); scrollTo(0, y) });
   bindVoice(A, () => { const y = scrollY; profile(); scrollTo(0, y) });
   if (c) { const re = () => { const y = scrollY; profile(); scrollTo(0, y) }; bindRef(re); bindPlans(re); bindSaved(A); bindCustAcct(re) }
   A.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { TRACK = TX.find(x => x.id == b.dataset.tr); TAB = 'find'; show() });
@@ -2380,7 +2382,7 @@ function bindPw(u) {
 async function admDoc(id) {
   VIEW = 'doc'; const u = PROFILES.find(p => p.id == id); if (!u) return adminView();
   const ks = docKeys(u.cert_type).filter(k => u.docs && u.docs[k]), miss = docKeys(u.cert_type).filter(k => !(u.docs && u.docs[k])).map(k => DOCS[k]);
-  A.innerHTML = `<div class='panel au wide'><button class='chip' id='bk'>← Bumalik</button><h2 style='margin-top:12px'>${esc(u.name)}</h2><p class='mute' style='margin:0'>${esc(u.email || '')} · ${esc(u.phone || '')}<br>${esc((u.services || []).join(', '))} · ${esc(u.addr || '—')}</p>
+  A.innerHTML = `<div class='panel au wide'><button class='chip' id='bk'>← Bumalik</button><h2 style='margin-top:12px'>${esc(u.name)}</h2><p class='mute' style='margin:0'>${esc(u.email || '')} · ${esc(u.phone || '')}<br>${esc((u.services || []).join(', '))} · ${esc(u.addr || '—')}${u.home_addr ? `<br>📍 Address: ${esc(u.home_addr)}` : ''}</p>
   <p>Uri ng dokumento: <b>${ctName(u.cert_type)}</b> ${dpill(u.doc_status)}</p>
   ${miss.length ? `<p class='note'>Kulang pa: <b>${miss.join(', ')}</b></p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div>
   <h3 style='margin:16px 0 4px'>Certificate at iba pang dokumento</h3><p class='mute' style='margin:0 0 6px;font-size:13px'>Ang aprubadong NC II at training certificate lang ang nakikita ng customer. Pribado ang Brgy Clearance, NBI at COE.</p>${certAdmH(CERTS.filter(c => c.tech_id == u.id), false)}
@@ -2677,6 +2679,80 @@ async function addressPicker(start, done) {
   $('pkq').onsearch = search;
   $('pkok').onclick = () => { if (!cur) return; const det = $('pkd').value.trim(); close({ ...cur, text: [det, cur.top, cur.sub].filter(Boolean).join(', ') }) };
 }
+
+// ---------- Address ko: palitan ng customer at technician ang address at pin nila ----------
+// Customer: profiles.addr + pin (lat, lng). Ito ang batayan ng presyo (Metro Manila o Probinsya) at ng pin sa mapa ng technician.
+// Technician: home_addr (pribado, admin lang ang nakakakita) + pin na gamit kapag hindi naka-on ang GPS. 067_edit_address.sql.
+let ADE = null, ADMSG = '';
+const myAddr = u => u.role == 'customer' ? (u.addr || '') : (u.home_addr || '');
+const myPin = () => USER && USER.lat != null && USER.lng != null ? { lat: USER.lat, lng: USER.lng } : null;
+// Pin mula sa sinulat na address (kapag hindi pumili sa mapa).
+async function findPin(t) {
+  if (GM) return geoAddr(t);
+  if (LF) { const r = (await PICK.osm.search(t))[0]; return r ? { lat: r.lat, lng: r.lng } : null }
+  return null;
+}
+async function saveAddr(text, pin) {
+  const u = USER, c = u.role == 'customer';
+  let { error } = await sb.rpc('set_my_address', { a: text, la: pin ? pin.lat : null, ln: pin ? pin.lng : null });
+  // Kung hindi pa napapatakbo ang 067: diretso sa profile ang customer.
+  if (error && c && (error.code == 'PGRST202' || /set_my_address/.test(error.message || ''))) ({ error } = await sb.from('profiles').update({ addr: text, lat: pin ? pin.lat : null, lng: pin ? pin.lng : null }).eq('id', u.id).select('id').single());
+  if (error) return error.message;
+  if (c) { u.addr = text; u.lat = pin ? pin.lat : null; u.lng = pin ? pin.lng : null; localStorage.setItem('cf_ap_' + u.id, '1') }
+  else { u.home_addr = text; if (pin) { u.lat = pin.lat; u.lng = pin.lng } }
+  if (c && pin && !CK) { C = { ...pin }; TECHS.forEach(place) }
+  return '';
+}
+function addrBox() {
+  const u = USER; if (!u || !['customer', 'technician'].includes(u.role)) return '';
+  const c = u.role == 'customer', a = myAddr(u), pin = myPin(), E = ADE;
+  const rg = c && (a || pin) ? rgOf(a, pin && pin.lat, pin && pin.lng) : null;
+  const can = LF || GM;
+  if (!E) return `<section class="jb adbx" id="adbx"><div class="adh"><div style="flex:1;min-width:0"><b>📍 ${c ? 'Address ko' : 'Address at pin ko sa mapa'}</b>
+   <p style="margin:2px 0 0">${a ? esc(a) : `<span class="mute">Wala pang address.</span>`}</p>
+   <small class="mute">${pin ? '✓ Naka-pin sa mapa' : 'Wala pang pin sa mapa'}${rg ? ` · Presyo para sa <b>${RGN[rg]}</b>` : ''}</small></div>
+   <button class="chip" id="ade" type="button">${a || pin ? 'Palitan' : 'Ilagay'}</button></div>${ADMSG ? `<p class="okt" role="status" style="margin:6px 0 0">${esc(ADMSG)}</p>` : ''}</section>`;
+  const nrg = c ? rgOf(E.text, E.pin && E.pin.lat, E.pin && E.pin.lng) : null;
+  return `<section class="jb adbx" id="adbx"><b>📍 ${c ? 'Palitan ang address ko' : 'Palitan ang address at pin ko'}</b>
+   <p class="mute" style="font-size:13px;margin:4px 0 8px">${c ? 'Ito ang gagamitin sa booking, sa presyo (Metro Manila o Probinsya), at sa pin mo sa mapa ng technician.' : 'Admin lang ng CoolFix ang makakakita ng address mo. Ang pin ang lokasyon mo sa mapa kapag hindi naka-on ang GPS. Habang Online at naka-on ang GPS, sumusunod sa iyo ang pin.'}</p>
+   ${can ? `<div class="chips"><button class="chip adb" id="adm2" type="button">🗺️ Piliin sa mapa</button><button class="chip adb" id="adg" type="button">${ME_SVG} Gamitin ang location ko ngayon</button></div>` : ''}
+   <label>Address<textarea id="adt" maxlength="300" rows="2" placeholder="Bahay/Unit, Kalye, Brgy., Lungsod, Probinsya">${esc(E.text)}</textarea></label>
+   <small class="mute" id="adp">${E.pin ? (E.moved ? '✓ Bagong pin sa mapa' : '✓ Naka-pin sa mapa') : 'Wala pang pin. Piliin sa mapa para eksakto.'}${nrg ? ` · Presyo para sa <b>${RGN[nrg]}</b>` : ''}</small>
+   <p class="err" id="adx" role="alert"></p><div class="adact"><button class="btn alt" id="adc" type="button">Huwag na</button><button class="btn" id="ads" type="button">I-save</button></div></section>`;
+}
+function bindAddr(re) {
+  const box = $('adbx'); if (!box) return;
+  const redraw = () => { box.outerHTML = addrBox(); bindAddr(re) };
+  if ($('ade')) { $('ade').onclick = () => { ADMSG = ''; ADE = { text: myAddr(USER), pin: myPin(), moved: false, typed: false }; redraw(); const t = $('adt'); if (t) t.focus() }; return }
+  const E = ADE, pick = start => addressPicker(start, v => { if (!v || ADE !== E) return; E.text = v.text; E.pin = { lat: v.lat, lng: v.lng }; E.moved = true; E.typed = false; redraw() });
+  $('adt').oninput = () => { E.text = $('adt').value; E.typed = true };
+  if ($('adm2')) $('adm2').onclick = () => pick(E.pin || (CK ? C : null) || C);
+  if ($('adg')) $('adg').onclick = async () => { const b = $('adg'); b.disabled = true; const p = await getLoc(); b.disabled = false; if (!p) { $('adx').textContent = 'Hindi makuha ang location mo. Payagan ang location sa settings ng browser, o piliin sa mapa.'; return } pick(p) };
+  $('adc').onclick = () => { ADE = null; redraw() };
+  $('ads').onclick = async () => {
+    const text = $('adt').value.replace(/\s+/g, ' ').trim(); E.text = text;
+    if (text.length < 5) { $('adx').textContent = 'Ilagay ang buong address (Bahay/Unit, Kalye, Brgy., Lungsod).'; return }
+    busy('ads', true); $('adx').textContent = '';
+    let pin = E.pin, note = '';
+    // Binago ang sulat pero hindi pumili sa mapa: hanapin ang bagong pin mula sa address.
+    if (E.typed && !E.moved && text != myAddr(USER)) { const p = await findPin(text); if (p) pin = p; else if (USER.role == 'customer') { pin = null; note = ' Hindi ma-pin ang address na ito. Piliin sa mapa para eksakto.' } }
+    const r0 = RG, e = await saveAddr(text, pin); busy('ads', false);
+    if (e) { $('adx').textContent = 'Hindi na-save: ' + e; return }
+    ADE = null; let msg = 'Na-save ang address mo.' + note;
+    if (USER.role == 'customer') { useRegion(); if (r0 != RG) msg += ` Nagbago ang presyo: ${RGN[RG]} na.` }
+    ADMSG = msg; setTimeout(() => { ADMSG = '' }, 0); re ? re() : redraw();
+  };
+}
+
+// Mabilis na pagpalit ng address mula sa home (linya ng presyo).
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-rgad]'); if (!b || !USER || USER.role != 'customer') return;
+  addressPicker(myPin() || C, async v => {
+    if (!v) return; const r0 = RG, er = await saveAddr(v.text, { lat: v.lat, lng: v.lng });
+    if (er) { const x = document.querySelector('.rgl'); if (x) x.insertAdjacentHTML('beforeend', `<br><span class="err">Hindi na-save: ${esc(er)}</span>`); return }
+    useRegion(); if (VIEW == 'home') home(); const x = document.querySelector('.rgl'); if (x) x.insertAdjacentHTML('beforeend', `<br><span class="okt">Na-save ang address mo.${r0 != RG ? ` Nagbago ang presyo: ${RGN[RG]} na.` : ''}</span>`);
+  });
+});
 
 // ---------- Onboarding (Terms, location) ----------
 const TERMS_V = "2026-11-27";
@@ -3401,6 +3477,8 @@ var TOPON = true, AREMIT = null, SUPEM = '', SUPFB = '', CATM = null, CATP = nul
 // Balangkas ng NCR (lat, lng). Kapareho ng cf_region() sa 046.
 var NCR = [[14.780, 121.030], [14.780, 121.060], [14.770, 121.080], [14.750, 121.090], [14.730, 121.100], [14.700, 121.110], [14.670, 121.130], [14.640, 121.130], [14.620, 121.110], [14.600, 121.105], [14.580, 121.110], [14.560, 121.110], [14.540, 121.105], [14.510, 121.100], [14.480, 121.070], [14.450, 121.060], [14.420, 121.055], [14.380, 121.065], [14.355, 121.050], [14.360, 121.020], [14.400, 120.990], [14.420, 120.980], [14.440, 120.975], [14.460, 120.960], [14.475, 120.965], [14.500, 120.975], [14.535, 120.975], [14.570, 120.975], [14.620, 120.955], [14.650, 120.935], [14.670, 120.915], [14.720, 120.930], [14.745, 120.950], [14.760, 120.970], [14.765, 121.000]];
 var PROVRX = /\b(cavite|rizal|bulacan|laguna|batangas|pampanga|bataan|tarlac|nueva ecija|zambales|quezon province|pangasinan|cebu|davao|iloilo|bacolod|negros|bohol|leyte|samar|palawan|mindoro|albay|camarines|sorsogon|isabela|cagayan|benguet|baguio|ilocos|la union|aurora|marinduque|romblon|masbate|antique|capiz|aklan|zamboanga|misamis|bukidnon|lanao|cotabato|sultan kudarat|sarangani|agusan|surigao|basilan|sulu|tawi)\b/;
+// Ang naka-save na pin ng customer, kung ang address na gamit ay ang naka-save na address.
+const homePin = ad => USER && USER.role == 'customer' && USER.addr && String(ad || '').trim() == USER.addr.trim() ? myPin() : null;
 function rgOf(addr, la, ln) {
   const a = String(addr || '').toLowerCase();
   if (/(metro manila|\bncr\b|national capital region)/.test(a)) return 'mm';
@@ -3412,12 +3490,12 @@ const RGN = { mm: 'Metro Manila', prov: 'Probinsya' };
 function useRegion() {
   if (!CATM) CATM = CAT;
   if (!USER || USER.role != 'customer') { CAT = CATM; return }
-  const ad = ($('ad') && $('ad').value) || USER.addr || '', p = CK ? C : USER.lat != null ? { lat: USER.lat, lng: USER.lng } : null;
+  const ad = ($('ad') && $('ad').value) || USER.addr || '', hp = homePin(ad), p = hp || (CK ? C : myPin());
   const r = rgOf(ad, p && p.lat, p && p.lng), was = RG; RG = r; CAT = r == 'prov' ? (CATP || CATM) : CATM;
   if (was != r && typeof CART != 'undefined' && CART.length) CART = CART.filter(y => { const c = CAT.find(k => k.k == y.c); return c && c.g.some(g => g[1].some(x => x[0] == y.n)) });
   if (was != r && cat) cat = CAT.find(k => k.k == cat.k) || null;
 }
-const rgLine = () => `<p class="mute rgl" style="font-size:13px;margin:2px 0 6px">📍 Presyo para sa <b>${RGN[RG]}</b>${RG == 'prov' ? '' : ''}. Ayon ito sa lokasyon mo.</p>`;
+const rgLine = () => `<p class="mute rgl" style="font-size:13px;margin:2px 0 6px">📍 Presyo para sa <b>${RGN[RG]}</b>. Ayon ito sa ${USER && USER.addr && myPin() ? 'address mo' : 'lokasyon mo'}.${USER && USER.role == 'customer' && (LF || GM) ? ` <button type="button" class="linkb" data-rgad>${USER.addr ? 'Palitan ang address' : 'Ilagay ang address mo'}</button>` : ''}</p>`;
 const dtm = t => t ? new Date(t).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 
 // ----- Account status ng technician (ban / pause) -----
