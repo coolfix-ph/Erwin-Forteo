@@ -23,14 +23,17 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const login = async who => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) } await p.fill("#f_e", who + "@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(600) };
   const txt = () => p.textContent("#panel");
 
-  // 1) Customer: may listahan ng presyo sa home, at paalala na hindi kasama ang materyales
+  // 1) Customer: wala na sa home ang listahan ng presyo; nasa Rate guide na (may Metro Manila/Probinsya)
   await login("maria");
-  ok(await p.isVisible(".plist") && (await p.$$(".plist .pl")).length > 3, "customer home lists service prices");
-  ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "materials-not-included note under the prices");
+  ok(!(await p.isVisible(".plist")) && await p.isVisible("[data-gorg]"), "home has a Rate guide link instead of the price list");
+  await p.click("[data-gorg]"); await p.waitForTimeout(200);
+  ok(await p.isVisible(".plist") && (await p.$$(".plist .pl")).length > 3, "rate guide lists service prices");
+  ok((await p.textContent("body")).includes("Presyo para sa"), "rate guide shows the region line");
+  ok((await p.textContent("body")).includes("Hindi kasama ang parts o materials na bibilhin"), "materials-not-included note in the rate guide");
   await p.click(".plist .pl summary"); await p.waitForTimeout(150);
   ok((await p.textContent(".plist .pl[open]")).includes("₱"), "tapping a service shows its prices");
-  await shot("qt-1-home-prices", "#panel");
-  await p.click(".plist .pl summary"); await p.waitForTimeout(100);
+  await shot("qt-1-rateguide-prices", ".panel:has(.plist)");
+  await p.click("[data-t=find]"); await p.waitForTimeout(300);
   await p.click('.cat[data-c="0"]'); ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "note also shows inside a category");
   await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(200);
 
