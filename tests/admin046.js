@@ -39,6 +39,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
       { id: 802, tech_id: "ana", amt: 1000, method: "maya", ref: "MY998877", proof: "", status: "sinusuri", note: "", created_at: new Date(new Date().setHours(14, 5, 0, 0)).toISOString(), paid_with: "" });
     __DB.settings.push({ key: "booking_fee", value: 49 });
     const me = () => __DB.profiles.find(x => x.id == (window.__me || ''));
+    window.__RPC_X.admin_remit_list = () => [{ tech_id: "jun", name: "Jun Bautista", phone: "09181111111", owed: 480, today_due: 480, balance: -480 }, { tech_id: "ana", name: "Ana Cruz", phone: "09182222222", owed: 0, today_due: 0, balance: 1000 }];
     window.__RPC_X.admin_set_acct = a => { const u = __DB.profiles.find(x => x.id == a.t); u.acct_status = a.st; u.acct_note = a.note || ''; if (a.st != 'active') u.online = false; return null };
     window.__RPC_X.admin_cashbond = a => { __DB.cashbonds.push({ id: Date.now(), tech_id: a.t, amt: a.a, note: a.why, created_at: new Date().toISOString() }); return __DB.cashbonds.filter(x => x.tech_id == a.t).reduce((n, x) => n + x.amt, 0) };
   });
@@ -114,6 +115,8 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await tab("wl");
   const tl = await p.textContent("#tplog");
   ok(tl.includes("8:15") && tl.includes("2:05") && tl.includes("8:40"), "#8 top-ups show date, time and review time");
+  ok((await p.textContent("#rmc")).includes("Jun Bautista") && !(await p.textContent("#rmc")).includes("Ana Cruz"), "#6 admin sees techs who still owe today's 20% remittance");
+  await p.click("#rmc [data-adj='jun']"); ok((await p.textContent("#ajw")).includes("Jun Bautista"), "#6 Na-remit na opens the wallet credit form for that tech");
   ok((await p.textContent("#cbc")).includes("NAKA-OFF"), "#21 cashbond starts OFF");
   await p.click("#cbc summary"); await p.click("[data-cb='jun']"); await p.fill("#cbx-jun [data-cba]", "2000"); await p.fill("#cbx-jun [data-cbn]", "Cash deposit sa opisina"); await p.click("#cbx-jun [data-cbp]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => __DB.cashbonds.length == 1 && __DB.cashbonds[0].amt == 2000), "#21 admin records a cashbond");

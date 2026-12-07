@@ -810,7 +810,7 @@ async function enter() {
   if (u.role == "customer") {
     await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits()]); const rn = await autoRef(); show(); initGM(); addrPin(); if (rn) alertNote2(rn);
     useRegion(); getLoc().then(p => { if (p) { C = p; CK = true; useRegion(); custPing(); TECHS.forEach(place); if (VIEW == "home") home(); if (GL) mapMe() } });
-  } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts(), loadRFQ(), loadCB()]); ARFAT = Date.now(); show(); admPins(); admAuto() }
+  } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts(), loadRFQ(), loadCB(), loadRemit()]); ARFAT = Date.now(); show(); admPins(); admAuto() }
   else if (u.role == "company") { await Promise.all([loadCo(), loadSR()]); show() }
   else { await Promise.all([loadWallet(), loadSR(), loadCerts(), loadReports(), loadEdits()]); syncWatch(); { const k = techPending(); if (k) nag(k) } if (PMRET) TAB = 'wl'; show(); if (PMRET) { const r = PMRET; PMRET = ''; A.firstElementChild.insertAdjacentHTML('afterbegin', r == 'ok' ? `<p class="note">Salamat! Papasok ang credits sa wallet mo sa loob ng ilang segundo, kapag nakumpirma na ng PayMongo ang bayad.</p>` : `<p class="note">Hindi natuloy ang bayad. Walang nabawas sa iyo. Pwede mong subukan ulit.</p>`) } }
   deepLink();
@@ -2049,7 +2049,7 @@ function admWl() {
    <p class='mute' id='wse' role='status'></p><button class='btn' id='wss'>I-save</button>
    <p class='mute' style='font-size:12px'>Ang bagong commission % ay para lang sa mga bagong booking.</p>
   </section></div>
-  ${cashbondCard()}${topupLog()}${done.length ? `<section class='card'><div class='ch'><h3>Mga nasuring top-up</h3></div>${done.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b><small>${fmt(x.amt)} · ${mth(x.method)}${x.paid_with ? ' (' + E(mth(x.paid_with)) + ')' : ''} · ${x.method == 'paymongo' ? 'PayMongo, awtomatiko' : x.method == 'xendit' ? 'Xendit, awtomatiko' : 'Ref ' + E(x.ref)} · ${dtm(x.created_at)}${x.reviewed_at ? ' · nasuri ' + dtm(x.reviewed_at) : ''}${x.note ? ' · ' + E(x.note) : ''}</small></div><div class='km'>${tpill(x.status)}</div></div>`).join('')}</section>` : ''}</div>`;
+  ${remitCard()}${cashbondCard()}${topupLog()}${done.length ? `<section class='card'><div class='ch'><h3>Mga nasuring top-up</h3></div>${done.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b><small>${fmt(x.amt)} · ${mth(x.method)}${x.paid_with ? ' (' + E(mth(x.paid_with)) + ')' : ''} · ${x.method == 'paymongo' ? 'PayMongo, awtomatiko' : x.method == 'xendit' ? 'Xendit, awtomatiko' : 'Ref ' + E(x.ref)} · ${dtm(x.created_at)}${x.reviewed_at ? ' · nasuri ' + dtm(x.reviewed_at) : ''}${x.note ? ' · ' + E(x.note) : ''}</small></div><div class='km'>${tpill(x.status)}</div></div>`).join('')}</section>` : ''}</div>`;
   // Litrato ng resibo (pansamantalang link)
   (async () => { for (const el of [...A.querySelectorAll('[data-tp]')]) { const x = TOPS.find(t => t.id == el.dataset.tp); if (!x || !x.proof) { el.innerHTML = `<span class='mute'>Walang screenshot</span>`; continue } const { data } = await sb.storage.from('topup-proofs').createSignedUrl(x.proof, 600); if (!el.isConnected) return; const u = data && data.signedUrl; el.innerHTML = u ? `<a href='${esc(u)}' target='_blank' rel='noopener'><img src='${esc(u)}' alt='Resibo ng top-up ni ${esc(nm(x.tech_id))}'></a>` : `<span class='err'>Hindi mabuksan</span>` } })();
   const review = async (id, ok) => {
@@ -3219,7 +3219,7 @@ function admCp() {
 // ---------- Admin revisions (046_admin_revisions.sql) ----------
 // Metro Manila vs Probinsya na presyo, ban/pause/delete ng technician, cashbond, VRV/VRF quotation,
 // booking monitor, refresh at Excel download ng lahat ng report.
-var SUPEM = '', SUPFB = '', CATM = null, CATP = null, RG = 'mm', SVR = 'mm', CBON = false, CBMIN = 2000, CBS = [], RFQ = [], ARFAT = 0, ARFT = null, BKP = 1, VQF = 'bukas';
+var REMIT = null, SUPEM = '', SUPFB = '', CATM = null, CATP = null, RG = 'mm', SVR = 'mm', CBON = false, CBMIN = 2000, CBS = [], RFQ = [], ARFAT = 0, ARFT = null, BKP = 1, VQF = 'bukas';
 // Balangkas ng NCR (lat, lng). Kapareho ng cf_region() sa 046.
 var NCR = [[14.780, 121.030], [14.780, 121.060], [14.770, 121.080], [14.750, 121.090], [14.730, 121.100], [14.700, 121.110], [14.670, 121.130], [14.640, 121.130], [14.620, 121.110], [14.600, 121.105], [14.580, 121.110], [14.560, 121.110], [14.540, 121.105], [14.510, 121.100], [14.480, 121.070], [14.450, 121.060], [14.420, 121.055], [14.380, 121.065], [14.355, 121.050], [14.360, 121.020], [14.400, 120.990], [14.420, 120.980], [14.440, 120.975], [14.460, 120.960], [14.475, 120.965], [14.500, 120.975], [14.535, 120.975], [14.570, 120.975], [14.620, 120.955], [14.650, 120.935], [14.670, 120.915], [14.720, 120.930], [14.745, 120.950], [14.760, 120.970], [14.765, 121.000]];
 var PROVRX = /\b(cavite|rizal|bulacan|laguna|batangas|pampanga|bataan|tarlac|nueva ecija|zambales|quezon province|pangasinan|cebu|davao|iloilo|bacolod|negros|bohol|leyte|samar|palawan|mindoro|albay|camarines|sorsogon|isabela|cagayan|benguet|baguio|ilocos|la union|aurora|marinduque|romblon|masbate|antique|capiz|aklan|zamboanga|misamis|bukidnon|lanao|cotabato|sultan kudarat|sarangani|agusan|surigao|basilan|sulu|tawi)\b/;
@@ -3283,6 +3283,13 @@ function delTech2(id) {
   };
 }
 
+// ----- Remittance ngayon (admin_remit_list mula sa 050; null kapag wala pa sa database) -----
+async function loadRemit() { if (!sb.rpc) return; const { data, error } = await sb.rpc('admin_remit_list'); REMIT = error ? null : (data || []) }
+function remitCard() {
+  if (!REMIT) return ''; const E = x => esc(String(x ?? '')), L = REMIT.filter(r => (r.owed || 0) > 0).sort((a, b) => b.owed - a.owed);
+  return `<section class='card' id='rmc'><div class='ch'><h3>Remittance ngayon (20% ng gawa)</h3><span class='mute'>${L.length} may utang</span></div><p class='mute' style='margin:0 0 8px;font-size:13px'>Kailangang makapag-remit ang technician bago matapos ang araw, kung hindi ay wala siyang matatanggap na booking bukas. Kapag nagbayad siya, i-credit sa "Magdagdag ng pera sa wallet" sa itaas o aprubahan ang top-up niya.</p>
+  ${L.length ? `<div class='tw'><table><thead><tr><th>Technician</th><th>Cellphone</th><th>Dapat i-remit</th><th>Sa gawa ngayon</th><th>Wallet</th><th></th></tr></thead><tbody>${L.map(r => `<tr><td>${E(r.name)}</td><td>${E(r.phone || '')}</td><td><b class='neg'>${fmt(r.owed)}</b></td><td>${fmt(r.today_due || 0)}</td><td>${fmt(r.balance || 0)}</td><td><button class='chip' data-adj='${E(r.tech_id)}'>Na-remit na</button></td></tr>`).join('')}</tbody></table></div>` : `<p class='mute' style='margin:0'>Lahat ng technician ay bayad na ngayong araw.</p>`}</section>`;
+}
 // ----- Cashbond -----
 async function loadCB() { const { data } = await sb.from('cashbonds').select('*').order('created_at', { ascending: false }).limit(1000); CBS = data || [] }
 const cbBal = id => CBS.filter(x => x.tech_id == id).reduce((n, x) => n + x.amt, 0);
@@ -3380,7 +3387,7 @@ function admBk() {
 
 // ----- Refresh at Excel -----
 async function admReload() {
-  await Promise.all([loadTX(), loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadSR(), loadCerts(), loadRFQ(), loadCB(), loadSettings()]);
+  await Promise.all([loadTX(), loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadSR(), loadCerts(), loadRFQ(), loadCB(), loadRemit(), loadSettings()]);
   ARFAT = Date.now();
 }
 function admBar() {
