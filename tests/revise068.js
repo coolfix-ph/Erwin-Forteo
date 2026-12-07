@@ -1,5 +1,5 @@
 // Test ng customer revisions (068): #13 bawal mag-book ulit kapag may tinanggap nang booking,
-// #17 walang "Ipa-quote muna" sa ilalim ng I-book, at #11 walang tax sa Service Receipt.
+// #17 walang "Ipa-quote muna" sa ilalim ng I-book, at #11 walang Service Receipt checkbox at tax.
 // Patakbuhin: node tests/revise068.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
@@ -46,8 +46,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // #17 at #11 sa booking form
   await p.click("#bkgo"); await p.waitForTimeout(300);
   ok(!(await p.$(".qask")) && !(await txt()).includes("Ipa-quote muna"), "no quotation request under the I-book button");
-  const t0 = await p.textContent("#pr"); await p.check("#wrc"); await p.waitForTimeout(100);
-  ok(t0 == await p.textContent("#pr") && !/tax/i.test(await p.textContent("#sum")) && (await p.textContent("#wrc + span")).includes("Walang dagdag na bayad"), "Service Receipt adds no tax");
+  ok(!(await p.$("#wrc")) && !(await txt()).includes("Service Receipt") && !/tax/i.test(await p.textContent("#sum")), "no Service Receipt checkbox and no tax");
   await p.evaluate(() => document.getElementById("bk").scrollIntoView({ block: "center" })); await span("bl-2-book-form", "#sum", "#bk");
 
   // Kinansela ng customer: hindi rin hadlang. Papunta na: hadlang pa rin.
