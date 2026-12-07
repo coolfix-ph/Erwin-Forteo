@@ -108,11 +108,13 @@ const have = k => USER && USER.role == 'technician' && USER.docs && USER.docs[k]
 const ctName = ct => ct == 'nc2' ? 'NC II Certificate' : ct == 'training' ? 'Training Certificate' : ct == 'dti_bir' ? 'DTI Permit + BIR COR' : 'Valid ID';
 // Sign-up ng technician (#3, #12): uri at numero ng valid ID, NC II number, at fingerprint (SHA-256) ng mga file.
 const IDT = ['PhilSys / National ID', 'UMID', 'Driver’s License', 'Passport', 'PRC ID', 'Postal ID', 'Voter’s ID', 'SSS ID', 'PhilHealth ID', 'TIN ID', 'Senior Citizen ID', 'Iba pang government ID'];
-let SUF = { it: '', in: '', cn: '' }, FBPAGE = '', SUPMAIL = '', FBTRY = false;
+let SUF = { it: '', in: '', cn: '', ha: '' }, FBPAGE = '', SUPMAIL = '', FBTRY = false;
 const nnm = x => String(x || '').toLowerCase().replace(/[^a-zñ]+/g, ' ').trim();
 // Pangalang halatang hindi totoo (kapareho ng cf_name_bad sa server).
 const nameBad = n => { const s = String(n || '').trim(), w = nnm(s).split(' ').filter(Boolean); return !/^[A-Za-zÑñÀ-ÿ][A-Za-zÑñÀ-ÿ.'\- ]+$/.test(s) || w.length < 2 || w.some(x => x.length < 2 && x != 'm' && x != 'n') || /(^| )(test|testing|asdf|qwerty|sample|admin|coolfix|fake|dummy|user|none|na|xxx+)( |$)/.test(nnm(s)) || /([a-z])\1\1/.test(nnm(s)) };
 const nid = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// #16: address ng technician sa sign-up (kapareho ng cf_haddr_bad sa 068).
+const haBad = x => { const s = String(x || '').replace(/\s+/g, ' ').trim(); return s.length < 10 || !/[A-Za-zÑñ]{3}/.test(s) || s.split(/[ ,]+/).filter(Boolean).length < 3 };
 const sha256 = async f => { try { const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('') } catch (e) { return '' } };
 const fbLink = () => FBPAGE ? `<a href="${esc(FBPAGE)}" target="_blank" rel="noopener">Facebook page ng CoolFix</a>` : 'Facebook page ng CoolFix';
 // Email ng customer service at Facebook page: galing sa settings (support_email, support_fb), napapalitan ng admin.
@@ -704,8 +706,8 @@ function authView(notice) {
  ${su && co ? `<label>Address ng negosyo<input id="f_a" placeholder="Brgy., Lungsod"></label>` : ""}
  ${cu ? `<label class="fl">Valid ID (hindi kailangan)<small class="mute">Para mas madali kang ma-verify. Admin lang ng CoolFix ang makakakita nito.</small><input type="file" id="f_cid" accept="image/jpeg,image/png,application/pdf"></label>` : ""}
  ${su && !tc && !co ? `<label>Address<input id="f_a" placeholder="Brgy., Lungsod"></label><label>Referral code ng kaibigan (kung meron)<input id="f_r" maxlength="12" autocapitalize="characters" value="${esc(localStorage.getItem('cf_ref') || '')}" placeholder="hal. MARIA482"></label>` : ""}
- ${su && tc ? `<p class="mute" style="margin:12px 0 6px">Anong serbisyo ang kaya mo?</p><div class="chips">${SERVICES.slice(1).map(s => `<button class="chip" data-v="${s}" aria-pressed="${sset.has(s)}">${svl(s)}</button>`).join("")}</div><label>Lugar na sakop<input id="f_a" placeholder="hal. Quezon City, Marikina"></label>
- <label>Uri ng valid ID <b>(kailangan)</b><select id="f_it"><option value="">Piliin ang ID</option>${IDT.map(x => `<option ${SUF.it == x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><label>ID number <b>(kailangan)</b><input id="f_in" maxlength="40" autocomplete="off" value="${esc(SUF.in)}" placeholder="Numero na nakasulat sa ID mo"></label><small class="mute">Dapat totoo at kapareho ng nasa ID ang pangalan mo. Sinusuri ito ng CoolFix, at bawal ang iisang ID sa dalawang account. Hindi maaaprubahan ang account na peke ang pangalan o ID.</small>
+ ${su && tc ? `<p class="mute" style="margin:12px 0 6px">Anong serbisyo ang kaya mo?</p><div class="chips">${SERVICES.slice(1).map(s => `<button class="chip" data-v="${s}" aria-pressed="${sset.has(s)}">${svl(s)}</button>`).join("")}</div><label>Lugar na sakop<input id="f_a" placeholder="hal. Quezon City, Marikina"></label><label>Address mo (tirahan) <b>(kailangan)</b><input id="f_ha" maxlength="300" autocomplete="street-address" value="${esc(SUF.ha)}" placeholder="Bahay/Street, Barangay, Lungsod, Probinsya"></label><small class="mute">Admin lang ng CoolFix ang makakakita nito. Puwede mo itong palitan sa Account.</small>
+ <label>Uri ng valid ID <b>(kailangan)</b><select id="f_it"><option value="">Piliin ang ID</option>${IDT.map(x => `<option ${SUF.it == x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><label>ID number <b>(kailangan)</b><input id="f_in" maxlength="40" autocomplete="off" value="${esc(SUF.in)}" placeholder="Numero na nakasulat sa ID mo"></label><small class="mute">Dapat totoo at kapareho ng nasa ID ang pangalan mo. Sinusuri ito ng CoolFix, at bawal ang iisang ID sa dalawang account. Hindi maaaprubahan ang account na peke ang pangalan o ID.${REQ ? ' Susuriin ng admin ang litrato ng ID mo bago ka makapag-online.' : ''}</small>
  <p class="mute" style="margin:12px 0 6px">Under ka ba ng isang company?</p><div class="chips"><button class="chip" data-un="0" aria-pressed="${!UNDER}">Hindi, solo ako</button><button class="chip" data-un="1" aria-pressed="${UNDER}">Oo, under ng company</button></div>
  <div id="cob" ${UNDER ? '' : 'hidden'}><label>Company<select id="f_ci"></select></label><div id="cnb" ${COID == 'other' ? '' : 'hidden'}><label>Pangalan ng company<input id="f_cn" maxlength="80"></label><small class="mute">Hindi pa naka-register sa CoolFix ang company na ito. Sabihan ang may-ari na mag-sign up bilang Company para makita ka nila sa dashboard nila.</small></div><small class="mute" id="cnk" ${COID == 'other' ? 'hidden' : ''}>Kukumpirmahin ka ng company bago ka nila makita sa dashboard nila.</small></div><div id="dz"></div>` : ""}
  <p class="err" id="er" role="alert">${esc(err)}</p>
@@ -724,6 +726,7 @@ function authView(notice) {
   if ($("gg")) $("gg").onclick = doGoogle;
   if ($("dz")) mountDocs($("dz"));
   if ($("f_it")) { $("f_it").onchange = e => { SUF.it = e.target.value }; $("f_in").oninput = e => { SUF.in = e.target.value } }
+  if ($("f_ha")) $("f_ha").oninput = e => { SUF.ha = e.target.value };
   if (su && tc && !FBTRY) { FBTRY = true; loadFbPage() }
 }
 // Listahan ng company sa sign-up ng technician
@@ -743,7 +746,7 @@ function authErr(e) {
 }
 async function doSignup() {
   const v = i => ($(i)?.value || "").trim(), n = v("f_n"), p = normPhone(v("f_p")), e = v("f_e").toLowerCase(), w = $("f_w").value, a = v("f_a");
-  const bad = !n ? "Ilagay ang buong pangalan mo." : !/^09\d{9}$/.test(p) ? "Mali ang mobile number. 10 digit ito na nagsisimula sa 9, hal. 917 123 4567." : !/^\S+@\S+\.\S+$/.test(e) ? "Mali ang email address." : w.length < 8 ? "Masyadong maikli ang password. Gamitin ang hindi bababa sa 8 character." : role == "technician" && !sset.size ? "Pumili ng kahit isang serbisyo." : role == "technician" && UNDER && !COID ? "Piliin ang company mo, o piliin ang Wala sa listahan." : role == "technician" && UNDER && COID == "other" && v("f_cn").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "technician" && nameBad(n) ? "Ilagay ang buo at totoong pangalan mo (pangalan at apelyido), katulad ng nasa valid ID mo." : role == "technician" && !v("f_it") ? "Piliin ang uri ng valid ID mo." : role == "technician" && nid(v("f_in")).length < 5 ? "Ilagay ang ID number na nakasulat sa valid ID mo." : role == "technician" ? docErr() : role == "company" && v("f_co").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "company" && a.length < 3 ? "Ilagay ang address ng negosyo mo." : role == "customer" ? custSignupErr() : "";
+  const bad = !n ? "Ilagay ang buong pangalan mo." : !/^09\d{9}$/.test(p) ? "Mali ang mobile number. 10 digit ito na nagsisimula sa 9, hal. 917 123 4567." : !/^\S+@\S+\.\S+$/.test(e) ? "Mali ang email address." : w.length < 8 ? "Masyadong maikli ang password. Gamitin ang hindi bababa sa 8 character." : role == "technician" && !sset.size ? "Pumili ng kahit isang serbisyo." : role == "technician" && UNDER && !COID ? "Piliin ang company mo, o piliin ang Wala sa listahan." : role == "technician" && UNDER && COID == "other" && v("f_cn").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "technician" && nameBad(n) ? "Ilagay ang buo at totoong pangalan mo (pangalan at apelyido), katulad ng nasa valid ID mo." : role == "technician" && !v("f_it") ? "Piliin ang uri ng valid ID mo." : role == "technician" && nid(v("f_in")).length < 5 ? "Ilagay ang ID number na nakasulat sa valid ID mo." : role == "technician" && haBad(v("f_ha")) ? "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya." : role == "technician" ? docErr() : role == "company" && v("f_co").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "company" && a.length < 3 ? "Ilagay ang address ng negosyo mo." : role == "customer" ? custSignupErr() : "";
   if (bad) { $("er").textContent = err = bad; return }
   const rc = v("f_r").toUpperCase(); if (rc && /^[A-Z0-9]{4,12}$/.test(rc)) localStorage.setItem("cf_ref", rc); else if ($("f_r")) localStorage.removeItem("cf_ref");
   busy("go", true);
@@ -751,7 +754,7 @@ async function doSignup() {
   let tid = {};
   if (role == "technician") {
     const shas = (await Promise.all(docKeys(CT).filter(k => FILES[k]).map(k => sha256(FILES[k])))).filter(Boolean);
-    tid = { id_type: v("f_it"), id_no: v("f_in").toUpperCase(), cert_no: CT == 'nc2' ? SUF.cn.trim().toUpperCase() : '', shas };
+    tid = { id_type: v("f_it"), id_no: v("f_in").toUpperCase(), home_addr: v("f_ha").replace(/\s+/g, ' '), cert_no: CT == 'nc2' ? SUF.cn.trim().toUpperCase() : '', shas };
     const { data: ck, error: ce } = await sb.rpc("signup_check", { p_name: n, p_email: e, p_phone: p, p_id_no: tid.id_no, p_cert_no: tid.cert_no, p_shas: shas });
     const c = ce ? '' : String(ck || '');
     if (c == 'banned' || c == 'paused') { busy("go", false); err = ''; $("er").innerHTML = BLK(c); return }
@@ -762,11 +765,12 @@ async function doSignup() {
   if (role == "customer") { const { data: cb } = await sb.rpc("cust_signup_check", { p_email: e, p_phone: p }); if (cb == 'banned') { busy("go", false); err = ''; $("er").innerHTML = `Naka-ban ang customer account na gamit ang email o cellphone na ito, kaya hindi ka makakagawa ng bagong account. Para sa reactivation, ${contactH()}.`; return } }
   const { data, error } = await sb.auth.signUp({ email: e, password: w, options: { emailRedirectTo: redirect(), data: { ...tid, role, name: n, phone: p, addr: a, terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}) } } });
   busy("go", false);
+  if (error && role == "technician" && /COOLFIX_ADDR/.test(error.message || '')) { $("er").textContent = err = "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya."; return }
   if (error && role == "technician" && /database error|COOLFIX_/i.test(error.message || '')) { err = ''; $("er").innerHTML = BLK(''); return }
   if (error) { $("er").textContent = err = authErr(error); return }
   if (role == "technician") { const fs = {}; docKeys(CT).forEach(k => { if (FILES[k]) fs[k] = FILES[k] }); await stashDocs(e, { ct: CT, files: fs }) }
   if (role == "customer" && $("f_cid") && $("f_cid").files[0]) await stashDocs("cid:" + e, { file: $("f_cid").files[0] });
-  sset = new Set(); CT = null; FILES = {}; UNDER = false; COID = ''; SUF = { it: '', in: '', cn: '' };
+  sset = new Set(); CT = null; FILES = {}; UNDER = false; COID = ''; SUF = { it: '', in: '', cn: '', ha: '' };
   if (data.session) return start(data.session);
   mode = "login"; err = "";
   authView(`Halos tapos na! Nagpadala kami ng confirmation link sa <b>${esc(e)}</b>. I-click ito, tapos bumalik dito para mag-log in.`);
@@ -1649,18 +1653,30 @@ function bindAvail() {
   };
 }
 // Valid ID ng technician (para sa mga account na ginawa bago kailanganin ang ID number).
+// Revision: sa halip na i-type ang ID number, litrato ng ID ang ia-upload. Susuriin ito ng admin.
 function idBox(u) {
-  if (u.id_no) return '';
-  return `<div class="jb doc kulang"><b>Ilagay ang valid ID number mo</b><p class="mute" style="margin:4px 0">Kailangan na ito sa lahat ng technician. Dapat kapareho ng pangalan sa account mo ang pangalan sa ID.</p><label>Uri ng valid ID<select id="idt"><option value="">Piliin ang ID</option>${IDT.map(x => `<option>${esc(x)}</option>`).join('')}</select></label><label>ID number<input id="idn" maxlength="40" autocomplete="off"></label><p class="err" id="ide" role="alert"></p><button class="btn" id="ids" type="button">I-save ang ID</button></div>`;
+  if (u.id_no || u.id_type || !(u.docs && u.docs.vid)) return '';
+  return `<div class="jb doc kulang"><b>I-upload ang litrato ng valid ID mo</b><p class="mute" style="margin:4px 0">Kailangan na ito sa lahat ng technician. Dapat kapareho ng pangalan sa account mo ang pangalan sa ID. Susuriin ito ng admin, kaya hindi ka muna makakapag-online hangga't hindi naaaprubahan.</p><label>Uri ng valid ID<select id="idt"><option value="">Piliin ang ID</option>${IDT.map(x => `<option>${esc(x)}</option>`).join('')}</select></label><label class="fl">Litrato ng ID<input type="file" id="idf" accept="image/jpeg,image/png,application/pdf"><small class="mute">Malinaw at buo ang ID, kita ang pangalan. JPG, PNG o PDF, hanggang 5 MB.</small></label><p class="err" id="ide" role="alert"></p><button class="btn" id="ids" type="button">I-upload ang ID</button></div>`;
 }
 function bindId() {
   if (!$('ids')) return;
   $('ids').onclick = async () => {
-    const t = $('idt').value, n = $('idn').value.trim().toUpperCase();
-    if (!t) { $('ide').textContent = 'Piliin ang uri ng ID.'; return } if (nid(n).length < 5) { $('ide').textContent = 'Ilagay ang ID number na nasa ID mo.'; return }
-    busy('ids', true); const { data, error } = await sb.from('profiles').update({ id_type: t, id_no: n }).eq('id', USER.id).select('id,id_type,id_no,acct_status').single(); busy('ids', false);
-    if (error) { $('ide').textContent = /duplicate|unique/i.test(error.message) ? 'May ibang technician account na gumagamit ng ID number na ito.' : 'Hindi na-save: ' + error.message; return }
-    USER = { ...USER, ...data }; techDash();
+    const t = $('idt').value, f = $('idf').files[0];
+    if (!t) { $('ide').textContent = 'Piliin ang uri ng ID.'; return }
+    if (!f) { $('ide').textContent = 'Pumili ng litrato ng ID mo.'; return }
+    if (!/^(image\/(jpeg|png)|application\/pdf)$/.test(f.type)) { $('ide').textContent = 'JPG, PNG o PDF lang ang pwede.'; return }
+    if (f.size > 5 * 1024 * 1024) { $('ide').textContent = 'Masyadong malaki ang file. Hanggang 5 MB lang.'; return }
+    busy('ids', true); $('ide').textContent = '';
+    let blob = f, type = f.type, ext = f.type == 'application/pdf' ? 'pdf' : 'jpg';
+    if (/^image\//.test(f.type)) { try { blob = await shrink(f, 1600, false); type = 'image/jpeg' } catch (e) { blob = f; type = f.type; ext = f.type == 'image/png' ? 'png' : 'jpg' } }
+    const path = `${USER.id}/vid-${Date.now()}.${ext}`;
+    const up = await sb.storage.from('tech-docs').upload(path, blob, { upsert: true, contentType: type, cacheControl: '31536000' });
+    if (up.error) { busy('ids', false); $('ide').textContent = 'Hindi na-upload: ' + up.error.message; return }
+    const docs = { ...(USER.docs || {}), vid: { path, name: f.name || 'valid-id', type, at: new Date().toISOString(), sha: await sha256(f) } };
+    // id_type at docs ay pribado (walang SELECT grant), kaya ang pampublikong column lang (PUB) ang ibinabalik.
+    const { data, error } = await sb.from('profiles').update({ id_type: t, docs }).eq('id', USER.id).select(PUB).single(); busy('ids', false);
+    if (error) { $('ide').textContent = 'Hindi na-save: ' + error.message; return }
+    USER = { ...USER, ...data, id_type: t, docs }; techDash();
   };
 }
 // #23: trabahong napindot na "Tapos na" na pwede pang ibalik (3 oras, hindi pa nare-rate).
@@ -2323,7 +2339,7 @@ function admRq() {
   ${(() => { const [PP, PC] = rqPend(T); return PP.length + PC.length ? `<section class='card rqall'><div><b>${PP.length + PC.length} ang naghihintay ng pag-apruba</b><small class='mute'>${PP.length} technician at ${PC.length} certificate o dokumento. Kasama ang NC II: kapag inaprubahan, makakatanggap sila ng installation at major repair at magkakaroon ng Certified and Verified badge.</small></div><button class='btn' id='rqall' type='button'>Aprubahan lahat</button><p class='err' id='rqae' role='alert'></p></section>` : '' })()}
   ${(() => { const P = CERTS.filter(c => c.status == 'sinusuri'); return `<section class='card rq' id='crq'><div class='ch'><div><h3>Certificate at dokumento na susuriin ${P.length ? `<span class='pill wt'>${P.length} naghihintay</span>` : ''}</h3><span class='mute'>NC II at training certificate: ang aprubado ay makikita ng customer, at magkakaroon ang technician ng Certified and Verified badge. Brgy Clearance, NBI at COE: pribado, admin lang ang nakakakita.</span></div></div>${P.length ? certAdmH(P, true) : `<p class='mute' style='margin:0'>Walang naghihintay na certificate o dokumento ngayon.</p>`}</section>` })()}
   <div class='chips' role='group' aria-label='Status'>${F.map(([k, l]) => `<button class='chip' aria-pressed='${RQF == k}' data-rf='${k}'>${l} <b>${k == 'Lahat' ? T.length : cnt(k)}</b></button>`).join('')}</div>
-  ${L.length ? L.map(u => `<section class='card rq'><div class='ch'><div><h3>${esc(u.name)} ${dpill(st(u))}</h3><span class='mute'>${esc(u.email || '')} · ${esc(u.phone || '')} · ${ctName(u.cert_type)}</span></div><div class='cact'><button class='chip' data-rv='${esc(u.id)}'>Suriin at aprubahan</button>${st(u) != 'aprubado' ? `<button class='chip del' data-del='${esc(u.id)}'>Burahin</button>` : ''}</div></div><div class='delc' id='del-${esc(u.id)}' hidden></div>${u.doc_note && st(u) == 'tinanggihan' ? `<p class='mute' style='margin:0 0 8px'>Dahilan: ${esc(u.doc_note)}</p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div></section>`).join('') : `<section class='card'><p class='mute'>${RQF == 'sinusuri' ? 'Walang naghihintay na requirement ngayon.' : 'Walang technician dito.'}</p></section>`}</div>`;
+  ${L.length ? L.map(u => `<section class='card rq'><div class='ch'><div><h3>${esc(u.name)} ${dpill(st(u))}</h3><span class='mute'>${esc(u.email || '')} · ${esc(u.phone || '')} · ${ctName(u.cert_type)}<br>ID: ${esc(u.id_type || '—')} · ${esc(u.id_no || '—')}${u.home_addr ? ` · 📍 ${esc(u.home_addr)}` : ''}</span></div><div class='cact'><button class='chip' data-rv='${esc(u.id)}'>Suriin at aprubahan</button>${st(u) != 'aprubado' ? `<button class='chip del' data-del='${esc(u.id)}'>Burahin</button>` : ''}</div></div><div class='delc' id='del-${esc(u.id)}' hidden></div>${u.doc_note && st(u) == 'tinanggihan' ? `<p class='mute' style='margin:0 0 8px'>Dahilan: ${esc(u.doc_note)}</p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div></section>`).join('') : `<section class='card'><p class='mute'>${RQF == 'sinusuri' ? 'Walang naghihintay na requirement ngayon.' : 'Walang technician dito.'}</p></section>`}</div>`;
   A.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { RQF = b.dataset.rf; admRq() });
   A.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => admDoc(b.dataset.rv));
   A.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delTech(b.dataset.del));
@@ -2392,15 +2408,19 @@ function bindPw(u) {
     o.innerHTML = error ? `<p class='err'>Hindi naipadala: ${esc(authErr(error))}</p>` : `<p class='note wty'>Naipadala na ang reset link sa <b>${esc(u.email)}</b>. Sabihan siyang tingnan ang inbox at ang Spam folder.</p>`;
   };
 }
+// #5: tulong sa admin sa pagsuri kung totoo ang pangalan at ID ng technician bago aprubahan.
+const RJ = ['Hindi tugma ang pangalan sa ID', 'Hindi tugma ang ID number sa ID', 'Malabo o putol ang litrato ng ID', 'Hindi valid o peke ang ID'];
+const idChk = u => `<div class='note idchk'><b>Suriin ang Valid ID</b><br>Pangalan sa account: <b>${esc(u.name || '—')}</b><br>ID: <b>${esc(u.id_type || 'Walang uri')}</b> · <b>${esc(u.id_no || 'Walang ID number')}</b><br><small>Aprubahan lang kapag pareho ang pangalan at ID number sa litrato ng ID. Kapag peke, Tanggihan, at i-Ban sa Technicians para hindi na siya makagawa ulit ng account gamit ang parehong pangalan, ID o file.</small></div>`;
 async function admDoc(id) {
   VIEW = 'doc'; const u = PROFILES.find(p => p.id == id); if (!u) return adminView();
   const ks = docKeys(u.cert_type).filter(k => u.docs && u.docs[k]), miss = docKeys(u.cert_type).filter(k => !(u.docs && u.docs[k])).map(k => DOCS[k]);
   A.innerHTML = `<div class='panel au wide'><button class='chip' id='bk'>← Bumalik</button><h2 style='margin-top:12px'>${esc(u.name)}</h2><p class='mute' style='margin:0'>${esc(u.email || '')} · ${esc(u.phone || '')}<br>${esc((u.services || []).join(', '))} · ${esc(u.addr || '—')}${u.home_addr ? `<br>📍 Address: ${esc(u.home_addr)}` : ''}</p>
   <p>Uri ng dokumento: <b>${ctName(u.cert_type)}</b> ${dpill(u.doc_status)}</p>
+  ${idChk(u)}
   ${miss.length ? `<p class='note'>Kulang pa: <b>${miss.join(', ')}</b></p>` : ''}<div class='docs'>${docKeys(u.cert_type).map(k => docTile(u, k)).join('')}</div>
   <h3 style='margin:16px 0 4px'>Certificate at iba pang dokumento</h3><p class='mute' style='margin:0 0 6px;font-size:13px'>Ang aprubadong NC II at training certificate lang ang nakikita ng customer. Pribado ang Brgy Clearance, NBI at COE.</p>${certAdmH(CERTS.filter(c => c.tech_id == u.id), false)}
   ${u.doc_note ? `<p class='mute'>Huling dahilan ng pagtanggi: ${esc(u.doc_note)}</p>` : ''}
-  <label>Dahilan kung tatanggihan (makikita ito ng technician)<input id='dn' placeholder='hal. Malabo ang litrato ng NC II'></label><p class='err' id='dre' role='alert'></p>
+  <label>Dahilan kung tatanggihan (makikita ito ng technician)<input id='dn' placeholder='hal. Malabo ang litrato ng NC II'></label><div class='chips'>${RJ.map((r, i) => `<button type='button' class='chip' data-rj='${i}'>${esc(r)}</button>`).join('')}</div><p class='err' id='dre' role='alert'></p>
   <div class='row2'><button class='btn' id='dok' ${miss.length ? 'disabled title="Kulang pa ang requirements"' : ''}>Aprubahan</button><button class='btn alt' id='dno'>Tanggihan</button></div>
   ${pwSec(u)}</div>`;
   $('bk').onclick = () => adminView();
@@ -2413,6 +2433,7 @@ async function admDoc(id) {
     const i = PROFILES.findIndex(p => p.id == id); if (i >= 0) PROFILES[i] = { ...PROFILES[i], doc_note: st == 'tinanggihan' ? n : '', ...data }; adminView();
   };
   $('dok').onclick = () => set('aprubado'); $('dno').onclick = () => set('tinanggihan');
+  A.querySelectorAll('[data-rj]').forEach(b => b.onclick = () => { $('dn').value = RJ[b.dataset.rj]; $('dre').textContent = '' });
   fillTiles('doc');
   bindCertAdm(() => admDoc(id));
 }
