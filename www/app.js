@@ -15,7 +15,7 @@ const fee = a => Math.round(a * RATE);
 const gross = x => x.final_amt ?? ((x.amt || 0) + (x.extra_amt || 0) + (x.parts_amt || 0));
 const comm = x => x.commission ?? Math.max(0, Math.round((gross(x) - (x.pmo_fee || 0) - (x.parts_amt || 0)) * (x.rate ?? RATE * 100) / 100));
 // Tech Wallet (prepaid credits) at iba pang setting ng bayad.
-let WMIN = 500, TMIN = 500, WREQ = false, PMON = false, PMT = [], OPROV = 'xendit', PMRET = '', WDAYS = 30, WCLEAN = 7, WREPAIR = 45, PMOFEE = 150, TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' } };
+let WMIN = 500, TMIN = 200, WREQ = false, PMON = false, PMT = [], OPROV = 'xendit', PMRET = '', WDAYS = 30, WCLEAN = 7, WREPAIR = 45, PMOFEE = 150, TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' } };
 let WAL = null, WTX = [], TOPS = [], STATS = {};
 const wLow = () => WREQ && (WAL ? WAL.balance : 0) < WMIN;
 const dstr = t => new Date(t).toLocaleDateString("en-PH", { month: "short", day: "numeric" });
@@ -498,25 +498,27 @@ function reportView() {
 }
 async function signFiles(bucket, sel, key) { for (const a of A.querySelectorAll(sel)) { const { data } = await sb.storage.from(bucket).createSignedUrl(a.dataset[key], 3600); if (data && a.isConnected) a.href = data.signedUrl } }
 // ---------- Admin: mga nag-register na customer ----------
-let CUF = { q: '', s: 'bago' }, TCF = { q: '', f: 'lahat' };
+let CUF = { q: '', s: 'bago' }, TCF = { q: '', f: 'lahat', g: '', c: '', s: 'lugar' };
 // Paghahanap ng admin: tugma kahit anong ayos ng cellphone (0917…, +63917…, may space o gitling).
 const phn = v => { const d = String(v || '').replace(/\D/g, ''); return d.startsWith('63') ? '0' + d.slice(2) : d };
 const qhit = (q, txt, phones = []) => { q = String(q || '').toLowerCase().trim(); if (!q) return true; const T = txt.filter(Boolean).join(' ').toLowerCase(); if (q.split(/\s+/).every(w => T.includes(w))) return true; const d = phn(q); return d.length >= 3 && /^[\d\s+()-]+$/.test(q) && phones.some(x => phn(x).includes(d)) };
 const dfull = t => new Date(t).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" });
 function custRows() {
-  return PROFILES.filter(u => u.role == 'customer').map(u => { const B = TX.filter(x => x.customer_id == u.id), D = B.filter(x => x.st == 'Natapos'); return { u, n: B.length, d: D.length, g: D.reduce((n, x) => n + total(x), 0), last: B.length ? Math.max(...B.map(x => x.ts)) : 0, act: B.some(x => ACTIVE.includes(x.st)) } });
+  const RT = RTX(); return PROFILES.filter(u => u.role == 'customer').map(u => { const B = RT.filter(x => x.customer_id == u.id), D = B.filter(x => x.st == 'Natapos'); return { u, n: B.length, d: D.length, g: D.reduce((n, x) => n + total(x), 0), last: B.length ? Math.max(...B.map(x => x.ts)) : 0, act: TX.some(x => x.customer_id == u.id && ACTIVE.includes(x.st)) } });
 }
 function admCu() {
   const all = custRows(), q = CUF.q.toLowerCase().trim(), wk = Date.now() - 7 * 864e5;
   const L = all.filter(o => qhit(q, [o.u.name, o.u.email, o.u.phone, o.u.addr], [o.u.phone]))
     .sort((a, b) => CUF.s == 'booking' ? b.n - a.n || b.last - a.last : CUF.s == 'gastos' ? b.g - a.g : CUF.s == 'pangalan' ? String(a.u.name).localeCompare(b.u.name) : tms(b.u.created_at) - tms(a.u.created_at));
   const nw = all.filter(o => tms(o.u.created_at) >= wk).length, wb = all.filter(o => o.n).length;
-  A.innerHTML = `<div class='panel au wide'><h2>Mga customer</h2><div class='stats s4'><div><b>${all.length}</b><small>Nag-register</small></div><div><b>${nw}</b><small>Bago (7 araw)</small></div><div><b>${wb}</b><small>Nakapag-book na</small></div><div><b>${all.filter(o => o.act).length}</b><small>May aktibong booking</small></div></div>
+  A.innerHTML = `<div class='panel au wide'><h2>Mga customer</h2><div id='cumsg'></div><div id='cubox' class='jb' hidden></div><div class='stats s4'><div><b>${all.length}</b><small>Nag-register</small></div><div><b>${nw}</b><small>Bago (7 araw)</small></div><div><b>${wb}</b><small>Nakapag-book na</small></div><div><b>${all.filter(o => o.act).length}</b><small>May aktibong booking</small></div></div>
   <div class='irow'><input id='cuq' type='search' placeholder='Hanapin: pangalan, email, cellphone, address' value='${esc(CUF.q)}' aria-label='Hanapin ang customer'><select id='cus' aria-label='Ayusin ayon sa'>${[['bago', 'Pinakabagong nag-register'], ['booking', 'Pinakamaraming booking'], ['gastos', 'Pinakamalaking nagastos'], ['pangalan', 'Pangalan (A-Z)']].map(([k, l]) => `<option value='${k}' ${CUF.s == k ? 'selected' : ''}>${l}</option>`).join('')}</select><button class='chip' id='cucsv'>I-download (CSV)</button></div>${q ? `<p class='mute' style='margin:0 0 4px;font-size:13px' role='status'>${L.length} sa ${all.length} customer ang tugma</p>` : ''}
-  <div class='tw'><table><thead><tr><th>Pangalan</th><th>Cellphone</th><th>Email</th><th>Address</th><th>Nag-register</th><th>Booking</th><th>Natapos</th><th>Kabuuang bayad</th><th>Huling booking</th></tr></thead><tbody>${L.map(o => `<tr><td><b>${esc(o.u.name || '—')}</b>${o.u.google ? ` <small class='mute'>Google</small>` : ''}${o.act ? ` <span class='pill'>aktibo</span>` : ''}</td><td>${o.u.phone ? `<a href='tel:${esc(o.u.phone)}'>${esc(o.u.phone)}</a>` : '—'}</td><td>${o.u.email ? `<a href='mailto:${esc(o.u.email)}'>${esc(o.u.email)}</a>` : '—'}</td><td style='white-space:normal;min-width:160px'>${esc(o.u.addr || '—')}</td><td>${o.u.created_at ? dfull(o.u.created_at) : '—'}</td><td>${o.n}</td><td>${o.d}</td><td>${fmt(o.g)}</td><td>${o.last ? dfull(o.last) : '—'}</td></tr>`).join('') || `<tr><td colspan='9' class='mute'>${all.length ? 'Walang tugma sa hinahanap.' : 'Wala pang nag-register na customer.'}</td></tr>`}</tbody></table></div>
+  <div class='tw'><table><thead><tr><th>Pangalan</th><th>Cellphone</th><th>Email</th><th>Address</th><th>Nag-register</th><th>Booking</th><th>Natapos</th><th>Kabuuang bayad</th><th>Huling booking</th></tr></thead><tbody>${L.map(o => `<tr><td><b>${esc(o.u.name || '—')}</b>${o.u.google ? ` <small class='mute'>Google</small>` : ''}${o.act ? ` <span class='pill'>aktibo</span>` : ''}<div style='margin-top:6px'>${apill(o.u.acct_status)}${o.u.acct_note ? `<small class='mute' style='display:block'>${esc(o.u.acct_note)}</small>` : ''}<div class='acb'>${o.u.acct_status == 'banned' ? `<button class='chip' data-cas='${esc(o.u.id)}:active'>Ibalik</button>` : `<button class='chip' data-cas='${esc(o.u.id)}:banned'>Ban</button>`}<button class='chip dgr' data-cdel='${esc(o.u.id)}'>Delete</button></div></div></td><td>${o.u.phone ? `<a href='tel:${esc(o.u.phone)}'>${esc(o.u.phone)}</a>` : '—'}</td><td>${o.u.email ? `<a href='mailto:${esc(o.u.email)}'>${esc(o.u.email)}</a>` : '—'}</td><td style='white-space:normal;min-width:160px'>${esc(o.u.addr || '—')}</td><td>${o.u.created_at ? dfull(o.u.created_at) : '—'}</td><td>${o.n}</td><td>${o.d}</td><td>${fmt(o.g)}</td><td>${o.last ? dfull(o.last) : '—'}</td></tr>`).join('') || `<tr><td colspan='9' class='mute'>${all.length ? 'Walang tugma sa hinahanap.' : 'Wala pang nag-register na customer.'}</td></tr>`}</tbody></table></div>
   <p class='mute' style='font-size:13px'>Ang kabuuang bayad ay mula sa mga natapos na booking (kasama ang booking fee). Admin lang ang nakakakita ng contact details.</p></div>`;
   $('cuq').oninput = e => { CUF.q = e.target.value; admCu(); const i = $('cuq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length) };
   $('cus').onchange = e => { CUF.s = e.target.value; admCu() };
+  A.querySelectorAll('[data-cas]').forEach(b => b.onclick = () => { const [id, st] = b.dataset.cas.split(':'); custAcct(id, st) });
+  A.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => custDel(b.dataset.cdel));
   $('cucsv').onclick = () => {
     const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"', rows = [['Pangalan', 'Cellphone', 'Email', 'Address', 'Nag-register', 'Booking', 'Natapos', 'Kabuuang bayad', 'Huling booking'], ...L.map(o => [o.u.name, o.u.phone, o.u.email, o.u.addr, o.u.created_at ? new Date(o.u.created_at).toISOString().slice(0, 10) : '', o.n, o.d, o.g, o.last ? new Date(o.last).toISOString().slice(0, 10) : ''])];
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = `CoolFix-Customers-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -567,6 +569,7 @@ async function loadSettings() {
   if (typeof m.community_link == "string") COMM_LINK = m.community_link;
   CATM = Array.isArray(m.catalog) && m.catalog.length ? m.catalog : (CATM || CAT); CATP = Array.isArray(m.catalog_prov) && m.catalog_prov.length ? m.catalog_prov : null; CBON = m.cashbond_on === true; if (typeof m.cashbond_min == 'number' && m.cashbond_min >= 0) CBMIN = Math.round(m.cashbond_min); useRegion();
   TOPON = m.topup_on !== false;
+  TXR = typeof m.tx_reset_at == 'number' && m.tx_reset_at > 0 ? m.tx_reset_at : 0;
   if (typeof m.support_email == 'string') SUPEM = m.support_email; if (typeof m.support_fb == 'string') SUPFB = m.support_fb;
   if (m.topup_info && typeof m.topup_info == "object") TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' }, bdo: { name: '', number: '' }, gotyme: { name: '', number: '' }, ...m.topup_info };
   if (typeof m.cancel_fee == "number" && m.cancel_fee >= 0) CXFEE = Math.round(m.cancel_fee);
@@ -734,6 +737,7 @@ function authErr(e) {
   if (/not confirmed/i.test(m)) return "Hindi pa na-confirm ang email mo. Tingnan ang inbox mo para sa confirmation link.";
   if (/already registered|already exists/i.test(m)) return "May account na gamit ang email na ito. Subukang mag-log in.";
   if (/rate limit|too many/i.test(m)) return "Masyadong maraming subok. Maghintay ng ilang minuto.";
+  if (/banned/i.test(m)) return "Naka-ban ang account mo. Para sa reactivation, mag-message sa Facebook page ng CoolFix.";
   return "May problema: " + m;
 }
 async function doSignup() {
@@ -753,6 +757,8 @@ async function doSignup() {
     if (c == 'dup_id') { busy("go", false); err = ''; $("er").innerHTML = `May technician account na gamit ang ID number na ito. Kung sa iyo ito, mag-log in na lang, o ${contactH()}.`; return }
     if (c == 'bad_name') { busy("go", false); $("er").textContent = err = "Ilagay ang buo at totoong pangalan mo (pangalan at apelyido), katulad ng nasa valid ID mo."; return }
   }
+  // Customer: hindi pwedeng gumawa ng bagong account ang naka-ban (parehong email o cellphone).
+  if (role == "customer") { const { data: cb } = await sb.rpc("cust_signup_check", { p_email: e, p_phone: p }); if (cb == 'banned') { busy("go", false); err = ''; $("er").innerHTML = `Naka-ban ang customer account na gamit ang email o cellphone na ito, kaya hindi ka makakagawa ng bagong account. Para sa reactivation, ${contactH()}.`; return } }
   const { data, error } = await sb.auth.signUp({ email: e, password: w, options: { emailRedirectTo: redirect(), data: { ...tid, role, name: n, phone: p, addr: a, terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}) } } });
   busy("go", false);
   if (error && role == "technician" && /database error|COOLFIX_/i.test(error.message || '')) { err = ''; $("er").innerHTML = BLK(''); return }
@@ -1863,7 +1869,7 @@ const TMTH = { gcash: 'GCash', maya: 'Maya', bdo: 'BDO', gotyme: 'GoTyme', paymo
 const pmOn = () => PMON || (USER && PMT.includes(USER.id));
 const tmine = x => !['paymongo', 'xendit'].includes(x.method) || x.status != 'expired';
 const tpill = s => { const d = TST[s] || TST.sinusuri; return `<span class='pill ${d[1]}'>${d[0]}</span>` };
-const tchips = () => [...new Set([TMIN, 1000, 2000, 5000].filter(v => v >= TMIN))].sort((a, b) => a - b);
+const tchips = () => [...new Set([TMIN, 500, 1000, 2000, 5000].filter(v => v >= TMIN))].sort((a, b) => a - b);
 function walletMini() {
   const b = WAL ? WAL.balance : 0, low = wLow(), pend = TOPS.filter(x => x.status == 'sinusuri').length;
   return `<button type="button" class="wmini${low ? ' low' : ''}" data-gowl><span><small>Wallet credits</small><b>${fmt(b)}</b></span><span class="mute">${low ? `Kulang. Minimum ${fmt(WMIN)} para makatanggap ng job.` : pend ? `${pend} top-up na sinusuri` : WREQ ? `Minimum ${fmt(WMIN)}` : 'Dito ibinabawas ang commission'}</span><span class="chip">${low ? 'Mag-top up' : 'Buksan'}</span></button>`;
@@ -2077,20 +2083,20 @@ let AP = 7;
 function admOv() {
   const DAY = 864e5, t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const st = t0.getTime() - (AP - 1) * DAY, pst = st - AP * DAY;
-  const cur = TX.filter(x => x.ts >= st), prev = TX.filter(x => x.ts >= pst && x.ts < st);
+  const RT = RTX(), cur = RT.filter(x => x.ts >= st), prev = RT.filter(x => x.ts >= pst && x.ts < st);
   const done = a => a.filter(x => x.st == 'Natapos'), sum = a => a.reduce((n, x) => n + gross(x), 0);
   const bf = a => a.reduce((n, x) => n + (x.booking_fee || 0), 0), rev = a => done(a).reduce((n, x) => n + comm(x), 0) + bf(done(a));
   const g = sum(done(cur)), gp = sum(done(prev)), nd = done(cur).length, ndp = done(prev).length;
   const act = TX.filter(x => ACTIVE.includes(x.st));
   const techs = PROFILES.filter(u => u.role == 'technician'), custs = PROFILES.filter(u => u.role == 'customer');
   const dl = (a, b) => b ? (a >= b ? '▲ ' : '▼ ') + Math.abs(Math.round((a - b) / b * 100)) + '% kumpara sa dati' : (a ? 'Bago ngayong period' : 'Wala pa');
-  const days = [...Array(AP)].map((_, i) => { const a = st + i * DAY, L = done(TX.filter(x => x.ts >= a && x.ts < a + DAY)); return { d: new Date(a), v: sum(L), n: L.length } });
+  const days = [...Array(AP)].map((_, i) => { const a = st + i * DAY, L = done(RT.filter(x => x.ts >= a && x.ts < a + DAY)); return { d: new Date(a), v: sum(L), n: L.length } });
   const raw = Math.max(...days.map(x => x.v)), step = raw <= 0 ? 1000 : Math.pow(10, Math.floor(Math.log10(raw))) * (raw / Math.pow(10, Math.floor(Math.log10(raw))) > 5 ? 2 : raw / Math.pow(10, Math.floor(Math.log10(raw))) > 2 ? 1 : .5), mx = Math.max(step, Math.ceil(raw * 1.08 / step) * step);
   const ticks = [mx, mx / 2, 0], peak = days.reduce((m, x, i) => x.v > days[m].v ? i : m, 0);
   const lbl = (d, i) => AP <= 7 ? d.toLocaleDateString('en-PH', { weekday: 'short' }) : (i % 5 == 0 || i == AP - 1) ? d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) : '';
   const SS = ['Bago', 'Tinanggap', 'Papunta na', 'Dumating na', 'Natapos', 'Kinansela', 'Tinanggihan'], sc = SS.map(s => [s, cur.filter(x => x.st == s).length]), smx = Math.max(1, ...sc.map(x => x[1]));
   const tm = {}; done(cur).forEach(x => { const o = tm[x.tech_id] = tm[x.tech_id] || { n: x.tech_name, g: 0, j: 0, c: 0 }; o.g += gross(x); o.c += comm(x); o.j++ });
-  const top = Object.values(tm).sort((a, b) => b.g - a.g).slice(0, 5), recent = [...TX].sort((a, b) => b.ts - a.ts).slice(0, 6);
+  const top = Object.values(tm).sort((a, b) => b.g - a.g).slice(0, 5), recent = [...RT].sort((a, b) => b.ts - a.ts).slice(0, 6);
   const pill = s => `<span class='pill ${s == 'Natapos' ? 'ok' : ['Kinansela', 'Tinanggihan'].includes(s) ? 'no' : ''}'>${esc(s)}</span>`;
   const kpi = (l, v, sub) => `<div class='kpi'><small>${l}</small><b>${v}</b><span>${sub}</span></div>`;
   const pend = techs.filter(u => u.doc_status == 'sinusuri').length;
@@ -2104,7 +2110,7 @@ function admOv() {
   A.innerHTML = `<div class='dash'>${rfqNew() ? `<p class='note attn'><b>${rfqNew()}</b> bagong VRV/VRF quotation request mula sa customer. <button class='chip' id='govq'>Tingnan</button></p>` : ''}${pend ? `<p class='note'><b>${pend}</b> technician ang naghihintay ng pag-apruba ng dokumento. <button class='chip' id='gotc'>Suriin</button></p>` : ''}
   <div class='dh'><div><h2>Overview</h2><p class='mute'>${t0.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p></div>
    <div class='chips' role='group' aria-label='Period'>${[[1, 'Ngayon'], [7, '7 araw'], [30, '30 araw']].map(([n, l]) => `<button class='chip' aria-pressed='${AP == n}' data-ap='${n}'>${l}</button>`).join('')}</div></div>
-  <div class='kpis'>${kpi('Kabuuang bayad', fmt(g), dl(g, gp))}${kpi('Kita ng CoolFix', fmt(rev(cur)), `${PCT} + ${fmt(bf(done(cur)))} booking fee`)}${kpi('Natapos na booking', nd + `<small> / ${cur.length}</small>`, dl(nd, ndp))}${kpi('Aktibong booking', act.length, act.filter(x => x.st == 'Bago').length + ' naghihintay ng technician')}</div>
+  ${TXR ? `<p class='note'>Naka-reset sa zero ang bilang noong <b>${dtm(TXR)}</b>. Ang mga booking mula noon lang ang kasama sa totals. <button class='chip' id='gorst'>Tingnan</button></p>` : ''}<div class='kpis'>${kpi('Kabuuang bayad', fmt(g), dl(g, gp))}${kpi('Kita ng CoolFix', fmt(rev(cur)), `${PCT} + ${fmt(bf(done(cur)))} booking fee`)}${kpi('Natapos na booking', nd + `<small> / ${cur.length}</small>`, dl(nd, ndp))}${kpi('Aktibong booking', act.length, act.filter(x => x.st == 'Bago').length + ' naghihintay ng technician')}</div>
   <div class='grid2'>
    <section class='card'><div class='ch'><h3>Kita kada araw</h3><span class='mute'>Natapos na booking lang</span></div>
     ${AP == 1 ? `<div class='hero'><b>${fmt(g)}</b><span class='mute'>${nd} natapos na booking ngayong araw</span></div>` : `<div class='chart' id='ch'><div class='yax'>${ticks.map(t => `<span>${t >= 1000 ? '₱' + (t / 1000) + 'k' : fmt(t)}</span>`).join('')}</div>
@@ -2136,7 +2142,7 @@ function admOv() {
    </section>
   </div></div>`;
   A.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => { AP = +b.dataset.ap; admOv() });
-  $('allTx').onclick = () => { TAB = 'tx'; show() };
+  $('allTx').onclick = () => { TAB = 'tx'; show() }; if ($('gorst')) $('gorst').onclick = () => { TAB = 'tx'; show() };
   if ($('gotc')) $('gotc').onclick = () => { TAB = 'rq'; RQF = 'sinusuri'; show() };
   if ($('govq')) $('govq').onclick = () => { TAB = 'vq'; VQF = 'bago'; show() };
   const tip = $('tip');
@@ -2148,9 +2154,9 @@ function admOv() {
 }
 function admTx() {
   const S = ['Lahat', 'Bago', 'Tinanggap', 'Papunta na', 'Dumating na', 'Natapos', 'Kinansela', 'Tinanggihan'], q = AF.q.toLowerCase();
-  const L = TX.filter(x => (AF.st == 'Lahat' || x.st == AF.st) && (x.tech + x.cust + x.svc + x.code).toLowerCase().includes(q)).sort((a, b) => b.ts - a.ts);
-  A.innerHTML = `<div class='panel au wide'><h2>Mga transaction</h2><div class='chips'>${S.map(s => `<button class='chip' aria-pressed='${AF.st == s}' data-s='${s}'>${s}</button>`).join('')}</div><input id='aq' placeholder='Hanapin: technician, customer, serbisyo' value='${esc(AF.q)}'><div class='tw'><table><thead><tr><th>ID</th><th>Petsa</th><th>Schedule</th><th>Customer</th><th>Technician</th><th>Serbisyo</th><th>Bayad sa serbisyo</th><th>Booking fee</th><th>Fee (${PCT})</th><th>Status</th><th>Report</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.code)}</td><td>${dstr(x.ts)}</td><td>${esc(x.sched_at ? dabs(x.sched_at) + ' · ' + tlabel(x.sched_at) : x.sched || '—')}</td><td>${esc(x.cust)}</td><td>${esc(x.tech)}</td><td>${esc(x.svc)}</td><td>${fmt(gross(x))}${x.extra_amt ? `<br><small class='mute'>kasama ang ${fmt(x.extra_amt)} na dagdag</small>` : ''}</td><td>${fmt(x.booking_fee || 0)}</td><td>${x.st == 'Natapos' ? fmt(comm(x)) : '—'}</td><td><span class='pill ${x.st == 'Natapos' ? 'ok' : ['Kinansela', 'Tinanggihan'].includes(x.st) ? 'no' : ''}'>${esc(x.st)}</span></td><td>${SRS[x.id] ? `<button class='chip' data-srv='${x.id}'>Tingnan</button>` : x.st == 'Natapos' ? `<span class='mute'>Wala</span>` : '—'}</td></tr>`).join('') || `<tr><td colspan='11' class='mute'>Walang transaction na tugma.</td></tr>`}</tbody></table></div><p class='mute'>${L.length} transaction · Kabuuang natapos: ${fmt(L.filter(x => x.st == 'Natapos').reduce((n, x) => n + gross(x), 0))}</p></div>`;
-  A.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { AF.st = b.dataset.s; admTx() }); bindSR(() => { VIEW = 'admin'; admTx() });
+  const L = RTX().filter(x => (AF.st == 'Lahat' || x.st == AF.st) && (x.tech + x.cust + x.svc + x.code).toLowerCase().includes(q)).sort((a, b) => b.ts - a.ts);
+  A.innerHTML = `<div class='panel au wide'><h2>Mga transaction</h2>${resetCard()}<div class='chips'>${S.map(s => `<button class='chip' aria-pressed='${AF.st == s}' data-s='${s}'>${s}</button>`).join('')}</div><input id='aq' placeholder='Hanapin: technician, customer, serbisyo' value='${esc(AF.q)}'><div class='tw'><table><thead><tr><th>ID</th><th>Petsa</th><th>Schedule</th><th>Customer</th><th>Technician</th><th>Serbisyo</th><th>Bayad sa serbisyo</th><th>Booking fee</th><th>Fee (${PCT})</th><th>Status</th><th>Report</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.code)}</td><td>${dstr(x.ts)}</td><td>${esc(x.sched_at ? dabs(x.sched_at) + ' · ' + tlabel(x.sched_at) : x.sched || '—')}</td><td>${esc(x.cust)}</td><td>${esc(x.tech)}</td><td>${esc(x.svc)}</td><td>${fmt(gross(x))}${x.extra_amt ? `<br><small class='mute'>kasama ang ${fmt(x.extra_amt)} na dagdag</small>` : ''}</td><td>${fmt(x.booking_fee || 0)}</td><td>${x.st == 'Natapos' ? fmt(comm(x)) : '—'}</td><td><span class='pill ${x.st == 'Natapos' ? 'ok' : ['Kinansela', 'Tinanggihan'].includes(x.st) ? 'no' : ''}'>${esc(x.st)}</span></td><td>${SRS[x.id] ? `<button class='chip' data-srv='${x.id}'>Tingnan</button>` : x.st == 'Natapos' ? `<span class='mute'>Wala</span>` : '—'}</td></tr>`).join('') || `<tr><td colspan='11' class='mute'>Walang transaction na tugma.</td></tr>`}</tbody></table></div><p class='mute'>${L.length} transaction · Kabuuang natapos: ${fmt(L.filter(x => x.st == 'Natapos').reduce((n, x) => n + gross(x), 0))}</p></div>`;
+  bindReset(); A.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { AF.st = b.dataset.s; admTx() }); bindSR(() => { VIEW = 'admin'; admTx() });
   $('aq').oninput = e => { AF.q = e.target.value; admTx(); const i = $('aq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length) };
 }
 function admPr() {
@@ -2164,14 +2170,22 @@ function admPr() {
 function admTc() {
   const m = {};
   PROFILES.filter(u => u.role == 'technician').forEach(u => { m[u.id] = { n: u.name, j: 0, g: 0, c: 0, u } });
-  TX.forEach(x => { const o = m[x.tech_id] = m[x.tech_id] || { n: x.tech, j: 0, g: 0, c: 0 }; if (x.st == 'Natapos') { o.j++; o.g += gross(x); o.cm = (o.cm || 0) + comm(x) } if (['Kinansela', 'Tinanggihan'].includes(x.st)) o.c++ });
+  RTX().forEach(x => { const o = m[x.tech_id] = m[x.tech_id] || { n: x.tech, j: 0, g: 0, c: 0 }; if (x.st == 'Natapos') { o.j++; o.g += gross(x); o.cm = (o.cm || 0) + comm(x) } if (['Kinansela', 'Tinanggihan'].includes(x.st)) o.c++ });
   const pri = o => o.u?.doc_status == 'sinusuri' ? 0 : 1, ALLT = Object.values(m).sort((a, b) => pri(a) - pri(b) || b.g - a.g), pend = ALLT.filter(o => pri(o) == 0).length;
   const TF = [['lahat', 'Lahat'], ['suriin', 'Naghihintay ng apruba'], ['online', 'Online'], ['offline', 'Offline'], ['paused', 'Paused'], ['banned', 'Banned']], fok = o => TCF.f == 'suriin' ? pri(o) == 0 : TCF.f == 'online' ? !!o.u?.online : TCF.f == 'offline' ? !!o.u && !o.u.online : ['paused', 'banned'].includes(TCF.f) ? o.u?.acct_status == TCF.f : true;
-  const L = ALLT.filter(o => fok(o) && qhit(TCF.q, [o.n, o.u?.email, o.u?.phone, o.u?.addr, o.u?.company_name, ...(o.u?.services || []).map(svl)], [o.u?.phone])), tq = TCF.q.trim() || TCF.f != 'lahat';
+  ALLT.forEach(o => { o.L = o.u ? locOf(o.u) : { g: '', c: '' } });
+  const IGO = { L: 0, V: 1, M: 2, '': 3 }, gk = o => o.L.g || '-', ing = o => !TCF.g || gk(o) == TCF.g, inc = o => !TCF.c || (o.L.c || '-') == TCF.c;
+  const CITS = Object.entries(ALLT.filter(ing).reduce((m, o) => { const k = o.L.c || '-'; m[k] = (m[k] || 0) + 1; return m }, {})).sort((a, b) => (a[0] == '-') - (b[0] == '-') || a[0].localeCompare(b[0])); if (TCF.c && !CITS.some(x => x[0] == TCF.c)) TCF.c = '';
+  const L = ALLT.filter(o => fok(o) && ing(o) && inc(o) && qhit(TCF.q, [o.n, o.u?.email, o.u?.phone, o.u?.addr, o.u?.company_name, o.L.c, IGN[o.L.g], ...(o.u?.services || []).map(svl)], [o.u?.phone])), tq = TCF.q.trim() || TCF.f != 'lahat' || TCF.g || TCF.c;
+  if (TCF.s == 'lugar') L.sort((a, b) => IGO[a.L.g] - IGO[b.L.g] || (!a.L.c) - (!b.L.c) || String(a.L.c).localeCompare(b.L.c) || pri(a) - pri(b) || String(a.n).localeCompare(b.n));
+  const gcount = {}; L.forEach(o => { const k = gk(o) + '|' + o.L.c; gcount[k] = (gcount[k] || 0) + 1 });
+  const grpRow = (o, i) => { if (TCF.s != 'lugar') return ''; const k = gk(o) + '|' + o.L.c, pk = i ? gk(L[i - 1]) + '|' + L[i - 1].L.c : ''; return k == pk ? '' : `<tr class='tgrp'><td colspan='10'>${IGN[o.L.g]} · ${esc(o.L.c || 'Walang city sa address')} <small class='mute'>(${gcount[k]})</small></td></tr>` };
   const months = [...new Set([mkey(Date.now()), ...TX.filter(x => x.st == 'Natapos').map(x => mkey(doneAt(x)))])].sort().reverse(); if (!months.includes(VM)) VM = months[0];
-  A.innerHTML = `<div class='panel au wide'><h2>Mga technician</h2><div id='tcmsg'></div><div id='acbox' class='jb' hidden></div><label class='prow' style='max-width:420px'><span>Commission voucher para sa</span><select id='vm'>${months.map(k => `<option value='${k}' ${k == VM ? 'selected' : ''}>${mname(k)}</option>`).join('')}</select></label><p class='err' id='ve' role='alert'></p>${pend ? `<p class='note'><b>${pend}</b> technician ang naghihintay ng pag-apruba ng dokumento. Pindutin ang <b>Suriin</b>.</p>` : ''}<div class='irow'><input id='tcq' type='search' placeholder='Hanapin: pangalan, email, cellphone, address, company, serbisyo' value='${esc(TCF.q)}' aria-label='Hanapin ang technician'></div><div class='chips'>${TF.map(([k, l]) => `<button class='chip' aria-pressed='${TCF.f == k}' data-tf='${k}'>${l}${k == 'suriin' && pend ? ` (${pend})` : ''}</button>`).join('')}</div>${tq ? `<p class='mute' style='margin:4px 0;font-size:13px' role='status'>${L.length} sa ${ALLT.length} technician ang tugma</p>` : ''}<div class='tw'><table><thead><tr><th>Pangalan</th><th>Dokumento</th><th>Cellphone</th><th>Natapos</th><th>Kinansela</th><th>Kabuuang bayad</th><th>Kita ng technician (${TPCT})</th><th>Fee ng CoolFix</th><th>Status</th></tr></thead><tbody>${L.map(o => `<tr><td>${esc(o.n)}${o.u?.company_name ? `<small class='mute' style='display:block'>🏢 ${esc(o.u.company_name)}${o.u.company_id ? (o.u.company_ok ? '' : ' (hinihintay ang company)') : ' (hindi naka-register)'}</small>` : ''}${o.u && o.u.socials && Object.keys(SOC).some(k => o.u.socials[k]) ? `<span class='socm'>${Object.keys(SOC).filter(k => o.u.socials[k]).map(k => `<a href='${esc(o.u.socials[k])}' target='_blank' rel='noopener' title='${SOC[k].n}: ${esc(socShow(k, o.u.socials[k]))}' aria-label='${SOC[k].n} ni ${esc(o.n)}' style='background:${SOC[k].c}'>${socIcon(k, 14)}</a>`).join('')}</span>` : ''}${o.u ? `<br><button class='chip' data-vc='${esc(o.u.id)}' style='margin-top:4px'>Voucher PDF</button> <button class='chip' data-pw='${esc(o.u.id)}' style='margin-top:4px'>Password</button>` : ''}${o.u ? `<div style='margin-top:6px'>${apill(o.u.acct_status)}${o.u.acct_note ? `<small class='mute' style='display:block'>${esc(o.u.acct_note)}</small>` : ''}<div class='acb'>${(o.u.acct_status || 'active') == 'active' ? `<button class='chip' data-as='${esc(o.u.id)}:paused'>Pause</button><button class='chip' data-as='${esc(o.u.id)}:banned'>Ban</button>` : `<button class='chip' data-as='${esc(o.u.id)}:active'>Reactivate</button>${o.u.acct_status == 'paused' ? `<button class='chip' data-as='${esc(o.u.id)}:banned'>Ban</button>` : ''}`}<button class='chip dgr' data-del='${esc(o.u.id)}'>Delete</button></div></div>` : ''}</td><td>${o.u ? `${dpill(o.u.doc_status)}<br><small class='mute'>${ctName(o.u.cert_type)}</small><br><button class='chip' data-rv='${esc(o.u.id)}' style='margin-top:4px'>Suriin</button>` : '—'}</td><td>${esc(o.u?.phone || '')}</td><td>${o.j}</td><td>${o.c}</td><td>${fmt(o.g)}</td><td>${fmt(o.g - (o.cm || 0))}</td><td>${fmt(o.cm || 0)}</td><td><span class='pill ${o.u && o.u.online ? 'ok' : ''}'>${o.u ? (o.u.online ? 'Online' : 'Offline') : '—'}</span></td></tr>`).join('') || `<tr><td colspan='9' class='mute'>${ALLT.length ? 'Walang technician na tugma sa hinahanap.' : 'Wala pang technician.'}</td></tr>`}</tbody></table></div></div>`;
+  A.innerHTML = `<div class='panel au wide'><h2>Mga technician</h2><div id='tcmsg'></div><div id='acbox' class='jb' hidden></div><label class='prow' style='max-width:420px'><span>Commission voucher para sa</span><select id='vm'>${months.map(k => `<option value='${k}' ${k == VM ? 'selected' : ''}>${mname(k)}</option>`).join('')}</select></label><p class='err' id='ve' role='alert'></p>${pend ? `<p class='note'><b>${pend}</b> technician ang naghihintay ng pag-apruba ng dokumento. Pindutin ang <b>Suriin</b>.</p>` : ''}<div class='irow'><input id='tcq' type='search' placeholder='Hanapin: pangalan, email, cellphone, address, company, serbisyo' value='${esc(TCF.q)}' aria-label='Hanapin ang technician'></div><div class='chips'>${TF.map(([k, l]) => `<button class='chip' aria-pressed='${TCF.f == k}' data-tf='${k}'>${l}${k == 'suriin' && pend ? ` (${pend})` : ''}</button>`).join('')}</div><div class='chips' role='group' aria-label='Lugar'>${[['', 'Lahat ng lugar'], ['L', 'Luzon'], ['V', 'Visayas'], ['M', 'Mindanao'], ['-', 'Hindi alam']].map(([k, l]) => { const n = k ? ALLT.filter(o => gk(o) == k).length : ALLT.length; return k == '-' && !n ? '' : `<button class='chip' aria-pressed='${TCF.g == k}' data-tg='${k}'>${l} (${n})</button>` }).join('')}</div><div class='irow'><select id='tcc' aria-label='City'><option value=''>Lahat ng city${TCF.g ? ' sa ' + IGN[TCF.g == '-' ? '' : TCF.g] : ''}</option>${CITS.map(([c, n]) => `<option value='${esc(c)}' ${TCF.c == c ? 'selected' : ''}>${c == '-' ? 'Walang city sa address' : esc(c)} (${n})</option>`).join('')}</select><select id='tcs' aria-label='Ayusin ayon sa'><option value='lugar' ${TCF.s == 'lugar' ? 'selected' : ''}>Ayon sa lugar (Luzon, Visayas, Mindanao, city)</option><option value='kita' ${TCF.s == 'kita' ? 'selected' : ''}>Ayon sa kita</option></select></div>${tq ? `<p class='mute' style='margin:4px 0;font-size:13px' role='status'>${L.length} sa ${ALLT.length} technician ang tugma</p>` : ''}<div class='tw'><table><thead><tr><th>Pangalan</th><th>Lokasyon</th><th>Dokumento</th><th>Cellphone</th><th>Natapos</th><th>Kinansela</th><th>Kabuuang bayad</th><th>Kita ng technician (${TPCT})</th><th>Fee ng CoolFix</th><th>Status</th></tr></thead><tbody>${L.map((o, i) => `${grpRow(o, i)}<tr><td>${esc(o.n)}${o.u?.company_name ? `<small class='mute' style='display:block'>🏢 ${esc(o.u.company_name)}${o.u.company_id ? (o.u.company_ok ? '' : ' (hinihintay ang company)') : ' (hindi naka-register)'}</small>` : ''}${o.u && o.u.socials && Object.keys(SOC).some(k => o.u.socials[k]) ? `<span class='socm'>${Object.keys(SOC).filter(k => o.u.socials[k]).map(k => `<a href='${esc(o.u.socials[k])}' target='_blank' rel='noopener' title='${SOC[k].n}: ${esc(socShow(k, o.u.socials[k]))}' aria-label='${SOC[k].n} ni ${esc(o.n)}' style='background:${SOC[k].c}'>${socIcon(k, 14)}</a>`).join('')}</span>` : ''}${o.u ? `<br><button class='chip' data-vc='${esc(o.u.id)}' style='margin-top:4px'>Voucher PDF</button> <button class='chip' data-pw='${esc(o.u.id)}' style='margin-top:4px'>Password</button>` : ''}${o.u ? `<div style='margin-top:6px'>${apill(o.u.acct_status)}${o.u.acct_note ? `<small class='mute' style='display:block'>${esc(o.u.acct_note)}</small>` : ''}<div class='acb'>${(o.u.acct_status || 'active') == 'active' ? `<button class='chip' data-as='${esc(o.u.id)}:paused'>Pause</button><button class='chip' data-as='${esc(o.u.id)}:banned'>Ban</button>` : `<button class='chip' data-as='${esc(o.u.id)}:active'>Reactivate</button>${o.u.acct_status == 'paused' ? `<button class='chip' data-as='${esc(o.u.id)}:banned'>Ban</button>` : ''}`}<button class='chip dgr' data-del='${esc(o.u.id)}'>Delete</button></div></div>` : ''}</td><td style='white-space:normal;min-width:120px'>${o.L.c ? esc(o.L.c) : '—'}<small class='mute' style='display:block'>${IGN[o.L.g]}</small></td><td>${o.u ? `${dpill(o.u.doc_status)}<br><small class='mute'>${ctName(o.u.cert_type)}</small><br><button class='chip' data-rv='${esc(o.u.id)}' style='margin-top:4px'>Suriin</button>` : '—'}</td><td>${esc(o.u?.phone || '')}</td><td>${o.j}</td><td>${o.c}</td><td>${fmt(o.g)}</td><td>${fmt(o.g - (o.cm || 0))}</td><td>${fmt(o.cm || 0)}</td><td><span class='pill ${o.u && o.u.online ? 'ok' : ''}'>${o.u ? (o.u.online ? 'Online' : 'Offline') : '—'}</span></td></tr>`).join('') || `<tr><td colspan='10' class='mute'>${ALLT.length ? 'Walang technician na tugma sa hinahanap.' : 'Wala pang technician.'}</td></tr>`}</tbody></table></div></div>`;
   $('tcq').oninput = e => { TCF.q = e.target.value; admTc(); const i = $('tcq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length) };
   A.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { TCF.f = b.dataset.tf; admTc() });
+  A.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { TCF.g = b.dataset.tg; TCF.c = ''; admTc() });
+  $('tcc').onchange = e => { TCF.c = e.target.value; admTc() }; $('tcs').onchange = e => { TCF.s = e.target.value; admTc() };
   A.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => admDoc(b.dataset.rv));
   A.querySelectorAll('[data-pw]').forEach(b => b.onclick = async () => { await admDoc(b.dataset.pw); const c = $('pwc'); if (c) { c.scrollIntoView({ block: 'start' }); $('pwn').focus({ preventScroll: true }) } });
   $('vm').onchange = e => { VM = e.target.value };
@@ -3469,7 +3483,7 @@ function admCp() {
 // ---------- Admin revisions (046_admin_revisions.sql) ----------
 // Metro Manila vs Probinsya na presyo, ban/pause/delete ng technician, cashbond, VRV/VRF quotation,
 // booking monitor, refresh at Excel download ng lahat ng report.
-var TOPON = true, AREMIT = null, SUPEM = '', SUPFB = '', CATM = null, CATP = null, RG = 'mm', SVR = 'mm', CBON = false, CBMIN = 2000, CBS = [], RFQ = [], ARFAT = 0, ARFT = null, BKP = 1, VQF = 'bukas';
+var TXR = 0, TOPON = true, AREMIT = null, SUPEM = '', SUPFB = '', CATM = null, CATP = null, RG = 'mm', SVR = 'mm', CBON = false, CBMIN = 2000, CBS = [], RFQ = [], ARFAT = 0, ARFT = null, BKP = 1, VQF = 'bukas';
 // Balangkas ng NCR (lat, lng). Kapareho ng cf_region() sa 046.
 var NCR = [[14.780, 121.030], [14.780, 121.060], [14.770, 121.080], [14.750, 121.090], [14.730, 121.100], [14.700, 121.110], [14.670, 121.130], [14.640, 121.130], [14.620, 121.110], [14.600, 121.105], [14.580, 121.110], [14.560, 121.110], [14.540, 121.105], [14.510, 121.100], [14.480, 121.070], [14.450, 121.060], [14.420, 121.055], [14.380, 121.065], [14.355, 121.050], [14.360, 121.020], [14.400, 120.990], [14.420, 120.980], [14.440, 120.975], [14.460, 120.960], [14.475, 120.965], [14.500, 120.975], [14.535, 120.975], [14.570, 120.975], [14.620, 120.955], [14.650, 120.935], [14.670, 120.915], [14.720, 120.930], [14.745, 120.950], [14.760, 120.970], [14.765, 121.000]];
 var PROVRX = /\b(cavite|rizal|bulacan|laguna|batangas|pampanga|bataan|tarlac|nueva ecija|zambales|quezon province|pangasinan|cebu|davao|iloilo|bacolod|negros|bohol|leyte|samar|palawan|mindoro|albay|camarines|sorsogon|isabela|cagayan|benguet|baguio|ilocos|la union|aurora|marinduque|romblon|masbate|antique|capiz|aklan|zamboanga|misamis|bukidnon|lanao|cotabato|sultan kudarat|sarangani|agusan|surigao|basilan|sulu|tawi)\b/;
@@ -3493,6 +3507,113 @@ function useRegion() {
 }
 const rgLine = () => `<p class="mute rgl" style="font-size:13px;margin:2px 0 6px">📍 Presyo para sa <b>${RGN[RG]}</b>. Ayon ito sa ${USER && USER.addr && myPin() ? 'address mo' : 'lokasyon mo'}.${USER && USER.role == 'customer' && (LF || GM) ? ` <button type="button" class="linkb" data-rgad>${USER.addr ? 'Palitan ang address' : 'Ilagay ang address mo'}</button>` : ''}</p>`;
 const dtm = t => t ? new Date(t).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+
+// ----- Lokasyon ng technician (Luzon / Visayas / Mindanao at city), para sa admin -----
+// Galing sa address na tinype at sa pin. Pin muna para sa island group; address para sa city.
+var LCITY = (() => {
+  const L = 'L', V = 'V', M = 'M', o = {};
+  // [pangalan, group, kailangan ng "city" (kapareho ng probinsya o karaniwang salita), mga alias]
+  [['Caloocan', L], ['Las Piñas', L, 0, ['las pinas']], ['Makati', L], ['Malabon', L], ['Mandaluyong', L], ['Manila', L, 0, ['(?<!metro )manila(?! bay)', 'maynila'], 1], ['Marikina', L], ['Muntinlupa', L], ['Navotas', L], ['Parañaque', L, 0, ['paranaque']], ['Pasay', L], ['Pasig', L], ['Quezon City', L, 1, ['qc']], ['San Juan', L, 1], ['Taguig', L], ['Valenzuela', L], ['Pateros', L],
+   ['Baguio', L], ['Tabuk', L], ['Alaminos', L], ['Batac', L], ['Candon', L], ['Dagupan', L], ['Laoag', L], ['San Carlos', L, 1], ['San Fernando', L, 1], ['Urdaneta', L], ['Vigan', L],
+   ['Cauayan', L], ['Ilagan', L], ['Santiago', L, 1], ['Tuguegarao', L],
+   ['Angeles', L], ['Balanga', L], ['Cabanatuan', L], ['Gapan', L], ['Mabalacat', L], ['Malolos', L], ['Meycauayan', L], ['Muñoz', L, 1, ['munoz']], ['Olongapo', L], ['Palayan', L], ['San Jose del Monte', L, 0, ['sjdm']], ['San Jose', L, 1], ['Tarlac City', L, 1], ['Baliwag', L, 0, ['baliuag']],
+   ['Antipolo', L], ['Bacoor', L], ['Batangas City', L, 1], ['Biñan', L, 0, ['binan']], ['Cabuyao', L], ['Calamba', L], ['Calaca', L], ['Carmona', L], ['Cavite City', L, 1], ['Dasmariñas', L, 0, ['dasmarinas', 'dasma']], ['General Trias', L, 0, ['gen trias', 'gentri']], ['Imus', L], ['Lipa', L], ['Lucena', L], ['San Pablo', L, 1], ['San Pedro', L, 1], ['Santa Rosa', L, 0, ['sta rosa', 'sta. rosa']], ['Santo Tomas', L, 1], ['Tagaytay', L], ['Tanauan', L], ['Tayabas', L], ['Trece Martires', L],
+   ['Calapan', L], ['Puerto Princesa', L], ['Iriga', L], ['Legazpi', L, 0, ['legaspi']], ['Ligao', L], ['Masbate City', L, 1], ['Naga', L, 1], ['Sorsogon City', L, 1], ['Tabaco', L],
+   ['Bacolod', V], ['Bago City', V, 1], ['Cadiz', V], ['Escalante', V], ['Himamaylan', V], ['Iloilo City', V, 1], ['Kabankalan', V], ['La Carlota', V], ['Passi', V], ['Roxas City', V, 1], ['Sagay', V], ['Silay', V], ['Sipalay', V], ['Talisay', V], ['Victorias', V],
+   ['Bais', V], ['Bayawan', V], ['Bogo', V], ['Canlaon', V], ['Carcar', V], ['Cebu City', V, 1], ['Danao', V], ['Dumaguete', V], ['Guihulngan', V], ['Lapu-Lapu', V, 0, ['lapulapu', 'lapu lapu']], ['Mandaue', V], ['Tagbilaran', V], ['Tanjay', V], ['Toledo', V],
+   ['Baybay City', V, 1], ['Borongan', V], ['Calbayog', V], ['Catbalogan', V], ['Maasin', V], ['Ormoc', V], ['Tacloban', V],
+   ['Dapitan', M], ['Dipolog', M], ['Isabela City', M, 1], ['Pagadian', M], ['Zamboanga City', M, 1],
+   ['Cagayan de Oro', M, 0, ['cdo']], ['El Salvador', M], ['Gingoog', M], ['Iligan', M], ['Malaybalay', M], ['Oroquieta', M], ['Ozamiz', M, 0, ['ozamis']], ['Tangub', M], ['Valencia City', M, 1],
+   ['Davao City', M, 1], ['Digos', M], ['Mati', M], ['Panabo', M], ['Samal', M], ['Tagum', M],
+   ['General Santos', M, 0, ['gensan', 'gen santos']], ['Kidapawan', M], ['Koronadal', M], ['Tacurong', M], ['Cotabato City', M, 1],
+   ['Bayugan', M], ['Bislig', M], ['Butuan', M], ['Cabadbaran', M], ['Surigao City', M, 1], ['Tandag', M], ['Lamitan', M], ['Marawi', M]].forEach(([n, g, c, al, raw]) => {
+    const b = n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ city$/, '');
+    o[n] = { g, rx: [...(raw ? [] : [c ? `${b} city|city of ${b}` : b]), ...(al || [])].map(s => raw ? s : s.replace(/[.]/g, '\\.')).join('|') };
+  });
+  return o;
+})();
+var LPROV = { L: 'metro manila|ncr|national capital region|abra|apayao|benguet|ifugao|kalinga|mountain province|ilocos|la union|pangasinan|batanes|cagayan(?! de oro)|isabela(?! city)|nueva vizcaya|quirino|aurora|bataan|bulacan|nueva ecija|pampanga|tarlac|zambales|batangas|cavite|laguna|quezon province|rizal|marinduque|mindoro|palawan|romblon|albay|camarines|catanduanes|masbate|sorsogon|luzon', V: 'aklan|antique|capiz|guimaras|iloilo|negros|cebu|bohol|siquijor|biliran|leyte|samar|visayas|panay', M: 'zamboanga|misamis|bukidnon|camiguin|lanao|davao|cotabato|sarangani|sultan kudarat|agusan|surigao|dinagat|basilan|sulu|tawi|maguindanao|mindanao|soccsksargen|caraga|barmm' };
+var IGN = { L: 'Luzon', V: 'Visayas', M: 'Mindanao', '': 'Hindi alam' };
+// Island group ayon sa pin (tantiya lang ang mga hangganan).
+function igPin(la, ln) {
+  if (la == null || ln == null || !(la > 4 && la < 22 && ln > 116 && ln < 127.5)) return '';
+  if ((la < 9 && ln > 121.8) || (la < 7.3 && ln > 119.2) || (la < 9.95 && ln > 125.2) || (la > 8.9 && la < 9.3 && ln > 124.5 && ln < 124.9)) return 'M';
+  if (la >= 11.8 && la <= 12.95 && ln >= 123 && ln <= 124.2) return 'L'; // Masbate
+  if (la >= 12 && la <= 12.85 && ln >= 121.9 && ln <= 122.7) return 'L'; // Romblon
+  if (la >= 9 && la < 12.7 && ln >= 121.8) return 'V';
+  return 'L';
+}
+const lnorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function locOf(u) {
+  if (!u) return { g: '', c: '' };
+  if (u._loc && u._loc.k == (u.addr || '') + '|' + u.lat + '|' + u.lng) return u._loc;
+  const a = lnorm(u.addr), last = (rx) => { let m, at = -1; const r = new RegExp(`\\b(?:${rx})\\b`, 'g'); while ((m = r.exec(a))) at = m.index + m[0].length; return at };
+  let c = '', ca = -1; for (const n in LCITY) { const p = last(LCITY[n].rx); if (p > ca || (p == ca && p >= 0 && n.length > c.length)) { ca = p; c = n } }
+  if (ca < 0) c = '';
+  let pg = '', pa = -1; for (const g in LPROV) { const p = last(LPROV[g]); if (p > pa) { pa = p; pg = g } }
+  // Walang kilalang city: kunin ang bayan bago ang probinsya sa address (hal. "Taytay, Rizal").
+  if (!c && u.addr) {
+    const P = String(u.addr).split(',').map(s => s.trim()).filter(s => s && !/^(philippines|pilipinas|ph)\b[\s\d]*$/i.test(s) && !/^\d{3,5}$/.test(s));
+    const isProv = s => Object.values(LPROV).some(rx => new RegExp(`^(?:${rx})(?: province)?$`).test(lnorm(s).replace(/^province of /, '')));
+    const isStreet = s => /^(#|\d|blk|block|lot|ph\b|phase|purok|sitio|zone|brgy|barangay|bgy|unit|bldg|street|st\.?\b)|\b(st|street|ave|avenue|road|rd|subd|subdivision|village|homes|compound)\b\.?/i.test(s);
+    for (let i = P.length - 1; i >= 0; i--) { if (isProv(P[i])) continue; if (!isStreet(P[i])) c = P[i].replace(new RegExp(`\\s+(?:${Object.values(LPROV).join('|')})(?: province)?$`, 'i'), '').replace(/\s+/g, ' ').replace(/\b\w/g, x => x.toUpperCase()); break }
+  }
+  const g = igPin(u.lat, u.lng) || (pa > ca ? pg : '') || (c && LCITY[c] ? LCITY[c].g : '') || pg;
+  return u._loc = { g, c, k: (u.addr || '') + '|' + u.lat + '|' + u.lng };
+}
+
+
+// ----- Reset ng bilang ng transaction (#1) -----
+// Hindi binubura ang booking. Ang tx_reset_at (ms) ang simula ng bilang sa Overview, Transactions, Technicians at Customers.
+const RTX = () => TXR ? TX.filter(x => x.ts >= TXR) : TX;
+function resetCard() {
+  return `<section class='card' id='rstc' style='margin:0 0 12px'><div class='ch'><h3>I-reset ang transaction sa zero</h3>${TXR ? `<span class='pill wt'>Naka-reset</span>` : ''}</div><p class='mute' style='margin:0 0 8px;font-size:13px'>${TXR ? `Naka-reset noong <b>${dtm(TXR)}</b>. Ang mga booking mula noon lang ang binibilang sa Overview, Transactions, Technicians at Customers.` : 'Babalik sa ₱0 ang kabuuang bayad, kita ng CoolFix at bilang ng booking sa Overview, Transactions, Technicians at Customers.'} Hindi nabubura ang mga booking, resibo at history ng customer at technician, at kasama pa rin ang lahat sa Excel report.</p>
+  <div id='rsbox'></div><div class='row2' id='rsbtn'><button class='btn danger' id='rsgo'>${TXR ? 'I-reset ulit sa zero' : 'I-reset sa zero'}</button>${TXR ? `<button class='btn alt' id='rsun'>I-undo ang reset</button>` : ''}</div><p class='err' id='rse' role='alert'></p></section>`;
+}
+function bindReset() {
+  const e = $('rse'), done = async (v, b) => { busy(b, true); const er = await saveSetting('tx_reset_at', v); busy(b, false); if (er) return e.textContent = 'Hindi na-save: ' + er.message; TXR = v; admTx() };
+  $('rsgo').onclick = () => {
+    $('rsbtn').hidden = true;
+    $('rsbox').innerHTML = `<p class='note'><b>I-reset sa zero ang lahat ng transaction totals?</b> Magsisimula ulit sa ₱0 ang bilang mula ngayon. Pwede itong i-undo.</p><label>I-type ang <b>RESET</b> para ituloy<input id='rsc' autocomplete='off'></label><div class='row2'><button class='btn danger' id='rsok'>I-reset na</button><button class='btn alt' id='rsx'>Huwag</button></div>`;
+    $('rsx').onclick = () => admTx(); $('rsc').oninput = () => { e.textContent = '' };
+    $('rsok').onclick = () => $('rsc').value.trim().toUpperCase() != 'RESET' ? e.textContent = 'I-type ang RESET.' : done(Date.now(), 'rsok');
+  };
+  if ($('rsun')) $('rsun').onclick = () => done(0, 'rsun');
+}
+
+
+// ----- Ban / delete ng customer (#12) -----
+function cuBox(id) { const box = $('cubox'); box.hidden = false; box.dataset.for = id; setTimeout(() => box.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0); return box }
+function custAcct(id, st) {
+  const u = PROFILES.find(x => x.id == id); if (!u || !$('cubox')) return; const box = cuBox(id), ban = st == 'banned';
+  box.innerHTML = `<p class='note'><b>${ban ? 'I-ban' : 'Ibalik (unban)'} si ${esc(u.name)}?</b> ${ban ? 'Hindi na siya makakapag-log in at makakapag-book. Hindi rin siya makakagawa ng bagong account gamit ang parehong email o cellphone.' : 'Makakapag-log in at makakapag-book ulit siya.'}</p>${ban ? `<label>Dahilan (para sa admin)<input data-cn maxlength='300' placeholder='hal. Paulit-ulit na fake booking'></label>` : ''}<div class='cact'><button class='btn ${ban ? 'danger' : ''}' data-cok>${ban ? 'I-ban' : 'Ibalik'}</button><button class='btn alt' data-cx>Huwag</button></div><p class='err' role='alert'></p>`;
+  box.querySelector('[data-cx]').onclick = () => { box.hidden = true; box.innerHTML = '' };
+  const ok = box.querySelector('[data-cok]');
+  ok.onclick = async () => {
+    const n = ((box.querySelector('[data-cn]') || {}).value || '').trim(), er = box.querySelector('.err');
+    if (ban && n.length < 3) return er.textContent = 'Ilagay ang dahilan.';
+    ok.disabled = true; const { error } = await sb.rpc('admin_set_cust_acct', { t: id, st, note: n });
+    if (error) { ok.disabled = false; return er.textContent = 'Hindi na-save: ' + error.message }
+    Object.assign(u, { acct_status: st, acct_note: ban ? n : '' }); admCu();
+    $('cumsg').innerHTML = `<p class='note wty' role='status'>${ban ? 'Na-ban' : 'Naibalik'} na si ${esc(u.name)}.</p>`;
+  };
+}
+function custDel(id) {
+  const u = PROFILES.find(x => x.id == id); if (!u || !$('cubox')) return; const box = cuBox(id);
+  const act = TX.filter(x => x.customer_id == id && ACTIVE.includes(x.st)).length, nb = TX.filter(x => x.customer_id == id).length;
+  box.innerHTML = act ? `<p class='note'>May ${act} aktibong booking pa si ${esc(u.name)}. Hintaying matapos o ma-cancel muna bago burahin.</p><button class='chip' data-cx>Isara</button>`
+    : `<p class='note'><b>Burahin ang account ni ${esc(u.name)}?</b> Mabubura ang login at personal na impormasyon niya (${esc(u.email || '')}). ${nb ? `Maiiwan ang ${nb} booking sa history para sa technician at resibo, pero "Binurang account" na ang nakalagay na pangalan. ` : ''}Hindi na ito maibabalik. ${u.acct_status == 'banned' ? 'Naka-ban siya, kaya hindi pa rin siya makakagawa ng bagong account gamit ang parehong email o cellphone.' : 'Kung ayaw mo siyang makabalik, i-ban muna bago burahin.'}</p><label>I-type ang <b>BURAHIN</b> para ituloy<input data-dc autocomplete='off'></label><div class='cact'><button class='btn danger' data-dok>Burahin ang account</button><button class='btn alt' data-cx>Huwag</button></div><p class='err' role='alert'></p>`;
+  box.querySelector('[data-cx]').onclick = () => { box.hidden = true; box.innerHTML = '' };
+  const ok = box.querySelector('[data-dok]'); if (!ok) return;
+  ok.onclick = async () => {
+    const er = box.querySelector('.err'); if (box.querySelector('[data-dc]').value.trim().toUpperCase() != 'BURAHIN') return er.textContent = 'I-type ang BURAHIN.';
+    ok.disabled = true; ok.textContent = 'Binubura…';
+    const { error } = await sb.rpc('admin_delete_customer', { t: id });
+    if (error) { ok.disabled = false; ok.textContent = 'Burahin ang account'; return er.textContent = 'Hindi nabura: ' + error.message }
+    await loadProfiles(); admCu();
+    $('cumsg').innerHTML = `<p class='note wty' role='status'>Nabura na ang account ni ${esc(u.name)}.</p>`;
+  };
+}
 
 // ----- Account status ng technician (ban / pause) -----
 const AST = { active: ['Active', 'ok'], paused: ['Paused', 'wt'], banned: ['Banned', 'no'] };
