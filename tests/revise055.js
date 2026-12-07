@@ -1,6 +1,6 @@
 // Test ng customer revisions (055-057): Company "Soon to open", mobile number sa sign-up, opsyonal na ID,
 // nakalimutang email, account ng customer (pagbura), paalala sa ladder, palit ng schedule, cancellation fee,
-// Service Receipt (walang dagdag na tax mula 068), at QR ng GCash/BDO sa top-up.
+// walang Service Receipt checkbox (068), at QR ng GCash/BDO sa top-up.
 // Patakbuhin: node tests/revise055.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
@@ -47,16 +47,14 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent("#pinb")).includes("ladder"), "pinned reminder mentions the ladder");
   await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   ok((await p.textContent(".ladn")).includes("Walang hagdan"), "booking form reminds to add a ladder or tell the tech");
-  // #26: Service Receipt. #11 (068): wala nang dagdag na tax.
-  ok(!(await p.textContent("#wrc + span")).includes("tax"), "Service Receipt option no longer mentions a tax");
-  const tot0 = await p.textContent("#pr"); await p.check("#wrc"); await p.waitForTimeout(100);
-  const sumTxt = await p.textContent("#sum");
-  ok(!/tax/i.test(sumTxt) && tot0 == await p.textContent("#pr"), "asking for a Service Receipt adds no tax to the total");
-  await p.evaluate(() => document.getElementById("wrc").scrollIntoView({ block: "center" })); await shot("cs-4-book-receipt", false);
+  // #26 / #11 (068): wala nang Service Receipt checkbox at tax.
+  ok(!(await p.$("#wrc")) && !(await p.textContent("#panel")).includes("Kailangan ko ng Service Receipt"), "no Service Receipt checkbox on the booking form");
+  ok(!/tax/i.test(await p.textContent("#sum")), "no tax in the booking total");
+  await shot("cs-4-book-receipt", false);
   await p.click("#bk"); await p.waitForTimeout(500);
   let bk = await p.evaluate(() => __DB.bookings[__DB.bookings.length - 1]);
-  ok(bk.want_receipt === true && bk.tax_amt === 0, "booking saved with Service Receipt request (tax set by server)");
-  ok((await p.textContent("#panel")).includes("Service Receipt") && (await p.textContent("#cx")).includes("Libre pa"), "track view shows the receipt and that cancelling is still free");
+  ok(!bk.want_receipt && bk.tax_amt === 0, "booking saved without a Service Receipt request or tax");
+  ok(!(await p.$("#rqr")) && (await p.textContent("#cx")).includes("Libre pa"), "track view has no receipt checkbox and cancelling is still free");
 
   // #19: palitan ang petsa at oras
   await p.evaluate(id => { const x = __DB.bookings.find(b => b.id == id); x.status = "Tinanggap"; x.tech_id = "jun"; x.tech_name = "Jun Bautista"; TRACK = upsertTx(JSON.parse(JSON.stringify(x))); trackView() }, bk.id); await p.waitForTimeout(200);
@@ -85,12 +83,10 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click("#bk"); await p.waitForTimeout(500);
   const bk2 = await p.evaluate(() => __DB.bookings[__DB.bookings.length - 1]);
   ok(bk2.cancel_due == 100 && await p.evaluate(id => __DB.bookings.find(b => b.id == id).cancel_paid_by, bk.id) == bk2.id, "the fee is charged on the next booking once");
-  // Humingi ng Service Receipt habang aktibo, at tapusin ang trabaho
-  await p.check("#rqr"); await p.waitForTimeout(300);
-  ok(await p.evaluate(id => __DB.bookings.find(b => b.id == id).want_receipt, bk2.id), "customer can ask for a Service Receipt on an active booking");
+  // Tapusin ang trabaho
   await p.evaluate(id => { const x = __DB.bookings.find(b => b.id == id); x.status = "Natapos"; x.final_amt = x.amt; x.tax_amt = 0; x.done_at = new Date().toISOString(); TRACK = upsertTx(JSON.parse(JSON.stringify(x))); trackView() }, bk2.id); await p.waitForTimeout(300);
   const b2 = await p.evaluate(id => __DB.bookings.find(b => b.id == id), bk2.id), bill = await p.textContent("#panel .sum");
-  ok(bill.includes("Service Receipt") && bill.includes("Cancellation fee") && bill.includes((b2.amt + 49 + 100 + b2.tax_amt).toLocaleString("en-PH")), "final bill = service + booking fee + cancellation fee (no tax)");
+  ok(bill.includes("Cancellation fee") && bill.includes((b2.amt + 49 + 100 + b2.tax_amt).toLocaleString("en-PH")), "final bill = service + booking fee + cancellation fee (no tax)");
   await p.evaluate(() => document.querySelector("#panel .sum").scrollIntoView({ block: "center" })); await shot("cs-7-bill-tax", false);
 
   // #7: account ng customer
