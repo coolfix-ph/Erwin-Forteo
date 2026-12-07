@@ -3697,26 +3697,26 @@ function locOf(u) {
 const RTX = () => TXR ? TX.filter(x => x.ts >= TXR || TXK.includes(String(x.tech_id))) : TX;
 function resetCard() {
   const kn = TXK.map(id => (PROFILES.find(p => p.id == id) || {}).name).filter(Boolean);
-  return `<section class='card' id='rstc' style='margin:0 0 12px'><div class='ch'><h3>I-reset ang transaction sa zero</h3>${TXR ? `<span class='pill wt'>Naka-reset</span>` : ''}</div><p class='mute' style='margin:0 0 8px;font-size:13px'>${TXR ? `Naka-reset noong <b>${dtm(TXR)}</b>. Ang mga booking mula noon lang ang binibilang sa Overview, Transactions, Technicians at Customers.${kn.length ? ` Hindi kasama sa reset (buo pa rin ang bilang): <b>${kn.map(esc).join(', ')}</b>.` : ''}` : 'Babalik sa ₱0 ang kabuuang bayad, kita ng CoolFix at bilang ng booking sa Overview, Transactions, Technicians at Customers. Pwede kang pumili ng technician na hindi isasama sa reset.'} Hindi nabubura ang mga booking, resibo at history ng customer at technician, at kasama pa rin ang lahat sa Excel report.</p>
-  <div id='rsbox'></div><div class='row2' id='rsbtn'><button class='btn danger' id='rsgo'>${TXR ? 'I-reset ulit sa zero' : 'I-reset sa zero'}</button>${TXR ? `<button class='btn alt' id='rsun'>I-undo ang reset</button>` : ''}</div><p class='err' id='rse' role='alert'></p></section>`;
+  const T = PROFILES.filter(u => u.role == 'technician').sort((a, b) => String(a.name).localeCompare(b.name)), nb = id => TX.filter(x => x.tech_id == id).length;
+  return `<section class='card' id='rstc' style='margin:0 0 12px'><div class='ch'><h3>I-reset ang transaction sa zero</h3>${TXR ? `<span class='pill wt'>Naka-reset</span>` : ''}</div><p class='mute' style='margin:0 0 8px;font-size:13px'>${TXR ? `Naka-reset noong <b>${dtm(TXR)}</b>. Ang mga booking mula noon lang ang binibilang sa Overview, Transactions, Technicians at Customers.${kn.length ? ` Hindi kasama sa reset (buo pa rin ang bilang): <b>${kn.map(esc).join(', ')}</b>.` : ''}` : 'Babalik sa ₱0 ang kabuuang bayad, kita ng CoolFix at bilang ng booking sa Overview, Transactions, Technicians at Customers.'} Hindi nabubura ang mga booking, resibo at history ng customer at technician, at kasama pa rin ang lahat sa Excel report.</p>
+  <p class='gh' style='margin:8px 0 4px'>Lagyan ng check ang technician na <b>hindi isasama</b> sa reset (mananatili ang bilang nila)</p>
+  ${T.length ? `<label class='ck' style='font-weight:700'><input type='checkbox' id='rsall'> Piliin lahat (${T.length})</label><input id='rsq' type='search' placeholder='Hanapin ang technician' aria-label='Hanapin ang technician' style='margin:4px 0'><div id='rsl' style='max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px'>${T.map(u => `<label class='ck' data-rsn='${esc(String(u.name || '').toLowerCase())}'><input type='checkbox' data-rsk='${esc(u.id)}' ${TXK.includes(String(u.id)) ? 'checked' : ''}> ${esc(u.name || 'Technician')} <small class='mute'>· ${nb(u.id)} booking</small></label>`).join('')}</div><p class='mute' id='rsn' style='font-size:13px;margin:4px 0 8px'></p>` : `<p class='mute'>Wala pang technician.</p>`}
+  <div id='rsbox'></div><div class='row2' id='rsbtn'><button class='btn danger' id='rsgo'>${TXR ? 'I-reset ulit sa zero' : 'I-reset sa zero'}</button><button class='btn alt' id='rsun' ${TXR ? '' : 'disabled title="Wala pang reset na ia-undo"'}>I-undo ang reset</button></div>${TXR ? '' : `<p class='mute' style='font-size:12px;margin:4px 0 0'>Magagamit ang Undo pagkatapos mag-reset.</p>`}<p class='err' id='rse' role='alert'></p></section>`;
 }
 function bindReset() {
   const e = $('rse'), done = async (v, keep, b) => { busy(b, true); const er = await saveSetting('tx_reset_keep', keep) || await saveSetting('tx_reset_at', v); busy(b, false); if (er) return e.textContent = 'Hindi na-save: ' + er.message; TXR = v; TXK = keep; admTx() };
+  const ks = () => [...A.querySelectorAll('[data-rsk]')], sel = () => ks().filter(x => x.checked).map(x => x.dataset.rsk);
+  const sync = () => { const c = sel().length; if ($('rsall')) { $('rsall').checked = c > 0 && c == ks().length; $('rsall').indeterminate = c > 0 && c < ks().length } if ($('rsn')) $('rsn').textContent = c ? `${c} technician ang hindi isasama sa reset.` : 'Lahat ng technician ay isasama sa reset.' };
+  ks().forEach(x => x.onchange = sync); sync();
+  if ($('rsall')) $('rsall').onchange = ev => { ks().forEach(x => { if (!x.closest('label').hidden) x.checked = ev.target.checked }); sync() };
+  if ($('rsq')) $('rsq').oninput = ev => { const q = ev.target.value.toLowerCase().trim(); A.querySelectorAll('[data-rsn]').forEach(l => l.hidden = q && !l.dataset.rsn.includes(q)) };
   $('rsgo').onclick = () => {
-    $('rsbtn').hidden = true;
-    const T = PROFILES.filter(u => u.role == 'technician').sort((a, b) => String(a.name).localeCompare(b.name)), nb = id => TX.filter(x => x.tech_id == id).length;
-    $('rsbox').innerHTML = `<p class='note'><b>I-reset sa zero ang transaction totals?</b> Magsisimula ulit sa ₱0 ang bilang mula ngayon. Pwede itong i-undo.</p>
-    <p class='gh' style='margin:8px 0 4px'>Lagyan ng check ang technician na <b>hindi isasama</b> sa reset (mananatili ang bilang nila)</p>
-    ${T.length ? `<label class='ck' style='font-weight:700'><input type='checkbox' id='rsall'> Piliin lahat (${T.length})</label><input id='rsq' type='search' placeholder='Hanapin ang technician' aria-label='Hanapin ang technician' style='margin:4px 0'><div id='rsl' style='max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px'>${T.map(u => `<label class='ck' data-rsn='${esc(String(u.name || '').toLowerCase())}'><input type='checkbox' data-rsk='${esc(u.id)}' ${TXK.includes(String(u.id)) ? 'checked' : ''}> ${esc(u.name || 'Technician')} <small class='mute'>· ${nb(u.id)} booking</small></label>`).join('')}</div><p class='mute' id='rsn' style='font-size:13px;margin:4px 0 8px'></p>` : `<p class='mute'>Wala pang technician.</p>`}
-    <label>I-type ang <b>RESET</b> para ituloy<input id='rsc' autocomplete='off'></label><div class='row2'><button class='btn danger' id='rsok'>I-reset na</button><button class='btn alt' id='rsx'>Huwag</button></div>`;
-    const ks = () => [...A.querySelectorAll('[data-rsk]')], sync = () => { const c = ks().filter(x => x.checked).length; if ($('rsall')) { $('rsall').checked = c && c == ks().length; $('rsall').indeterminate = c > 0 && c < ks().length } if ($('rsn')) $('rsn').textContent = c ? `${c} technician ang hindi isasama sa reset.` : 'Lahat ng technician ay isasama sa reset.' };
-    ks().forEach(x => x.onchange = sync); sync();
-    if ($('rsall')) $('rsall').onchange = ev => { ks().forEach(x => { if (!x.closest('label').hidden) x.checked = ev.target.checked }); sync() };
-    if ($('rsq')) $('rsq').oninput = ev => { const q = ev.target.value.toLowerCase().trim(); A.querySelectorAll('[data-rsn]').forEach(l => l.hidden = q && !l.dataset.rsn.includes(q)) };
-    $('rsx').onclick = () => admTx(); $('rsc').oninput = () => { e.textContent = '' };
-    $('rsok').onclick = () => $('rsc').value.trim().toUpperCase() != 'RESET' ? e.textContent = 'I-type ang RESET.' : done(Date.now(), ks().filter(x => x.checked).map(x => x.dataset.rsk), 'rsok');
+    $('rsbtn').hidden = true; const c = sel().length;
+    $('rsbox').innerHTML = `<p class='note'><b>I-reset sa zero ang transaction totals?</b> Magsisimula ulit sa ₱0 ang bilang mula ngayon${c ? `, maliban sa ${c} technician na naka-check` : ' para sa lahat ng technician'}. Pwede itong i-undo.</p><label>I-type ang <b>RESET</b> para ituloy<input id='rsc' autocomplete='off'></label><div class='row2'><button class='btn danger' id='rsok'>I-reset na</button><button class='btn alt' id='rsx'>Huwag</button></div>`;
+    $('rsx').onclick = () => { $('rsbox').innerHTML = ''; $('rsbtn').hidden = false; e.textContent = '' }; $('rsc').oninput = () => { e.textContent = '' }; $('rsc').focus();
+    $('rsok').onclick = () => $('rsc').value.trim().toUpperCase() != 'RESET' ? e.textContent = 'I-type ang RESET.' : done(Date.now(), sel(), 'rsok');
   };
-  if ($('rsun')) $('rsun').onclick = () => done(0, [], 'rsun');
+  $('rsun').onclick = () => TXR && done(0, [], 'rsun');
 }
 
 
