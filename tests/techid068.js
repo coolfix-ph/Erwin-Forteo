@@ -59,6 +59,26 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await shot("ta-3-admin-check", ".panel");
   await p.click("#dno"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => { const c = __DB.profiles.find(x => x.email == "ramon@test.com"); return c.doc_status == "tinanggihan" && c.doc_note == "Hindi tugma ang pangalan sa ID" }), "admin rejects a mismatched ID");
+  // 3) Bug: "permission denied for table profiles" kapag nag-save ng ID number ang technician.
+  //    Pribado ang id_type, id_no at acct_status (walang SELECT grant), kaya bawal ibalik sa .select().
+  await p.evaluate(() => {
+    const T = new Date().toISOString();
+    __DB.profiles.push({ id: "leo", role: "technician", name: "Leo Garcia", email: "leo@test.com", phone: "09171230000", addr: "Pasig", services: ["Aircon cleaning"], cert_type: null, docs: { vid: { path: "v" } }, doc_status: "aprubado", doc_note: "", online: false, lat: 14.58, lng: 121.06, google: false, created_at: T, acct_status: "active", id_type: "", id_no: "", avail: {}, radius_km: null });
+    __users.push({ id: "leo", email: "leo@test.com", password: "password123" }); __DB.wallets.push({ tech_id: "leo", balance: 1000 });
+    const PRIV = /\b(id_type|id_no|acct_status|acct_note|cert_no|home_addr|phone|email|docs|doc_note)\b/, from = sb.from.bind(sb);
+    sb.from = t => { const q = from(t); if (t != "profiles") return q; const upd = q.update.bind(q); q.update = v => { const u = upd(v), sel = u.select.bind(u); u.select = c => PRIV.test(c || "") ? { single: async () => ({ data: null, error: { message: "permission denied for table profiles" } }) } : sel(c); return u }; return q };
+  });
+  await p.click("#lo"); await p.waitForTimeout(250);
+  await p.fill("#f_e", "leo@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800);
+  ok(await p.isVisible("#idf") && !(await p.$("#idn")), "technician without an ID number is asked for an ID photo, not a number");
+  await p.locator(".jb:has(#idf)").scrollIntoViewIfNeeded(); await shot("ta-4-tech-upload-id", ".jb:has(#idf)");
+  await p.click("#ids"); await p.waitForTimeout(200);
+  ok((await p.textContent("#ide")).includes("uri ng ID"), "ID type is required");
+  await p.selectOption("#idt", { index: 3 }); await p.click("#ids"); await p.waitForTimeout(200);
+  ok((await p.textContent("#ide")).includes("litrato"), "ID photo is required");
+  await p.setInputFiles("#idf", path.join(__dirname, "fixtures/nc2.png")); await p.click("#ids"); await p.waitForTimeout(800);
+  ok(!(await p.isVisible("#idf")), "ID photo saves without a permission error");
+  ok(await p.evaluate(() => { const c = __DB.profiles.find(x => x.id == "leo"); return !!c.id_type && /^leo\/vid-/.test(c.docs.vid.path) }), "ID type and the new ID photo are stored");
   ok(!errs.length, "no page errors " + errs.join(" | "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });

@@ -34,7 +34,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   });
   await login("admin@test.com");
   await p.click("[data-t=tt]"); await p.waitForTimeout(250);
-  const rows = () => p.$$eval("#tcq ~ * tbody tr, .tw tbody tr", r => r.map(x => x.textContent));
+  const rows = () => p.$$eval("#tcq ~ * tbody tr:not(.tgrp), .tw tbody tr:not(.tgrp)", r => r.map(x => x.textContent));
   ok((await rows()).length == 3, "lists all 3 technicians");
   await shot("as-1-tech-all", false);
   await p.type("#tcq", "polar"); await p.waitForTimeout(150);
