@@ -101,7 +101,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(await p.evaluate(() => { const u = __DB.profiles.find(x => x.id == "ana"); return u.acct_status == "banned" && !u.online }), "#3 admin bans a technician and they go offline");
   await shot("ad-06-tech-paused-banned", false);
   await p.click("[data-tf=banned]"); await p.waitForTimeout(200);
-  ok(await p.$$eval("tbody tr", r => r.length) == 1, "#3 filter shows only banned technicians");
+  ok(await p.$$eval("tbody tr:not(.tgrp)", r => r.length) == 1, "#3 filter shows only banned technicians");
   await p.click("[data-tf=lahat]"); await p.waitForTimeout(200);
   await p.click("[data-as='rico:active']"); await p.click("#acbox [data-aok]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => __DB.profiles.find(x => x.id == "rico").acct_status == "active"), "#3 admin reactivates a technician");
