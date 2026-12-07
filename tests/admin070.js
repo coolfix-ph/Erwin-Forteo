@@ -72,6 +72,8 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent(".kpis")).includes("4,700") || (await p.textContent(".kpis")).includes("4700"), "#1 overview shows totals before reset");
   await tab("tx");
   ok(await p.$$eval(".tw tbody tr", r => r.length) == 3, "#1 transactions listed before reset");
+  ok(await p.$$eval("[data-rsk]", r => r.length) == 6 && await p.isVisible("#rsall"), "#1 checkboxes and Piliin lahat show right away on the card");
+  ok(await p.isDisabled("#rsun"), "#1 Undo is visible but disabled before any reset");
   await shot("rs-1-reset-card", false);
   await p.click("#rsgo"); await p.waitForTimeout(150);
   await p.click("#rsok"); await p.waitForTimeout(150);
@@ -90,7 +92,6 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(await p.$$eval(".tw tbody tr", r => r.length) == 3, "#1 undo brings totals back");
 
   // ===== #1b Pumili ng technician na hindi kasama sa reset =====
-  await p.click("#rsgo"); await p.waitForTimeout(150);
   ok(await p.$$eval("[data-rsk]", r => r.length) == 6, "#1b reset lists every technician with a checkbox");
   await p.check("#rsall"); await p.waitForTimeout(100);
   ok(await p.$$eval("[data-rsk]", r => r.every(x => x.checked)), "#1b select all checks every technician");
@@ -99,7 +100,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.fill("#rsq", "ana"); await p.waitForTimeout(100);
   await p.check("[data-rsk=ana]"); await p.fill("#rsq", ""); await p.waitForTimeout(100);
   ok(await p.evaluate(() => $('rsall').indeterminate) && (await p.textContent("#rsn")).includes("1 technician"), "#1b shows how many are not included");
-  await p.fill("#rsc", "RESET"); await shot("rs-5-reset-keep-tech", false); await p.click("#rsok"); await p.waitForTimeout(300);
+  await shot("rs-5-reset-keep-tech", false); await p.click("#rsgo"); await p.waitForTimeout(150); await p.fill("#rsc", "RESET"); await p.click("#rsok"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => JSON.stringify(__DB.settings.find(x => x.key == "tx_reset_keep").value)) == '["ana"]', "#1b excluded technicians are saved");
   const txr = await p.$$eval(".tw tbody tr", r => r.map(x => x.textContent));
   ok(txr.length == 1 && txr[0].includes("ana"), "#1b only the excluded technician's transactions stay");
