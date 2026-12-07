@@ -37,11 +37,15 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click('.cat[data-c="0"]'); ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "note also shows inside a category");
   await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(200);
 
-  // 2) Customer: ipa-quote muna bago mag-book. Kasama na ang mga napiling serbisyo.
-  await p.click(".qask summary"); await p.waitForTimeout(100);
-  ok((await p.textContent("#qlist")).includes("Split 1.5 HP") && (await p.textContent("#qlist")).includes("Home Service / Dispatch Fee"), "selected services are listed in the quotation request");
-  await p.fill("#qnote", "May tagas po ang isa. Pwede po bang tawaran?"); await shot("qt-2-cust-ask", ".qask");
-  await p.click("#qask"); await p.waitForTimeout(400);
+  // 2) #17 (068): wala na ang "Ipa-quote muna" sa ilalim ng I-book. Gumagana pa rin ang lumang request ng quotation
+  //    (hal. mula sa lumang bersyon ng app), kaya dito ginagawa ang request nang direkta.
+  ok(!(await p.$(".qask")) && !(await p.$("#qask")), "no quotation request under the I-book button");
+  await p.evaluate(async () => {
+    const t = TECHS.find(x => x.id == "rodel"), lines = [{ n: cartLine(CART[0]), p: CART[0].p * CART[0].q }, ...OC.filter(o => o.a && o.k == 'fixed').map(o => ({ n: o.n, p: o.p }))], tot = lines.reduce((n, l) => n + l.p, 0), note = "May tagas po ang isa. Pwede po bang tawaran?";
+    const { data: qid } = await sb.rpc("quote_ask", { p_tech: t.id, p_items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras: [] }, p_svc: CART.map(cartLine).join('; '), p_amt: tot, p_note: note, p_lines: lines });
+    await qChat(USER.id, t.id, USER.name, t.n, 'c', `📋 Request ng quotation #${qid}\n${lines.map(l => `• ${l.n} · ${l.p ? fmt(l.p) : 'custom'}`).join('\n')}\nTantiya: ${fmt(tot)}\n\nComment: ${note}`);
+    CART = []; await loadQ(); home();
+  }); await p.waitForTimeout(400);
   const q0 = await p.evaluate(() => __DB.quote_requests[0]);
   ok(q0 && q0.status == "hinihintay" && q0.lines.length == 2 && q0.lines[0].o == 1600, "request carries itemized services and prices");
   ok(await p.evaluate(() => __DB.messages.some(m => m.body.includes("• Aircon Cleaning: Split 1.5 HP · ₱1,600") && m.body.includes("Comment:"))), "chat message is an itemized list");
