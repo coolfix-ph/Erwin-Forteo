@@ -1349,7 +1349,7 @@ function pick(t, auto) {
  <p class="gh">Paano ka magbabayad?</p>
  <label class="ck pay"><input type="radio" name="pm" value="cash" checked> <span><b>Cash o GCash sa technician</b><small>Babayaran mo pagkatapos ng trabaho, ayon sa halagang nakalagay sa app.</small></span></label>
  <label class="ck pay off"><input type="radio" name="pm" value="online" disabled> <span><b>Online sa app (GCash, Maya, card)</b><small>Malapit na</small></span></label>
- <label class="ck pay rcq"><input type="checkbox" id="wrc"> ${rcptLabel()}</label>
+
  ${CART.some(x => /FRP/i.test(x.n)) ? `<div class="note park"><b>Proof of ownership (FRP / Google account bypass)</b><br>Gagawin lang ito kung ikaw ang may-ari ng cellphone. Ipakita sa technician ang resibo o box na tugma ang IMEI, at valid ID.<label class="ck" style="border:0"><input type="checkbox" id="own"> Ako ang may-ari ng cellphone at ipapakita ko ang proof of ownership.</label></div>` : ''}
  <p class="note wty">May warranty ang trabahong naka-book at nabayaran ayon sa app: <b>${WCLEAN} araw sa cleaning</b> at <b>${WREPAIR} araw sa repair</b>. Huwag makipag-deal sa labas ng app para protektado ka.</p>
  <p class="err" id="be" role="alert"></p>
@@ -1402,7 +1402,7 @@ function pick(t, auto) {
     const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n), bp = BPK || homePin(ad) || (CK ? C : null);
     busy("bk", true);
     // Ang server ang nagkukuwenta ng presyo mula sa items; ang amt dito ay pantantiya lang.
-    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(bp ? { cust_lat: bp.lat, cust_lng: bp.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}), ...($("wrc") && $("wrc").checked ? { want_receipt: true } : {}) }).select().single();
+    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(bp ? { cust_lat: bp.lat, cust_lng: bp.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}), }).select().single();
     busy("bk", false);
     if (error) { $("be").textContent = "Hindi na-book: " + error.message; return }
     if (!USER.addr) saveAddr(ad, bp ? { lat: bp.lat, lng: bp.lng } : null);
@@ -1430,7 +1430,7 @@ function trackView() {
  <div class="eta">${big}</div><div class="mute">${sub}</div>
  ${stage != null ? `<ul class="steps">${STEPS.map((s, i) => `<li class="${i <= stage ? 'on' : ''}">${s}</li>`).join('')}</ul>` : ''}
  ${quoteCard(b)}${editBox(b)}${ACTIVE.includes(b.st) && b.st != 'Bago' && b.q_status != 'hinihintay' ? `<p class="mute" style="font-size:13px;margin:8px 0">Gusto mong tumawad o humingi muna ng quotation? <button class="chip" id="tw">I-message si ${esc(first(b.tech_name))}</button></p>` : ''}${ACTIVE.includes(b.st) ? pushBox() : ''}${b.cust_note ? `<p class="note">Problema: ${esc(b.cust_note)}</p>` : ''}
- ${bWhen(b) ? `<div class="row"><span class="mute">Schedule</span><b>${esc(bWhen(b))}</b></div>` : ''}${reschedBox(b)}${SRS[b.id] ? `<div class="note wty srn"><b>Service report mula kay ${esc(first(b.tech_name))}</b><span>Nakita, ginawa, parts at mga litrato ng trabaho.</span><button class="btn" id="srv">Tingnan ang service report</button></div>` : ''}${bill(b)}${rcptToggle(b)}${siteInfo(b)}
+ ${bWhen(b) ? `<div class="row"><span class="mute">Schedule</span><b>${esc(bWhen(b))}</b></div>` : ''}${reschedBox(b)}${SRS[b.id] ? `<div class="note wty srn"><b>Service report mula kay ${esc(first(b.tech_name))}</b><span>Nakita, ginawa, parts at mga litrato ng trabaho.</span><button class="btn" id="srv">Tingnan ang service report</button></div>` : ''}${bill(b)}${siteInfo(b)}
  ${b.st == 'Natapos' ? doneBox(b) : `<p class="mute" style="font-size:13px;margin:4px 0 0">Bayad: <b>cash o GCash sa technician</b> pagkatapos ng trabaho. Ang halagang nasa app lang ang babayaran mo.</p>`}
  <button class="btn${b.q_status == 'hinihintay' ? ' alt' : ''}" id="tc">Mag-message sa technician</button>
  ${cxBox(b)}
@@ -1439,7 +1439,7 @@ function trackView() {
   if ($("tw")) $("tw").onclick = () => openChat(t);
   $("bh").onclick = () => { TRACK = null; home() };
   if ($("trp")) $("trp").onclick = () => { RF = { ...RF, b: String(b.id) }; TAB = 'cs'; show() };
-  bindCx(b); bindResched(b); bindRcptToggle(b);
+  bindCx(b); bindResched(b);
   const rpc = async (fn, a, id) => { busy(id, true); const { error } = await sb.rpc(fn, a); if (error) { busy(id, false); $("te").textContent = "Hindi na-save: " + error.message; return } const { data } = await sb.from("bookings").select("*").eq("id", b.id).single(); if (data) { TRACK = upsertTx(data); trackView() } };
   if ($("qok")) $("qok").onclick = () => rpc("answer_quote", { bid: b.id, ok: true }, "qok");
   if ($("qno")) $("qno").onclick = () => rpc("answer_quote", { bid: b.id, ok: false }, "qno");
@@ -4072,16 +4072,7 @@ function bindResched(b) {
   };
   $("rsd").onclick = () => { $("rsd").hidden = true; $("rsx").hidden = false; draw(); if (sb.rpc) sb.rpc("tech_busy", { t: b.tech_id }).then(({ data }) => { BUSY = (data || []).map(x => new Date(typeof x == 'object' && x ? x.tech_busy : x).getTime()).filter(x => x && x != own); if (ST && !slotOk(ST, BUSY)) ST = null; draw() }) };
 }
-// #26: Service Receipt. #11 (068): wala nang dagdag na tax.
-const rcptLabel = () => `<span><b>Kailangan ko ng Service Receipt</b><small>Walang dagdag na bayad.</small></span>`;
-function rcptToggle(b) {
-  if (!ACTIVE.includes(b.st) || b.warranty_of) return '';
-  return `<label class="ck pay rcq"><input type="checkbox" id="rqr" ${b.want_receipt ? 'checked' : ''}> ${rcptLabel()}</label>`;
-}
-function bindRcptToggle(b) {
-  if (!$("rqr")) return;
-  $("rqr").onchange = async () => { const on = $("rqr").checked; $("rqr").disabled = true; const { error } = await sb.rpc("set_receipt", { bid: b.id, want: on }); if (error) { $("rqr").checked = !on; $("rqr").disabled = false; $("te").textContent = "Hindi na-save: " + error.message; return } TRACK = upsertTx({ ...b, status: b.st, want_receipt: on }); trackView() };
-}
+// #26 Service Receipt: tinanggal ang checkbox (068). May resibo (PDF) ang bawat natapos na booking.
 // #9: Top-up gamit ang QR code ng CoolFix (GCash, Maya, GoTyme Bank, BDO). Default: img/pay/; papalitan kapag nag-upload ang admin.
 const PAYM = ['gcash', 'maya', 'gotyme', 'bdo'], PAYN = { gcash: 'GCash', maya: 'Maya', gotyme: 'GoTyme Bank', bdo: 'BDO' };
 const QRDEF = { gcash: 'img/pay/gcash.jpg', maya: 'img/pay/maya.jpg', gotyme: 'img/pay/gotyme.jpg', bdo: 'img/pay/bdo.jpg' };
