@@ -29,7 +29,9 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 1) Sign-up screen: may illustration at tatlong uri ng account
   await p.click("[data-m=signup]"); await p.waitForTimeout(200);
   ok(await p.isVisible("img.suart") && await p.evaluate(() => document.querySelector("img.suart").naturalWidth > 0), "sign-up shows the technician illustration");
-  ok(await p.isVisible("[data-r=company]"), "sign-up offers a Company account");
+  ok(!(await p.isVisible("[data-r=company]")) && (await p.textContent(".chip.soon")).includes("Soon to open"), "Company sign-up is closed for now (Soon to open)");
+  await p.evaluate(() => { CO_OPEN = true; window.__CO_OPEN = true; authView() }); await p.waitForTimeout(150); // ang natitirang test: kapag binuksan na ulit
+  ok(await p.isVisible("[data-r=company]"), "sign-up offers a Company account when opened");
   await shot("co-1-signup-art", false);
 
   // 2) Company sign-up
