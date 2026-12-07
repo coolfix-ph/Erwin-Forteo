@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => { const r = __DB.profiles[0]; r.doc_status = "aprubado" }); await p.click("#lo"); await p.fill("#f_e", "rodel@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(400);
   await p.click("#ol"); await p.waitForTimeout(400); ok((await p.textContent("#ol")).includes("Online ka"), "technician can go online");
   await p.click("#lo"); await p.waitForTimeout(300);
-  await p.click("[data-m=signup]"); await p.fill("#f_n", "Maria Reyes"); await p.fill("#f_p", "09181234567"); await p.fill("#f_e", "maria@test.com"); await p.fill("#f_w", "password123"); await p.fill("#f_a", "Brgy. Kamuning, QC"); await p.click("#go"); await p.waitForTimeout(600);
+  await p.click("[data-m=signup]"); await p.fill("#f_n", "Maria Reyes"); await p.fill("#f_p", "09181234567"); await p.fill("#f_e", "maria@test.com"); await p.fill("#f_w", "password123"); await p.fill("#f_a", "Brgy. Kamuning, QC"); await p.fill("#f_fb", "facebook.com/maria.reyes"); await p.click("#go"); await p.waitForTimeout(600);
   await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.click("#bk"); await p.waitForTimeout(400);
   ok((await p.textContent("#panel")).includes("Naghihintay"), "customer booking created");
   await p.click("#tc"); await p.waitForTimeout(300); await p.fill("#mi", "Hello po"); await p.click("#sn"); await p.waitForTimeout(300);
