@@ -20,7 +20,7 @@ const ac = (bg, label) => `<svg width="1000" height="750" viewBox="0 0 200 150">
   const work1 = img("work1.png", await art(b, ac("#E9F2FF", "Split type cleaning"), 1000, 750)), work2 = img("work2.png", await art(b, ac("#EAF8EF", "Bagong install"), 1000, 750)), work3 = img("work3.png", await art(b, ac("#FFF4E0", "Window type"), 1000, 750));
   await ctx.addInitScript(() => { localStorage.setItem("cf_terms", "2026-11-27"); localStorage.setItem("cf_pwa_x", Date.now()); localStorage.setItem("cf_loc", "1") });
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8") }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   await p.goto(url); await p.waitForTimeout(300);
   await p.evaluate(() => {
     const T = new Date().toISOString(), P = (id, role, name, x = {}) => ({ id, role, name, email: id + "@test.com", phone: "09171234567", addr: "Quezon City", services: role == "technician" ? ["Aircon cleaning", "Aircon repair"] : [], cert_type: role == "technician" ? "nc2" : null, docs: role == "technician" ? { vid: { path: "v" }, nc2: { path: "n" } } : {}, doc_status: role == "technician" ? "aprubado" : "kulang", doc_note: "", online: false, lat: 14.681, lng: 121.052, google: false, created_at: T, avatar: null, bio: "", years_exp: null, brands: [], gallery: [], ...x });

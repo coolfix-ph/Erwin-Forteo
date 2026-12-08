@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     Object.defineProperty(navigator, "geolocation", { get: () => g });
   });
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8") }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   await p.goto(url); await p.waitForTimeout(300);
   await p.evaluate(() => {
     const T = new Date().toISOString(), P = (id, name, x = {}) => ({ id, role: "technician", name, email: id + "@test.com", phone: "09171234567", addr: "Quezon City", services: ["Aircon cleaning"], cert_type: null, docs: { vid: { path: "v" } }, doc_status: "aprubado", doc_note: "", online: false, lat: 14.676, lng: 121.0437, google: false, created_at: T, company_id: null, company_name: "", company_ok: false, acct_status: "active", acct_note: "", avail: {}, ...x });

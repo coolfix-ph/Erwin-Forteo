@@ -28,7 +28,7 @@ const seed = `;(()=>{const now=Date.now(),iso=d=>new Date(now-d*864e5).toISOStri
   const p = await ctx.newPage();
   p.on("pageerror", e => { if (!/googleapis/.test(e.stack || "")) errs.push(e.message) });
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: MOCK + seed }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   const shot = async n => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + ".png"), fullPage: true }) };
   const tab = async t => { await p.click(`[data-t=${t}]`); await p.waitForTimeout(400) };
   await p.goto(url); await p.waitForTimeout(300);

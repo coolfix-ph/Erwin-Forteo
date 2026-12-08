@@ -27,7 +27,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
   const p = await ctx.newPage();
   p.on("pageerror", e => { if (!/googleapis/.test(e.stack || "")) errs.push(e.message) });
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: MOCK + seed }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   await p.route(/tile\.openstreetmap\.org/, r => r.fulfill({ status: 204 }));
   await p.goto(url); await p.waitForTimeout(300);
   await p.fill("#f_e", "lamig@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(1000);
