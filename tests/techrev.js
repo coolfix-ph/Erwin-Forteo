@@ -46,7 +46,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(await p.isVisible("#f_it") && await p.isVisible("#fd_vid") && !(await p.$("#f_in")), "technician sign-up asks for ID type and ID photo (no ID number)");
   ok(!(await p.$("#gg")), "no Google sign-up for technicians (ID is required)");
   await p.fill("#f_n", "Test"); await p.fill("#f_p", "9171112222"); await p.fill("#f_e", "new@test.com"); await p.fill("#f_w", "password123"); await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Pasig");
-  await p.selectOption("#f_it", { index: 2 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Pasig"); await p.setInputFiles("#fd_vid", path.join(__dirname, "fixtures/nc2.png"));
+  await p.selectOption("#f_it", { index: 2 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Pasig"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (104) */ await p.setInputFiles("#fd_vid", path.join(__dirname, "fixtures/nc2.png"));
   await p.click("#go"); await p.waitForTimeout(200);
   ok((await p.textContent("#er")).includes("buo at totoong pangalan"), "a fake or one-word name is refused");
   await p.fill("#f_n", "Pedro Bautista"); await p.click("#go"); await p.waitForTimeout(500);

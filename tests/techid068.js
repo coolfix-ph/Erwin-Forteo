@@ -31,9 +31,9 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.selectOption("#f_it", { index: 1 }); await p.setInputFiles("#fd_vid", path.join(__dirname, "fixtures/nc2.png"));
   await p.click("#go"); await p.waitForTimeout(200);
   ok((await p.textContent("#er")).includes("buong address"), "sign-up is refused without an address");
-  await p.fill("#f_ha", "QC"); await p.click("#go"); await p.waitForTimeout(200);
+  await p.fill("#f_ha", "QC"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (104) */ await p.click("#go"); await p.waitForTimeout(200);
   ok((await p.textContent("#er")).includes("buong address"), "a too-short address is refused");
-  await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City, Metro Manila");
+  await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City, Metro Manila"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (104) */
   ok((await p.textContent(".au")).includes("Susuriin ng admin ang litrato ng ID mo"), "sign-up says the admin checks the ID photo");
   await p.locator("#f_ha").scrollIntoViewIfNeeded(); await shot("ta-1-signup-address", ".au");
   await p.click("#go"); await p.waitForTimeout(800);
