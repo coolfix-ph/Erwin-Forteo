@@ -897,7 +897,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 const rk = () => USER.role == 'customer' || USER.role == 'company' ? 'c' : 't';  // company = panig ng 'c' sa chat sa technician nila
@@ -1201,12 +1201,21 @@ function bindSaved(root) {
   root.querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { const t = TECHS.find(x => x.id == b.dataset.rb) || ALLT.find(x => x.id == b.dataset.rb); TAB = 'find'; if (VIEW != 'home') { TRACK = null; show() } rebook(t) });
 }
 
-// ---------- Hanapin ang technician (pangalan, cellphone o email) para ma-book o ma-message ulit ----------
-// Pangalan: hinahanap sa listahan ng technician sa app. Cellphone at email: eksaktong tugma lang, sa server
+// ---------- Hanapin ang technician (pangalan, company, cellphone o email) para ma-book o ma-message ulit ----------
+// Pangalan: hinahanap sa listahan ng technician sa app. Company: pangalan ng business na naka-register sa CoolFix
+// (tech_companies, 099_tech_companies.sql), para lang sa technician na kumpirmado ng company nila. Cellphone at email: eksaktong tugma lang, sa server
 // (find_tech, 044_find_tech.sql), para hindi makuha ng customer ang listahan ng contact ng mga technician.
-let TSQ = '', TSR = null, TSE = '';
+let TSQ = '', TSR = null, TSE = '', TCO = null, TCO_AT = 0;
 const nrm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 const isContactQ = q => q.includes('@') || /^[\d\s+()\-.]+$/.test(q);
+// {tech id: pangalan ng company}. Kung wala pa ang 099 sa database, pangalan lang ang hahanapin.
+async function loadTCO() {
+  if (TCO && Date.now() - TCO_AT < 5 * 6e4) return;
+  const { data, error } = await sb.rpc('tech_companies');
+  if (error) { TCO = TCO || {}; return }
+  TCO = Object.fromEntries((data || []).map(r => [r.tech_id, r.company])); TCO_AT = Date.now();
+}
+const coOfT = id => (TCO && TCO[id]) || '';
 async function techSearch(q) {
   q = String(q || '').trim(); TSQ = q; TSE = ''; TSR = null;
   if (!q) return;
@@ -1217,19 +1226,20 @@ async function techSearch(q) {
     if (error) { TSE = 'Hindi makahanap ngayon. Subukan ulit mamaya.'; return }
     TSR = (data || []).map(r => typeof r == 'object' ? (r.find_tech || r.id) : r);
   } else {
-    const w = nrm(q); if (w.length < 2) { TSE = 'Mag-type ng hindi bababa sa 2 letra ng pangalan.'; return }
+    const w = nrm(q); if (w.length < 2) { TSE = 'Mag-type ng hindi bababa sa 2 letra ng pangalan o company.'; return }
+    await loadTCO();
     const parts = w.split(' ');
-    TSR = ALLT.filter(t => { const n = nrm(t.n); return parts.every(x => n.includes(x)) }).map(t => t.id);
+    TSR = ALLT.filter(t => { const n = nrm(t.n + ' ' + coOfT(t.id)); return parts.every(x => n.includes(x)) }).map(t => t.id);
   }
   // Ang dating gumawa sa iyo at ang naka-save ang mauuna.
   const rank = id => (lastWith(id) || myBookings().some(b => b.tech_id == id) ? 0 : 2) + (isSaved(id) ? 0 : 1);
-  TSR = [...new Set(TSR)].filter(id => ALLT.some(t => t.id == id)).sort((a, b) => rank(a) - rank(b)).slice(0, 10);
+  TSR = [...new Set(TSR)].filter(id => ALLT.some(t => t.id == id)).sort((a, b) => rank(a) - rank(b)).slice(0, 20);
 }
 function findBox() {
   const L = (TSR || []).map(id => ALLT.find(t => t.id == id)).filter(Boolean);
-  const res = TSE ? `<p class="err" role="alert" style="margin:6px 0 0">${esc(TSE)}</p>` : TSR == null ? '' : !L.length ? `<p class="mute" role="status" style="margin:8px 0 0;font-size:14px">Walang technician na tugma sa "${esc(TSQ)}".${isContactQ(TSQ) ? ' Siguraduhing tama at buo ang cellphone o email.' : ' Subukan ang ibang spelling, o ang cellphone o email niya.'}</p>`
-    : `<p class="mute" role="status" style="margin:8px 0 4px;font-size:13px">${L.length} technician ang nakita</p>${L.map(t => { const b = lastWith(t.id), did = b || myBookings().some(x => x.tech_id == t.id && x.st == 'Natapos'); return `<div class="tsr"><div class="tph">${avH(t.n, t.av, 'big')}<div><b class="tsn">${esc(t.n)}</b>${verified(t) ? CERT : ''}${stars(t.id)}<small class="mute" style="display:block">${t.online ? '🟢 Online ngayon' : '⚪ Offline ngayon'}${did ? ' · ✔ Nagawa na sa iyo' + (b ? ': ' + esc(b.svc.split('; ')[0].slice(0, 40)) : '') : ''}</small></div></div><div class="row2"><button class="btn" data-rb="${esc(t.id)}">I-book</button><button class="btn alt" data-tm="${esc(t.id)}">💬 Mag-message</button></div>${heartBtn(t)}<details class="qf"><summary>Tingnan ang profile ni ${esc(first(t.n))}</summary>${techAbout(t) || '<p class="mute" style="font-size:14px">Wala pang nakalagay na detalye sa profile.</p>'}<div id="tsrv-${esc(t.id)}"></div></details></div>` }).join('')}`;
-  return `<div class="savd tsb" id="tsb"><p class="gh" style="margin-top:0">🔎 Hanapin ang dating technician mo</p><form id="tsf" class="irow" role="search"><input id="tsq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Pangalan, cellphone o email ng technician" value="${esc(TSQ)}" aria-label="Hanapin ang technician"><button class="chip bkp2" type="submit">Hanapin</button>${TSR != null || TSE ? '<button class="chip" type="button" id="tsx">I-clear</button>' : ''}</form>${res}</div>`;
+  const res = TSE ? `<p class="err" role="alert" style="margin:6px 0 0">${esc(TSE)}</p>` : TSR == null ? '' : !L.length ? `<p class="mute" role="status" style="margin:8px 0 0;font-size:14px">Walang technician na tugma sa "${esc(TSQ)}".${isContactQ(TSQ) ? ' Siguraduhing tama at buo ang cellphone o email.' : ' Subukan ang ibang spelling, ang pangalan ng company niya, o ang cellphone o email niya.'}</p>`
+    : `<p class="mute" role="status" style="margin:8px 0 4px;font-size:13px">${L.length} technician ang nakita</p>${L.map(t => { const b = lastWith(t.id), did = b || myBookings().some(x => x.tech_id == t.id && x.st == 'Natapos'); return `<div class="tsr"><div class="tph">${avH(t.n, t.av, 'big')}<div><b class="tsn">${esc(t.n)}</b>${verified(t) ? CERT : ''}${stars(t.id)}${coOfT(t.id) ? `<small class="tsco" style="display:block">🏢 ${esc(coOfT(t.id))}</small>` : ''}<small class="mute" style="display:block">${t.online ? '🟢 Online ngayon' : '⚪ Offline ngayon'}${did ? ' · ✔ Nagawa na sa iyo' + (b ? ': ' + esc(b.svc.split('; ')[0].slice(0, 40)) : '') : ''}</small></div></div><div class="row2"><button class="btn" data-rb="${esc(t.id)}">I-book</button><button class="btn alt" data-tm="${esc(t.id)}">💬 Mag-message</button></div>${heartBtn(t)}<details class="qf"><summary>Tingnan ang profile ni ${esc(first(t.n))}</summary>${techAbout(t) || '<p class="mute" style="font-size:14px">Wala pang nakalagay na detalye sa profile.</p>'}<div id="tsrv-${esc(t.id)}"></div></details></div>` }).join('')}`;
+  return `<div class="savd tsb" id="tsb"><p class="gh" style="margin-top:0">🔎 Hanapin ang dating technician mo</p><form id="tsf" class="irow" role="search"><input id="tsq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Pangalan, company, cellphone o email" value="${esc(TSQ)}" aria-label="Hanapin ang technician"><button class="chip bkp2" type="submit">Hanapin</button>${TSR != null || TSE ? '<button class="chip" type="button" id="tsx">I-clear</button>' : ''}</form>${res}</div>`;
 }
 function bindFind(root) {
   const f = root.querySelector('#tsf'); if (!f) return;

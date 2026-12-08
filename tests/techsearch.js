@@ -78,6 +78,29 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click("#gocart"); await p.waitForTimeout(250);
   ok(await p.evaluate(() => sel && sel.id == "junjun" && VIEW == "pick"), "books the chosen technician, not the nearest");
 
+  // Company / business name (099_tech_companies.sql): kumpirmadong technician lang ng aprubadong company
+  await p.evaluate(() => {
+    __DB.companies.push({ id: "acme", name: "Malamig Aircon Services", status: "aprubado" }, { id: "pend", name: "Bagong Lamig Trading", status: "sinusuri" });
+    Object.assign(__DB.profiles.find(x => x.id == "pedro"), { company_id: "acme", company_name: "Malamig Aircon Services", company_ok: true });
+    Object.assign(__DB.profiles.find(x => x.id == "jun"), { company_id: "acme", company_name: "Malamig Aircon Services", company_ok: false });
+    Object.assign(__DB.profiles.find(x => x.id == "junjun"), { company_id: "pend", company_name: "Bagong Lamig Trading", company_ok: true });
+    TCO = null; CART = []; cat = null; WANT = null; TAB = "find"; show();
+  }); await p.waitForTimeout(250);
+  await find("malamig aircon");
+  ok((await names()).join() == "Pedro Lim", "company name finds the confirmed technician only");
+  ok((await p.textContent(".tsr")).includes("🏢 Malamig Aircon Services"), "result shows the company name");
+  await find("MALAMIG");
+  ok((await names()).join() == "Pedro Lim", "company search ignores case");
+  await find("pedro malamig");
+  ok((await names()).join() == "Pedro Lim", "name and company words can be mixed");
+  await find("bagong lamig");
+  ok(!(await names()).length, "company not yet approved by CoolFix is not searchable");
+  await find("malamig");
+  await p.evaluate(() => { $("tsb").scrollIntoView({ block: "start" }); scrollBy(0, -200) }); await shot("ts-5-company", false);
+  await find("walang ganitong company");
+  ok((await p.textContent("#tsb")).includes("pangalan ng company"), "no-match hint mentions company name");
+  await shot("ts-6-company-none", false);
+
   ok(!errs.length, "no page errors " + errs.join("; "));
   await b.close(); srv.close(); console.log("ALL OK");
 })().catch(e => { console.error(e); process.exit(1) });
