@@ -85,6 +85,14 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
   await p.click("#coon"); await p.waitForTimeout(500);
   ok((await p.textContent("#coon")).includes("Online ang company") && await p.evaluate(() => !__DB.companies[0].off), "company goes back Online");
 
+  // 7) Mapa ng customer: logo ng company ang pin ng online na technician nila
+  await p.evaluate(() => { __DB.companies[0].logo = 'lamig/logo.png'; __DB.profiles.find(x => x.id == "ben").online = true });
+  await login("maria");
+  ok(await p.evaluate(async () => { TCO = null; await loadTCO(); return !!TCL.ben && !TCL.solo }), "customer gets the company logo of a company tech only");
+  const pu = await p.evaluate(async () => { TCL.ben = 'img/tech-pin.png'; pinUrl({ id: 'ben' }); await new Promise(r => setTimeout(r, 500)); return [pinUrl({ id: 'ben' }), pinUrl({ id: 'solo' })] });
+  ok(pu[0].startsWith('data:image/png') && pu[1] == 'img/tech-pin.png', "company tech gets a logo pin, others keep the CoolFix pin");
+  await shot("cw-5-custmap");
+
   ok(errs.length == 0, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });

@@ -643,7 +643,7 @@ let pollT = null;
 async function reTechs() {
   if (!USER || USER.role != 'customer' || document.hidden) return;
   const before = TECHS.map(t => t.id + (t.online ? 1 : 0) + ':' + t.lat).sort().join();
-  const keep = TECHS; await loadTechs();
+  const keep = TECHS; await Promise.all([loadTechs(), loadTCO()]);
   TECHS = TECHS.map(t => { const o = keep.find(x => x.id == t.id); return o && o.lat == t.lat && o.lng == t.lng ? Object.assign(o, t, { x: o.x, y: o.y }) : t });
   if (TRACK) { const tt = keep.find(x => x.id == TRACK.tech_id); if (tt && !TECHS.includes(tt)) TECHS.push(tt) }
   nearCheck();
@@ -887,7 +887,7 @@ async function enter() {
   subscribe(); techPoll(); { const dk = u.role == 'admin' || u.role == 'company'; document.body.classList.toggle('adm', dk); document.documentElement.style.background = dk ? '#091233' : '' }
   TAB = u.role == "customer" ? "find" : u.role == "admin" ? "ov" : u.role == "company" ? "co" : "dash"; CUR = null;
   if (u.role == "customer") {
-    await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits()]); const rn = await autoRef(), pn = await initPromo(); show(); initGM(); addrPin(); if (rn) alertNote2(rn); if (pn) alertNote2(pn);
+    await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits(), loadTCO()]); const rn = await autoRef(), pn = await initPromo(); show(); initGM(); addrPin(); if (rn) alertNote2(rn); if (pn) alertNote2(pn);
     useRegion(); getLoc().then(p => { if (p) { C = p; CK = true; useRegion(); custPing(); TECHS.forEach(place); if (VIEW == "home") home(); if (GL) mapMe() } });
   } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts(), loadRFQ(), loadCB(), loadARemit()]); ARFAT = Date.now(); show(); admPins(); admAuto() }
   else if (u.role == "company") { REMIT = null; await Promise.all([loadCo(), loadSR(), loadWallet(), loadRemit(), loadTP()]); show() }
@@ -1214,7 +1214,27 @@ async function loadTCO() {
   const { data, error } = await sb.rpc('tech_companies');
   if (error) { TCO = TCO || {}; return }
   TCO = Object.fromEntries((data || []).map(r => [r.tech_id, r.company])); TCO_AT = Date.now();
+  TCL = Object.fromEntries((data || []).filter(r => r.logo).map(r => [r.tech_id, purl(r.logo)]));
 }
+// Logo ng company bilang pin ng technician nila sa mapa (101_tech_company_logo.sql). Ginagawa sa canvas: bilog na logo sa loob ng pin.
+// LPIN[url]: data URL, 'x' habang naglo-load, o null kapag hindi ma-load (CoolFix pin na lang).
+let TCL = {}; const LPIN = {};
+function logoPin(u) {
+  if (u in LPIN) return LPIN[u];
+  LPIN[u] = 'x'; const i = new Image(); i.crossOrigin = 'anonymous';
+  i.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = 96; c.height = 116; const g = c.getContext('2d');
+      g.fillStyle = '#14378F'; g.beginPath(); g.arc(48, 48, 46, 0, 2 * Math.PI); g.fill(); g.beginPath(); g.moveTo(28, 84); g.lineTo(48, 114); g.lineTo(68, 84); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(48, 48, 40, 0, 2 * Math.PI); g.fill(); g.clip();
+      const k = Math.min(72 / i.width, 72 / i.height); g.drawImage(i, 48 - i.width * k / 2, 48 - i.height * k / 2, i.width * k, i.height * k);
+      LPIN[u] = c.toDataURL();
+    } catch (e) { LPIN[u] = null }
+    if (GL && !TRACK) gpins();
+  };
+  i.onerror = () => { LPIN[u] = null }; i.src = u; return 'x';
+}
+const pinUrl = t => { const d = t && TCL[t.id] ? logoPin(TCL[t.id]) : null; return d && d != 'x' ? d : 'img/tech-pin.png' };
 const coOfT = id => (TCO && TCO[id]) || '';
 async function techSearch(q) {
   q = String(q || '').trim(); TSQ = q; TSE = ''; TSR = null;
@@ -2662,7 +2682,7 @@ let GL = false, gmap, gme, gmk = [], gRt = [], GT = 0;
 // Marker bilang SVG (walang ibang file na kailangang i-load).
 const svgPin = (px, c, txt, ring) => { const r = px / 2, v = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}">${ring ? `<circle cx="${r}" cy="${r}" r="${r}" fill="${c}" fill-opacity=".25"/>` : ''}<circle cx="${r}" cy="${r}" r="${ring ? r * .45 : r - 1.5}" fill="${c}" stroke="#fff" stroke-width="${ring ? 3 : 2.5}"/>${txt ? `<text x="${r}" y="${r}" dy=".35em" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="${px * .42}" fill="#fff">${txt.replace(/[<&]/g, '')}</text>` : ''}</svg>`; return { url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(v), scaledSize: new google.maps.Size(px, px), anchor: new google.maps.Point(r, r) } };
 // Marker ng technician: logo ng CoolFix sa loob ng pin. big = napili o sinusundan.
-const techIcon = big => { const w = big ? 50 : 40, h = Math.round(w * 116 / 96); return { url: 'img/tech-pin.png', scaledSize: new google.maps.Size(w, h), anchor: new google.maps.Point(w / 2, h - 2) } };
+const techIcon = (big, t) => { const w = big ? 50 : 40, h = Math.round(w * 116 / 96); return { url: pinUrl(t), scaledSize: new google.maps.Size(w, h), anchor: new google.maps.Point(w / 2, h - 2) } };
 let GMBAD = false; // tinanggihan ng Google ang key (hal. ibang domain)
 window.gm_authFailure = () => { GMBAD = true; GL = false; $('gm').hidden = true; $('svg').style.display = ''; pins() };
 let GMP = null; // iisang pag-load lang ng Google Maps kahit sabay-sabay ang tawag
@@ -2680,7 +2700,7 @@ function gpins() {
   if (LF) return lpins();
   gmk.forEach(m => m.setMap(null)); gmk = [];
   const b = new google.maps.LatLngBounds(C);
-  list().forEach(t => { const p = tpos(t); b.extend(p); const cu = USER && USER.role == 'customer', m = new google.maps.Marker({ position: p, map: gmap, title: cu ? 'Technician' : t.n, icon: techIcon(sel === t), zIndex: sel === t ? 3 : 2 }); if (!cu) m.addListener('click', () => pick(t)); gmk.push(m) });
+  list().forEach(t => { const p = tpos(t); b.extend(p); const cu = USER && USER.role == 'customer', m = new google.maps.Marker({ position: p, map: gmap, title: cu ? 'Technician' : t.n, icon: techIcon(sel === t, t), zIndex: sel === t ? 3 : 2 }); if (!cu) m.addListener('click', () => pick(t)); gmk.push(m) });
   if (sel) gmap.panTo(tpos(sel)); else gmap.fitBounds(b, 40);
 }
 function gClear() { GT++; if (LF) { lrt.forEach(x => x.remove()); lrt = []; return } gRt.forEach(x => x.setMap(null)); gRt = [] }
@@ -2689,7 +2709,7 @@ async function gtrack(t, b) {
   if (LF) return ltrack(t, b);
   gClear(); const tk = GT; gmk.forEach(m => m.setMap(null));
   const o = tpos(t), d = C;
-  const mv = new google.maps.Marker({ position: o, map: gmap, title: t.n, icon: techIcon(true), zIndex: 2 }); gRt.push(mv);
+  const mv = new google.maps.Marker({ position: o, map: gmap, title: t.n, icon: techIcon(true, t), zIndex: 2 }); gRt.push(mv);
   if (!ACTIVE.includes(b.st)) return;
   const r = await gRoute(o, d); if (tk != GT) return;
   const path = r ? r.path : [o, d];
@@ -2705,7 +2725,7 @@ const LF = !GM && !!window.L;
 const OSM_T = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', OSM_A = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const NOM = 'https://nominatim.openstreetmap.org/';
 let lmap, lme, lmk = [], lrt = [];
-const ltech = big => { const w = big ? 50 : 40, h = Math.round(w * 116 / 96); return window.L.icon({ iconUrl: 'img/tech-pin.png', iconSize: [w, h], iconAnchor: [w / 2, h - 2] }) };
+const ltech = (big, t) => { const w = big ? 50 : 40, h = Math.round(w * 116 / 96); return window.L.icon({ iconUrl: pinUrl(t), iconSize: [w, h], iconAnchor: [w / 2, h - 2] }) };
 const ldot = (txt, px) => window.L.divIcon({ className: 'ldot', html: `<span>${esc(txt)}</span>`, iconSize: [px, px] });
 const osm = (el, z, zc = true) => { const m = window.L.map(el, { zoomControl: zc }).setView(C, z); window.L.tileLayer(OSM_T, { maxZoom: 19, attribution: OSM_A }).addTo(m); return m };
 function initLM() {
@@ -2718,13 +2738,13 @@ function initLM() {
 function lpins() {
   lmap.invalidateSize(); lmk.forEach(m => m.remove()); lmk = [];
   const pts = [[C.lat, C.lng]];
-  list().forEach(t => { const p = tpos(t); pts.push([p.lat, p.lng]); const cu = USER && USER.role == 'customer', m = window.L.marker(p, { icon: ltech(sel === t), title: cu ? 'Technician' : t.n, keyboard: !cu }).addTo(lmap); if (!cu) m.on('click', () => pick(t)); lmk.push(m) });
+  list().forEach(t => { const p = tpos(t); pts.push([p.lat, p.lng]); const cu = USER && USER.role == 'customer', m = window.L.marker(p, { icon: ltech(sel === t, t), title: cu ? 'Technician' : t.n, keyboard: !cu }).addTo(lmap); if (!cu) m.on('click', () => pick(t)); lmk.push(m) });
   if (sel) lmap.panTo(tpos(sel)); else if (pts.length > 1) lmap.fitBounds(pts, { padding: [40, 40], maxZoom: 16 }); else lmap.setView(C, 15);
 }
 function ltrack(t, b) {
   gClear(); lmap.invalidateSize(); lmk.forEach(m => m.remove()); lmk = [];
   const o = tpos(t);
-  lrt.push(window.L.marker(o, { icon: ltech(true), title: t.n }).addTo(lmap));
+  lrt.push(window.L.marker(o, { icon: ltech(true, t), title: t.n }).addTo(lmap));
   if (!ACTIVE.includes(b.st)) return lmap.setView(o, 16);
   lrt.push(window.L.polyline([o, C], { color: '#2F7FE0', weight: 5, opacity: .85, dashArray: '8 8' }).addTo(lmap));
   lmap.fitBounds([[o.lat, o.lng], [C.lat, C.lng]], { padding: [50, 50], maxZoom: 17 });
