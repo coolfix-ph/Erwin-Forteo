@@ -102,7 +102,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
 
   // 6) Auto-approved: si Leo (Valid ID lang) ay makakapag-online agad, at nag-a-upload ng pribadong dokumento
   await login("leo");
-  ok(!(await p.isDisabled("#ol")), "ID-only technician can go online right away (auto-approved)");
+  ok(!((await p.getAttribute("#ol", "aria-disabled")) == "true"), "ID-only technician can go online right away (auto-approved)");
   await p.click("#ol"); await p.waitForTimeout(400); ok((await p.textContent("#ol")).includes("Online ka"), "ID-only technician is online");
   await p.setInputFiles("[data-xd=nbi]", training); await p.waitForTimeout(900);
   await p.setInputFiles("[data-xd=brgy]", training); await p.waitForTimeout(900);

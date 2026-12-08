@@ -105,13 +105,14 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 3) May utang na remittance: hindi makakapag-online
   await p.evaluate(() => { __REMIT = { owed: 480, today_due: 0, today_jobs: 0, balance: -480, on_: true }; const r = __DB.profiles.find(x => x.id == "jun"); r.online = false; r.avail = {} });
   await login("jun@test.com"); await p.waitForTimeout(600);
-  ok((await p.textContent("#rmb")).includes("Mag-remit muna ng ₱480") && await p.isDisabled("#ol"), "unpaid remittance from yesterday blocks going online");
+  ok((await p.textContent("#rmb")).includes("Mag-remit muna ng ₱480") && (await p.getAttribute("#ol", "aria-disabled")) == "true", "unpaid remittance from yesterday blocks going online");
+  await p.click("#ol", { force: true }); await p.waitForTimeout(200); ok((await p.textContent("#olm")).includes("Mag-remit muna") && await p.locator("#olm [data-gowl]").count() == 1, "tapping Online while owing shows the reason and a Mag-remit button");
   await p.evaluate(() => scrollTo(0, 0)); await shot("tr-9-remit-owed", false);
 
   // 4) Paused at banned
   await p.evaluate(() => { __REMIT.owed = 0; const r = __DB.profiles.find(x => x.id == "jun"); r.acct_status = "paused"; r.acct_note = "Kulang ang NBI clearance" });
   await login("jun@test.com"); await p.waitForTimeout(500);
-  ok((await p.textContent("#auth")).includes("Naka-pause ang account mo") && await p.isDisabled("#ol"), "paused technician sees why and cannot go online");
+  ok((await p.textContent("#auth")).includes("Naka-pause ang account mo") && (await p.getAttribute("#ol", "aria-disabled")) == "true", "paused technician sees why and cannot go online");
   await p.evaluate(() => scrollTo(0, 0)); await shot("tr-10-paused", false);
   await p.evaluate(() => { const r = __DB.profiles.find(x => x.id == "jun"); r.acct_status = "banned"; r.acct_note = "Overcharging sa customer" });
   await login("jun@test.com"); await p.waitForTimeout(500);

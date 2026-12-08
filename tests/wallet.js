@@ -25,7 +25,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 1) Technician na walang credits: hindi makakapag-online
   await login("rodel");
-  ok(await p.isDisabled("#ol") && (await p.textContent("#ol")).includes("wallet"), "technician with no credits cannot go online");
+  ok((await p.getAttribute("#ol", "aria-disabled")) == "true" && (await p.textContent("#ol")).includes("wallet"), "technician with no credits cannot go online");
   ok((await p.textContent(".wmini")).includes("₱0"), "dashboard shows wallet balance");
   await shot("wallet-1-tech-kulang");
   await p.click(".wmini"); await p.waitForTimeout(200);
