@@ -36,7 +36,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   // 0) Sign-up ng technician: valid ID lang ang kailangan, optional ang NC II o training certificate
   await p.click("[data-m=signup]"); await p.click("[data-r=technician]");
   await p.fill("#f_n", "Leo Cruz"); await p.fill("#f_p", "917 555 1234"); await p.fill("#f_e", "leo@test.com"); await p.fill("#f_w", "password123");
-  await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Quezon City"); await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City"); await p.click("#go"); await p.waitForTimeout(200);
+  await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Quezon City"); await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (105) */ await p.click("#go"); await p.waitForTimeout(200);
   ok((await p.textContent("#er")).includes("litrato ng valid ID"), "sign-up is blocked without a valid ID");
   ok((await p.textContent("#auth")).includes("hindi kailangan"), "NC II / training certificate is marked optional");
   if (SHOTS) { await p.locator("#fd_vid").scrollIntoViewIfNeeded(); await shot("cert-0-signup-id-required") }

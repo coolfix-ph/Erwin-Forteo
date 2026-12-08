@@ -111,7 +111,7 @@ const have = k => USER && USER.role == 'technician' && USER.docs && USER.docs[k]
 const ctName = ct => ct == 'nc2' ? 'NC II Certificate' : ct == 'training' ? 'Training Certificate' : ct == 'dti_bir' ? 'DTI Permit + BIR COR' : 'Valid ID';
 // Sign-up ng technician (#3, #12): uri at numero ng valid ID, NC II number, at fingerprint (SHA-256) ng mga file.
 const IDT = ['PhilSys / National ID', 'UMID', 'Driver’s License', 'Passport', 'PRC ID', 'Postal ID', 'Voter’s ID', 'SSS ID', 'PhilHealth ID', 'TIN ID', 'Senior Citizen ID', 'Iba pang government ID'];
-let SUF = { it: '', in: '', cn: '', ha: '' }, FBPAGE = '', SUPMAIL = '', FBTRY = false;
+let SUF = { it: '', in: '', cn: '', ha: '', ad: '', pin: null }, FBPAGE = '', SUPMAIL = '', FBTRY = false;
 const nnm = x => String(x || '').toLowerCase().replace(/[^a-zñ]+/g, ' ').trim();
 // Pangalang halatang hindi totoo (kapareho ng cf_name_bad sa server).
 const nameBad = n => { const s = String(n || '').trim(), w = nnm(s).split(' ').filter(Boolean); return !/^[A-Za-zÑñÀ-ÿ][A-Za-zÑñÀ-ÿ.'\- ]+$/.test(s) || w.length < 2 || w.some(x => x.length < 2 && x != 'm' && x != 'n') || /(^| )(test|testing|asdf|qwerty|sample|admin|coolfix|fake|dummy|user|none|na|xxx+)( |$)/.test(nnm(s)) || /([a-z])\1\1/.test(nnm(s)) };
@@ -721,10 +721,10 @@ function authView(notice) {
  ${su ? `<p class="mute" style="margin:0 0 6px">Mag-sign up bilang</p><div class="chips"><button class="chip" aria-pressed="${!tc && !co}" data-r="customer">Customer</button><button class="chip" aria-pressed="${tc}" data-r="technician">Technician</button>${CO_OPEN ? `<button class="chip" aria-pressed="${co}" data-r="company">Company / Business owner</button>` : `<button class="chip soon" type="button" disabled aria-disabled="true" title="Soon to open">Company / Business owner <span class="sbadge">Soon to open</span></button>`}</div>${co ? `<p class="mute" style="font-size:13px;margin:6px 0 0">Para sa may-ari ng aircon service business. Makikita mo sa sariling dashboard ang mga technician mo at ang mga natapos nilang trabaho.</p><label>Pangalan ng company o negosyo<input id="f_co" maxlength="80" autocomplete="organization"></label><label>DTI o SEC registration no.<input id="f_rg" maxlength="40" placeholder="hal. DTI 1234567"></label>` : ''}<label>${co ? 'Pangalan ng may-ari' : tc ? 'Buong pangalan (katulad ng nasa valid ID mo)' : 'Buong pangalan'}<input id="f_n" autocomplete="name"></label><label for="f_p">Mobile number${cu ? ' <b>(kailangan)</b>' : ''}</label><div class="ph"><span class="cc"><svg viewBox="0 0 30 15" width="24" height="12" aria-hidden="true"><path fill="#0038A8" d="M0 0h30v7.5H0z"/><path fill="#CE1126" d="M0 7.5h30V15H0z"/><path fill="#fff" d="M0 0l13 7.5L0 15z"/><circle cx="4.6" cy="7.5" r="1.8" fill="#FCD116"/></svg>+63</span><input id="f_p" type="tel" inputmode="numeric" placeholder="9XX XXX XXXX" autocomplete="tel-national" maxlength="13"></div>` : ""}
  <label>Email<input id="f_e" type="email" autocomplete="email"></label>
  <label>Password${su ? " (hindi bababa sa 8 character)" : ""}<input id="f_w" type="password" autocomplete="${su ? "new-password" : "current-password"}"></label>
- ${su && co ? `<label>Address ng negosyo<input id="f_a" placeholder="Brgy., Lungsod"></label>` : ""}
+ ${su && co ? `<label>Address ng negosyo <b>(kailangan)</b><input id="f_a" maxlength="200" autocomplete="street-address" value="${esc(SUF.ad)}" placeholder="Bldg/Street, Barangay, Lungsod, Probinsya"></label>${pinField(true)}` : ""}
  ${cu ? `<label class="fl">Valid ID (hindi kailangan)<small class="mute">Para mas madali kang ma-verify. Admin lang ng CoolFix ang makakakita nito.</small><input type="file" id="f_cid" accept="image/jpeg,image/png,application/pdf"></label>` : ""}
- ${su && !tc && !co ? `<label>Address<input id="f_a" placeholder="Brgy., Lungsod"></label><label>Referral code ng kaibigan (kung meron)<input id="f_r" maxlength="12" autocapitalize="characters" value="${esc(localStorage.getItem('cf_ref') || '')}" placeholder="hal. MARIA482"></label>` : ""}
- ${su && tc ? `<p class="mute" style="margin:12px 0 6px">Anong serbisyo ang kaya mo?</p><div class="chips">${SERVICES.slice(1).map(s => `<button class="chip" data-v="${s}" aria-pressed="${sset.has(s)}">${svl(s)}</button>`).join("")}</div><label>Lugar na sakop<input id="f_a" placeholder="hal. Quezon City, Marikina"></label><label>Address mo (tirahan) <b>(kailangan)</b><input id="f_ha" maxlength="300" autocomplete="street-address" value="${esc(SUF.ha)}" placeholder="Bahay/Street, Barangay, Lungsod, Probinsya"></label><small class="mute">Admin lang ng CoolFix ang makakakita nito. Puwede mo itong palitan sa Account.</small>
+ ${su && !tc && !co ? `<label>Address<input id="f_a" maxlength="300" autocomplete="street-address" value="${esc(SUF.ad)}" placeholder="Bahay/Street, Barangay, Lungsod, Probinsya"></label>${pinField(false)}<label>Referral code ng kaibigan (kung meron)<input id="f_r" maxlength="12" autocapitalize="characters" value="${esc(localStorage.getItem('cf_ref') || '')}" placeholder="hal. MARIA482"></label>` : ""}
+ ${su && tc ? `<p class="mute" style="margin:12px 0 6px">Anong serbisyo ang kaya mo?</p><div class="chips">${SERVICES.slice(1).map(s => `<button class="chip" data-v="${s}" aria-pressed="${sset.has(s)}">${svl(s)}</button>`).join("")}</div><label>Lugar na sakop<input id="f_a" placeholder="hal. Quezon City, Marikina"></label><label>Address mo (tirahan) <b>(kailangan)</b><input id="f_ha" maxlength="300" autocomplete="street-address" value="${esc(SUF.ha)}" placeholder="Bahay/Street, Barangay, Lungsod, Probinsya"></label>${pinField(true)}<small class="mute">Admin lang ng CoolFix ang makakakita ng address mo. Puwede mo itong palitan sa Account.</small>
  <label>Uri ng valid ID <b>(kailangan)</b><select id="f_it"><option value="">Piliin ang ID</option>${IDT.map(x => `<option ${SUF.it == x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>${vidField()}<small class="mute">Dapat totoo at kapareho ng nasa ID ang pangalan mo. Sinusuri ito ng CoolFix, at bawal ang iisang ID sa dalawang account. Hindi maaaprubahan ang account na peke ang pangalan o ID.${REQ ? ' Susuriin ng admin ang litrato ng ID mo bago ka makapag-online.' : ''}</small>
  <p class="mute" style="margin:12px 0 6px">Under ka ba ng isang company?</p><div class="chips"><button class="chip" data-un="0" aria-pressed="${!UNDER}">Hindi, solo ako</button><button class="chip" data-un="1" aria-pressed="${UNDER}">Oo, under ng company</button></div>
  <div id="cob" ${UNDER ? '' : 'hidden'}><label>Company<select id="f_ci"></select></label><div id="cnb" ${COID == 'other' ? '' : 'hidden'}><label>Pangalan ng company<input id="f_cn" maxlength="80"></label><small class="mute">Hindi pa naka-register sa CoolFix ang company na ito. Sabihan ang may-ari na mag-sign up bilang Company para makita ka nila sa dashboard nila.</small></div><small class="mute" id="cnk" ${COID == 'other' ? 'hidden' : ''}>Kukumpirmahin ka ng company bago ka nila makita sa dashboard nila.</small></div><div id="dz"></div>` : ""}
@@ -733,7 +733,7 @@ function authView(notice) {
  ${su ? "" : `<div class="fgt"><button class="chip" id="fp" style="border:0">Nakalimutan ang password?</button><button class="chip" id="fem" style="border:0">Nakalimutan ang email?</button></div>`}
  ${CFG.googleLogin && !(su && (co || tc)) ? `<p class="or">o</p><button class="gbtn" id="gg"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>${su ? "Mag-sign up gamit ang Google" : "Mag-log in gamit ang Google"}</button>` : ""}</div>`;
   A.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; err = ""; authView() });
-  A.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { role = b.dataset.r; err = ""; authView() });
+  A.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { if (role != b.dataset.r) { SUF.pin = null; SUF.ad = '' } role = b.dataset.r; err = ""; authView() });
   A.querySelectorAll("[data-un]").forEach(b => b.onclick = () => { UNDER = b.dataset.un == "1"; A.querySelectorAll("[data-un]").forEach(x => x.setAttribute("aria-pressed", x == b)); $("cob").hidden = !UNDER });
   if ($("f_ci")) { coOpts(); $("f_ci").onchange = e => { COID = e.target.value; $("cnb").hidden = COID != "other"; $("cnk").hidden = COID == "other" } }
   A.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { const v = b.dataset.v; sset.has(v) ? sset.delete(v) : sset.add(v); b.setAttribute("aria-pressed", sset.has(v)) });
@@ -746,6 +746,8 @@ function authView(notice) {
   if ($("vz")) bindFk($("vz"));
   if ($("f_it")) { $("f_it").onchange = e => { SUF.it = e.target.value } }
   if ($("f_ha")) $("f_ha").oninput = e => { SUF.ha = e.target.value };
+  if (su && !tc && $("f_a")) $("f_a").oninput = e => { SUF.ad = e.target.value };
+  bindPinField(tc ? "f_ha" : "f_a");
   if (su && tc && !FBTRY) { FBTRY = true; loadFbPage() }
 }
 // Listahan ng company sa sign-up ng technician
@@ -785,10 +787,11 @@ async function captcha() {
 async function withCaptcha(fn) { let t; try { t = await captcha() } catch (e) { return { data: {}, error: { message: 'captcha: ' + e.message } } } return fn(t) }
 async function doSignup() {
   const v = i => ($(i)?.value || "").trim(), n = v("f_n"), p = normPhone(v("f_p")), e = v("f_e").toLowerCase(), w = $("f_w").value, a = v("f_a");
-  const bad = !n ? "Ilagay ang buong pangalan mo." : !/^09\d{9}$/.test(p) ? "Mali ang mobile number. 10 digit ito na nagsisimula sa 9, hal. 917 123 4567." : !/^\S+@\S+\.\S+$/.test(e) ? "Mali ang email address." : w.length < 8 ? "Masyadong maikli ang password. Gamitin ang hindi bababa sa 8 character." : role == "technician" && !sset.size ? "Pumili ng kahit isang serbisyo." : role == "technician" && UNDER && !COID ? "Piliin ang company mo, o piliin ang Wala sa listahan." : role == "technician" && UNDER && COID == "other" && v("f_cn").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "technician" && nameBad(n) ? "Ilagay ang buo at totoong pangalan mo (pangalan at apelyido), katulad ng nasa valid ID mo." : role == "technician" && !v("f_it") ? "Piliin ang uri ng valid ID mo." : role == "technician" && !FILES.vid ? "I-upload ang litrato ng valid ID mo." : role == "technician" && haBad(v("f_ha")) ? "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya." : role == "technician" ? docErr() : role == "company" && v("f_co").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "company" && a.length < 3 ? "Ilagay ang address ng negosyo mo." : role == "customer" ? custSignupErr() : "";
+  const bad = !n ? "Ilagay ang buong pangalan mo." : !/^09\d{9}$/.test(p) ? "Mali ang mobile number. 10 digit ito na nagsisimula sa 9, hal. 917 123 4567." : !/^\S+@\S+\.\S+$/.test(e) ? "Mali ang email address." : w.length < 8 ? "Masyadong maikli ang password. Gamitin ang hindi bababa sa 8 character." : role == "technician" && !sset.size ? "Pumili ng kahit isang serbisyo." : role == "technician" && UNDER && !COID ? "Piliin ang company mo, o piliin ang Wala sa listahan." : role == "technician" && UNDER && COID == "other" && v("f_cn").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "technician" && nameBad(n) ? "Ilagay ang buo at totoong pangalan mo (pangalan at apelyido), katulad ng nasa valid ID mo." : role == "technician" && !v("f_it") ? "Piliin ang uri ng valid ID mo." : role == "technician" && !FILES.vid ? "I-upload ang litrato ng valid ID mo." : role == "technician" && haBad(v("f_ha")) ? "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya." : role == "technician" && pinMissing() ? PIN_REQ : role == "technician" ? docErr() : role == "company" && v("f_co").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "company" && a.length < 3 ? "Ilagay ang address ng negosyo mo." : role == "company" && pinMissing() ? PIN_REQ : role == "customer" ? custSignupErr() : "";
   if (bad) { $("er").textContent = err = bad; return }
   const rc = v("f_r").toUpperCase(); if (rc && /^[A-Z0-9]{4,12}$/.test(rc)) localStorage.setItem("cf_ref", rc); else if ($("f_r")) localStorage.removeItem("cf_ref");
   busy("go", true);
+  const pin = supPin(); // pin sa mapa (kailangan sa technician at company; opsyonal sa customer)
   // Technician: tingnan muna kung tugma sa naka-ban o naka-pause na account, o kung may account na ang ID.
   let tid = {};
   if (role == "technician") {
@@ -802,7 +805,7 @@ async function doSignup() {
   }
   // Customer: hindi pwedeng gumawa ng bagong account ang naka-ban (parehong email o cellphone).
   if (role == "customer") { const { data: cb } = await sb.rpc("cust_signup_check", { p_email: e, p_phone: p }); if (cb == 'banned') { busy("go", false); err = ''; $("er").innerHTML = `Naka-ban ang customer account na gamit ang email o cellphone na ito, kaya hindi ka makakagawa ng bagong account. Para sa reactivation, ${contactH()}.`; return } }
-  const { data, error } = await withCaptcha(captchaToken => sb.auth.signUp({ email: e, password: w, options: { captchaToken, emailRedirectTo: redirect(), data: { ...tid, role, name: n, phone: p, addr: a, terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}) } } }));
+  const { data, error } = await withCaptcha(captchaToken => sb.auth.signUp({ email: e, password: w, options: { captchaToken, emailRedirectTo: redirect(), data: { ...tid, role, name: n, phone: p, addr: a, ...(pin ? { pin_lat: pin.lat, pin_lng: pin.lng } : {}), terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}) } } }));
   busy("go", false);
   if (error && role == "technician" && /COOLFIX_DUPID/.test(error.message || '')) { err = ''; $("er").innerHTML = `May technician account na gamit ang ID na ito. Kung sa iyo ito, mag-log in na lang, o ${contactH()}.`; return }
   if (error && role == "technician" && /COOLFIX_ADDR/.test(error.message || '')) { $("er").textContent = err = "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya."; return }
@@ -810,7 +813,7 @@ async function doSignup() {
   if (error) { $("er").textContent = err = authErr(error); return }
   if (role == "technician") { const fs = {}; docKeys(CT).forEach(k => { if (FILES[k]) fs[k] = FILES[k] }); await stashDocs(e, { ct: CT, files: fs }) }
   if (role == "customer" && $("f_cid") && $("f_cid").files[0]) await stashDocs("cid:" + e, { file: $("f_cid").files[0] });
-  sset = new Set(); CT = null; FILES = {}; UNDER = false; COID = ''; JOIN = null; localStorage.removeItem('cf_join'); SUF = { it: '', in: '', cn: '', ha: '' };
+  sset = new Set(); CT = null; FILES = {}; UNDER = false; COID = ''; JOIN = null; localStorage.removeItem('cf_join'); SUF = { it: '', in: '', cn: '', ha: '', ad: '', pin: null };
   if (data.session) return start(data.session);
   mode = "login"; err = "";
   authView(`Halos tapos na! Nagpadala kami ng confirmation link sa <b>${esc(e)}</b>. I-click ito, tapos bumalik dito para mag-log in.`);
@@ -2803,7 +2806,7 @@ const PICK = {
   }
 };
 // Buong-screen na mapa: igalaw ang mapa para itapat ang pin sa eksaktong lugar.
-async function addressPicker(start, done) {
+async function addressPicker(start, done, q0) {
   const E = GM && await loadGM() ? PICK.google : LF ? PICK.osm : null;
   if (!E) return done(null);
   const d = document.createElement('div'); d.className = 'pk'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Piliin ang address sa mapa');
@@ -2835,9 +2838,60 @@ async function addressPicker(start, done) {
     box.innerHTML = rs.length ? rs.map((a, i) => `<button data-r="${i}"><b>${esc(a.top)}</b><small>${esc(a.sub)}</small></button>`).join('') : '<button disabled>Walang nakita. Subukan ang ibang salita.</button>';
     box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const r = rs[b.dataset.r]; box.hidden = true; $('pkq').blur(); m.go({ lat: r.lat, lng: r.lng }) });
   };
-  $('pkq').onkeydown = e => { if (e.key == 'Enter') { e.preventDefault(); search() } };
+  let qt = null;
+  $('pkq').onkeydown = e => { if (e.key == 'Enter') { e.preventDefault(); clearTimeout(qt); search() } };
   $('pkq').onsearch = search;
+  // Lumalabas ang mga resulta habang nagta-type (may maikling hintay para hindi sunod-sunod ang hanap).
+  $('pkq').oninput = () => { clearTimeout(qt); if ($('pkq').value.trim().length < 4) { $('pkr').hidden = true; return } qt = setTimeout(search, 700) };
+  if (q0) { $('pkq').value = q0; search() }
   $('pkok').onclick = () => { if (!cur) return; const det = $('pkd').value.trim(); close({ ...cur, text: [det, cur.top, cur.sub].filter(Boolean).join(', ') }) };
+}
+
+// ---------- Sign-up: i-pin ang address sa mapa (customer, technician, company) ----------
+// Pareho ang picker ng sa booking at Account: hanapin ang lugar, tapos igalaw ang mapa para itapat ang pin.
+// Ipinapadala ang pin (pin_lat, pin_lng) kasama ng sign-up; ang 105_signup_address_pin.sql ang nagse-save sa profile.
+const PIN_REQ = "I-pin ang address mo sa mapa para eksakto ang lokasyon mo. Pindutin ang “Hanapin at i-pin sa mapa”.";
+const canPin = () => GM || LF;
+const supPin = () => SUF.pin && SUF.pin.role == role ? SUF.pin : null;
+const pinMissing = () => canPin() && !supPin();
+const PIN_ICO = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg>`;
+function pinField(req) {
+  if (!canPin()) return '';
+  const p = supPin();
+  return `<div class="supin"><button class="chip adb" type="button" id="supb">${PIN_ICO}${p ? 'Ilipat ang pin sa mapa' : 'Hanapin at i-pin sa mapa'}${req && !p ? ' <b>(kailangan)</b>' : ''}</button>
+   <div class="supm" id="supm" role="button" tabindex="0" aria-label="Pin ng address mo sa mapa. Pindutin para ilipat." ${p ? '' : 'hidden'}><div id="supmm"></div></div>
+   <small class="mute" id="supt" style="display:block">${p ? '✓ Naka-pin sa mapa. Pindutin ang mapa kung kailangang ilipat.' : 'Hanapin ang lugar mo, tapos igalaw ang mapa para itapat ang pin sa mismong bahay o opisina.'}</small></div>`;
+}
+const pinDataUrl = () => 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(PIN_SVG.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" '));
+// Maliit na mapa (hindi nagagalaw) na nagpapakita kung saan naka-pin.
+async function pinPreview(p) {
+  const el = $('supmm'); if (!el || !p) return;
+  if (GM && await loadGM()) {
+    if (!$('supmm')) return;
+    const m = new google.maps.Map(el, { center: p, zoom: 17, disableDefaultUI: true, clickableIcons: false, gestureHandling: 'none', keyboardShortcuts: false });
+    new google.maps.Marker({ position: p, map: m, icon: { url: pinDataUrl(), scaledSize: new google.maps.Size(30, 40), anchor: new google.maps.Point(15, 40) } });
+  } else if (LF) {
+    const m = window.L.map(el, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, attributionControl: true }).setView(p, 17);
+    window.L.tileLayer(OSM_T, { maxZoom: 19, attribution: OSM_A }).addTo(m);
+    window.L.marker(p, { interactive: false, icon: window.L.divIcon({ className: 'supdot', html: PIN_SVG, iconSize: [30, 40], iconAnchor: [15, 40] }) }).addTo(m);
+  }
+}
+function bindPinField(inputId) {
+  if (!$('supb')) return;
+  const open = () => {
+    const inp = $(inputId), typed = inp ? inp.value.trim() : '', p = supPin();
+    addressPicker(p || C, v => {
+      if (!v) return;
+      SUF.pin = { role, lat: v.lat, lng: v.lng };
+      if (inp) { inp.value = v.text; if (inputId == 'f_ha') SUF.ha = v.text; else SUF.ad = v.text }
+      const b = $('supb'); if (b) b.innerHTML = PIN_ICO + 'Ilipat ang pin sa mapa';
+      const t = $('supt'); if (t) t.textContent = '✓ Naka-pin sa mapa. Puwede mong dagdagan ang address sa itaas (hal. Unit o palatandaan).';
+      const m = $('supm'); if (m) { m.hidden = false; $('supmm').replaceWith(Object.assign(document.createElement('div'), { id: 'supmm' })); pinPreview(v) }
+      if ($('er') && $('er').textContent == PIN_REQ) $('er').textContent = err = '';
+    }, p ? '' : typed);
+  };
+  $('supb').onclick = open; $('supm').onclick = open; $('supm').onkeydown = e => { if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); open() } };
+  const p = supPin(); if (p) pinPreview(p);
 }
 
 // ---------- Address ko: palitan ng customer at technician ang address at pin nila ----------

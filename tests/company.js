@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click("[data-r=company]"); await p.waitForTimeout(150);
   await p.fill("#f_n", "Juan Dela Cruz"); await p.fill("#f_p", "9171112222"); await p.fill("#f_e", "lamig@test.com"); await p.fill("#f_w", "password123");
   await p.click("#go"); ok((await p.textContent("#er")).includes("company"), "company sign-up needs a company name");
-  await p.fill("#f_co", "Lamig Aircon Services"); await p.fill("#f_rg", "DTI 1234567"); await p.fill("#f_a", "Brgy. Pinyahan, Quezon City");
+  await p.fill("#f_co", "Lamig Aircon Services"); await p.fill("#f_rg", "DTI 1234567"); await p.fill("#f_a", "Brgy. Pinyahan, Quezon City"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (105) */
   await shot("co-2-company-signup");
   await p.click("#go"); await p.waitForTimeout(700);
   const cid = await p.evaluate(() => __DB.companies[0] && __DB.companies[0].id);
@@ -56,7 +56,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 4) Technician sign-up: under ng company
   await logout(); await p.click("[data-m=signup]"); await p.click("[data-r=technician]"); await p.waitForTimeout(300);
   await p.fill("#f_n", "Ben Cruz"); await p.fill("#f_p", "9183334444"); await p.fill("#f_e", "ben@test.com"); await p.fill("#f_w", "password123");
-  await p.click('[data-v="Aircon cleaning"]'); await p.click('[data-v="Aircon repair"]'); await p.fill("#f_a", "Quezon City"); await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City"); 
+  await p.click('[data-v="Aircon cleaning"]'); await p.click('[data-v="Aircon repair"]'); await p.fill("#f_a", "Quezon City"); await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (105) */ 
   await p.click('[data-un="1"]'); await p.waitForTimeout(200);
   ok(await p.inputValue("#f_n") == "Ben Cruz", "choosing 'under a company' keeps what was typed");
   await p.click("#go"); ok((await p.textContent("#er")).includes("company"), "must pick the company");
@@ -71,7 +71,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // Ikalawang technician: company na wala sa listahan
   await logout(); await p.click("[data-m=signup]"); await p.click("[data-r=technician]"); await p.waitForTimeout(300);
   await p.fill("#f_n", "Solo Reyes"); await p.fill("#f_p", "9185556666"); await p.fill("#f_e", "solo@test.com"); await p.fill("#f_w", "password123");
-  await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Pasig"); await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City");  await p.click('[data-un="1"]'); await p.selectOption("#f_ci", "other"); await p.fill("#f_cn", "Malamig Corp");
+  await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Pasig"); await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (105) */  await p.click('[data-un="1"]'); await p.selectOption("#f_ci", "other"); await p.fill("#f_cn", "Malamig Corp");
   await p.click("[data-ct=nc2]"); await p.setInputFiles("#fd_vid", path.join(__dirname, "fixtures/nc2.png")); await p.setInputFiles("#fd_nc2", path.join(__dirname, "fixtures/nc2.png"));
   await p.click("#go"); await p.waitForTimeout(800);
   ok(await p.evaluate(() => { const s = __DB.profiles.find(x => x.email == "solo@test.com"); return !s.company_id && s.company_name == "Malamig Corp" }), "unlisted company name is saved");
