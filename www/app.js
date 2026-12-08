@@ -17,7 +17,10 @@ const comm = x => x.commission ?? Math.max(0, Math.round((gross(x) - (x.pmo_fee 
 // Tech Wallet (prepaid credits) at iba pang setting ng bayad.
 let WMIN = 500, TMIN = 200, WREQ = false, PMON = false, PMT = [], OPROV = 'xendit', PMRET = '', WDAYS = 30, WCLEAN = 7, WREPAIR = 45, PMOFEE = 150, TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' } };
 let WAL = null, WTX = [], TOPS = [], STATS = {};
-const wLow = () => WREQ && (WAL ? WAL.balance : 0) < WMIN;
+const wLow = () => !PAYER && WREQ && (WAL ? WAL.balance : 0) < WMIN;
+// Technician na ang company ang nagbabayad ng commission (097_company_wallet.sql): {id, name} ng company, o null.
+var PAYER = null;
+async function loadPayer() { if (!USER || USER.role != 'technician' || !sb.rpc) return; const { data, error } = await sb.rpc('wallet_payer'); PAYER = error ? null : data || null }
 const dstr = t => new Date(t).toLocaleDateString("en-PH", { month: "short", day: "numeric" });
 const tm = t => new Date(t).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
 const cl = x => JSON.parse(JSON.stringify(x));
@@ -674,7 +677,7 @@ function subscribe() {
       nearCheck(); refresh("tech");
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "credits" }, p => { const r = p.new; if (r && USER.role == "customer" && r.user_id == USER.id) loadMine().then(() => { if (VIEW == "me") profile(); else if (VIEW == "pick" && $("sum")) $("sum").dispatchEvent(new Event("cf")) }) })
-    .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, p => { const r = p.new; if (r && USER.role == "technician" && r.tech_id == USER.id) { WAL = r; loadWallet().then(() => refresh("wallet")) } })
+    .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, p => { const r = p.new; if (r && (USER.role == "technician" || USER.role == "company") && r.tech_id == USER.id) { WAL = r; loadWallet().then(() => refresh("wallet")) } })
     .on("postgres_changes", { event: "*", schema: "public", table: "reports" }, p => { const r = p.new; if (!r || !r.id) return; const i = REPS.findIndex(x => x.id == r.id), o = i >= 0 ? REPS[i] : null; if (i >= 0) REPS[i] = r; else REPS.unshift(r);
       if (USER.role != 'admin' && r.reporter_id == USER.id && o && (o.status != r.status || o.admin_note != r.admin_note)) { toast({ t: 'May update sa report mo ' + r.code, s: RPS[r.status] + (r.admin_note ? ' · ' + r.admin_note : ''), rep: r.id }); bell() }
       tabsBar(); if (VIEW == 'cs') USER.role == 'technician' ? incidentView() : reportView(); else if (VIEW == 'admin' && TAB == 'rp') admRp() })
@@ -887,17 +890,17 @@ async function enter() {
     await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits()]); const rn = await autoRef(), pn = await initPromo(); show(); initGM(); addrPin(); if (rn) alertNote2(rn); if (pn) alertNote2(pn);
     useRegion(); getLoc().then(p => { if (p) { C = p; CK = true; useRegion(); custPing(); TECHS.forEach(place); if (VIEW == "home") home(); if (GL) mapMe() } });
   } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts(), loadRFQ(), loadCB(), loadARemit()]); ARFAT = Date.now(); show(); admPins(); admAuto() }
-  else if (u.role == "company") { await Promise.all([loadCo(), loadSR()]); show() }
-  else { REMIT = null; REMIT_AT = Date.now(); await Promise.all([loadWallet(), loadSR(), loadCerts(), loadReports(), loadEdits(), loadRemit(), loadTP()]); syncWatch(); { const k = techPending(); if (k) nag(k) } if (PMRET) TAB = 'wl'; show(); if (PMRET) { const r = PMRET; PMRET = ''; A.firstElementChild.insertAdjacentHTML('afterbegin', r == 'ok' ? `<p class="note">Salamat! Papasok ang credits sa wallet mo sa loob ng ilang segundo, kapag nakumpirma na ng PayMongo ang bayad.</p>` : `<p class="note">Hindi natuloy ang bayad. Walang nabawas sa iyo. Pwede mong subukan ulit.</p>`) } }
+  else if (u.role == "company") { REMIT = null; await Promise.all([loadCo(), loadSR(), loadWallet(), loadRemit(), loadTP()]); show() }
+  else { REMIT = null; REMIT_AT = Date.now(); await loadPayer(); await Promise.all([loadWallet(), loadSR(), loadCerts(), loadReports(), loadEdits(), loadRemit(), loadTP()]); syncWatch(); { const k = techPending(); if (k) nag(k) } if (PMRET) TAB = 'wl'; show(); if (PMRET) { const r = PMRET; PMRET = ''; A.firstElementChild.insertAdjacentHTML('afterbegin', r == 'ok' ? `<p class="note">Salamat! Papasok ang credits sa wallet mo sa loob ng ilang segundo, kapag nakumpirma na ng PayMongo ang bayad.</p>` : `<p class="note">Hindi natuloy ang bayad. Walang nabawas sa iyo. Pwede mong subukan ulit.</p>`) } }
   deepLink();
   if (u.role != 'admin') pushSub(false).then(r => { if (r == 'on' && (VIEW == 'dash' || VIEW == 'me' || VIEW == 'track')) document.querySelectorAll('.pushb').forEach(x => x.remove()) });
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
-const rk = () => USER.role == 'customer' ? 'c' : 't';
+const rk = () => USER.role == 'customer' || USER.role == 'company' ? 'c' : 't';  // company = panig ng 'c' sa chat sa technician nila
 const myRead = c => new Date(rk() == 'c' ? c.read_c : c.read_t).getTime();
 const unreadOf = c => c.m.filter(m => m.f != rk() && m.ts > myRead(c)).length;
 const unreadN = () => USER && USER.role != 'admin' ? CONVS.reduce((n, c) => n + unreadOf(c), 0) : 0;
@@ -988,12 +991,12 @@ function npop(L) {
 }
 function tabList() {
   const c = USER.role == 'customer', ad = USER.role == 'admin';
-  if (USER.role == 'company') return [['co', 'Dashboard'], ['jo', 'Job orders'], ['tr', 'Report'], ['rt', 'Presyo'], ['me', 'Account']];
+  if (USER.role == 'company') return [['co', 'Dashboard'], ['chat', 'Mensahe'], ['jo', 'Job orders'], ['tr', 'Report'], ['wl', 'Wallet'], ['pm', 'Promo'], ['rt', 'Presyo'], ['me', 'Account']];
   return ad ? [['ov', 'Overview'], ['bk', 'Bookings'], ['vq', 'VRV/VRF'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
 }
 const ICON = { bk: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2 2 4-4"/>', vq: '<rect x="3" y="5" width="18" height="8" rx="2"/><path d="M7 17v3M12 17v3M17 17v3M7 9h10"/>', co: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', cp: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', pm: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01M15 9l-6 6M9.5 9.5h.01M14.5 14.5h.01"/>', cu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', cs: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6M12 16.5v.01"/>', rp: '<path d="M5 21V4h11l-1.5 4L16 12H5"/>', ov: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>', rq: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13l2 2 4-4"/>', tx: '<path d="M4 6h16M4 12h16M4 18h10"/>', tt: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/>', sv: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', pr: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/>', rg: '<path d="M4 4h12l4 4v12H4zM8 12h8M8 16h5"/>', wl: '<path d="M3 7h16v12H3zM3 7l12-4v4M15 13h2"/>' };
 // Sidebar icons ng company (iba ang 'me' ng customer/technician na walang icon).
-const COIC = { jo: '<path d="M9 3h6v3H9zM6 5H4v16h16V5h-2M8 11h8M8 15h6"/>', tr: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', rt: ICON.pr, me: ICON.cu };
+const COIC = { jo: '<path d="M9 3h6v3H9zM6 5H4v16h16V5h-2M8 11h8M8 15h6"/>', tr: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', rt: ICON.pr, me: ICON.cu, chat: '<path d="M4 5h16v11H8l-4 4z"/>' };
 const tic = k => (USER.role == 'company' && COIC[k]) || ICON[k];
 function tabsBar() {
   bell(); const nb = $('tabs'), ad = USER.role == 'admin'; nb.hidden = false;
@@ -1008,7 +1011,7 @@ function show() {
   $('app').hidden = !mapTab; A.hidden = mapTab;
   if (mapTab) return TRACK ? trackView() : home();
   if (TAB == 'rg') { VIEW = "rg"; rateGuide() }
-  else if (USER.role == 'company') TAB == 'me' ? coAccount() : TAB == 'rt' ? coRates() : TAB == 'jo' ? coJobs() : TAB == 'tr' ? coReport() : coDash();
+  else if (USER.role == 'company') TAB == 'me' ? coAccount() : TAB == 'rt' ? coRates() : TAB == 'jo' ? coJobs() : TAB == 'tr' ? coReport() : TAB == 'wl' ? walletView() : TAB == 'pm' ? techPromo() : TAB == 'chat' ? (CUR ? chatView() : inbox()) : coDash();
   else if (ad) adminView();
   else if (TAB == 'chat') CUR ? chatView(1) : inbox();
   else if (TAB == 'me') profile();
@@ -1644,7 +1647,7 @@ function bindQT() {
 }
 // ---------- Technician: remittance, iskedyul, radius, parts, queue, undo, cancel at paghahanap ng customer ----------
 let REMIT = null, REMIT_AT = 0, AVED = false, CSQ = ''; let OLBUSY = false;
-async function loadRemit() { if (!USER || USER.role != 'technician') return; const { data, error } = await sb.rpc('my_remit'); if (error) return; REMIT = (Array.isArray(data) ? data[0] : data) || null; REMIT_AT = Date.now() }
+async function loadRemit() { if (!USER || !['technician', 'company'].includes(USER.role)) return; const { data, error } = await sb.rpc('my_remit'); if (error) return; REMIT = (Array.isArray(data) ? data[0] : data) || null; REMIT_AT = Date.now() }
 const WDS = ['Lin', 'Lun', 'Mar', 'Miy', 'Huw', 'Biy', 'Sab'];
 const avOn = a => !!(a && a.on);
 const hm = s => { const [h, m] = String(s || '').split(':').map(Number); return (h || 0) * 60 + (m || 0) };
@@ -1654,7 +1657,7 @@ function availOk(a, at) { if (!avOn(a)) return true; const p = mnl(at || Date.no
 const h12 = s => { const m = hm(s), h = Math.floor(m / 60) % 24; return `${(h + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` };
 const availTxt = a => !avOn(a) ? 'Kahit anong araw at oras' : `${(a.days || []).length == 7 ? 'Araw-araw' : [1, 2, 3, 4, 5, 6, 0].filter(d => (a.days || []).includes(d)).map(d => WDS[d]).join(', ')} · ${h12(a.from || '08:00')} hanggang ${h12(a.to || '18:00')}`;
 function remitBox() {
-  const r = REMIT; if (!r || !r.on_) return '';
+  const r = REMIT; if (!r || !r.on_ || PAYER) return '';
   if (r.owed > 0) return `<div class="jb doc tinanggihan remit"><b>Mag-remit muna ng ${fmt(r.owed)} sa CoolFix</b><p class="mute" style="margin:4px 0">Hindi pa nare-remit ang ${PCT} commission mula sa mga nakaraang araw. Hindi ka muna makakapag-online o makakatanggap ng booking hangga't hindi ito nababayaran at naaprubahan ng admin.</p><button class="btn" data-gowl>${TOPON ? 'Mag-remit (Wallet, Top-up)' : 'Paano mag-remit'}</button></div>`;
   const due = r.balance < 0 ? -r.balance : 0;
   return `<div class="jb remit"><b>Remittance ngayong araw</b><p class="mute" style="margin:4px 0;font-size:14px">${r.today_jobs} natapos na job ngayon · commission ng CoolFix (${PCT} ng labor, hindi kasama ang parts): <b>${fmt(r.today_due)}</b><br>${due ? `I-remit ang <b>${fmt(due)}</b> bago matapos ang araw (11:59 PM). Kapag hindi, hindi ka makakatanggap ng booking bukas.` : 'Wala kang kailangang i-remit ngayon.'}</p>${due ? `<button class="btn alt" data-gowl>${TOPON ? 'Mag-remit (Wallet, Top-up)' : 'Paano mag-remit'}</button>` : ''}</div>`;
@@ -1934,17 +1937,18 @@ const tmine = x => !['paymongo', 'xendit'].includes(x.method) || x.status != 'ex
 const tpill = s => { const d = TST[s] || TST.sinusuri; return `<span class='pill ${d[1]}'>${d[0]}</span>` };
 const tchips = () => [...new Set([TMIN, 500, 1000, 2000, 5000].filter(v => v >= TMIN))].sort((a, b) => a - b);
 function walletMini() {
+  if (PAYER) return `<button type="button" class="wmini" data-gowl><span><small>Wallet</small><b>${esc(PAYER.name)}</b></span><span class="mute">Ang company mo ang nagbabayad ng commission ng CoolFix</span><span class="chip">Buksan</span></button>`;
   const b = WAL ? WAL.balance : 0, low = wLow(), pend = TOPS.filter(x => x.status == 'sinusuri').length;
   return `<button type="button" class="wmini${low ? ' low' : ''}" data-gowl><span><small>Wallet credits</small><b>${fmt(b)}</b></span><span class="mute">${low ? `Kulang. Minimum ${fmt(WMIN)} para makatanggap ng job.` : pend ? `${pend} top-up na sinusuri` : WREQ ? `Minimum ${fmt(WMIN)}` : 'Dito ibinabawas ang commission'}</span><span class="chip">${low ? 'Mag-top up' : 'Buksan'}</span></button>`;
 }
 function walletView() {
   VIEW = "wallet"; const b = WAL ? WAL.balance : 0, low = wLow(), acct = m => TOPUP[m] && TOPUP[m].number ? `${esc(TOPUP[m].number)}${TOPUP[m].name ? ' · ' + esc(TOPUP[m].name) : ''}` : '';
   const ways = PAYM.filter(m => acct(m) || qrOf(m));
-  A.innerHTML = `<div class="panel au"><h2>Wallet</h2>
+  A.innerHTML = `<div class="panel au"><h2>Wallet</h2>${PAYER ? `<p class="note wty">Ang <b>${esc(PAYER.name)}</b> ang nagbabayad ng commission at booking fee ng CoolFix para sa mga job mo. Hindi mo na kailangang mag-top up. Kapag kulang ang wallet nila, hindi ka makakapag-online; sabihan sila.</p>` : ''}${USER.role == 'company' ? remitBox() : ''}
   <div class="wbig${low ? ' low' : ''}"><small>Balance (credits)</small><b>${fmt(b)}</b><span>${low ? `Kulang ang balance mo. Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job.` : WREQ ? `Minimum na balance: ${fmt(WMIN)}` : 'Hindi pa required ang minimum balance.'}</span></div>
-  <p class="mute" style="font-size:13px">Sa bawat <b>cash</b> na job na natapos, awtomatikong ibinabawas dito ang ${PCT} commission ng CoolFix at ang ${fmt(FEE)} booking fee na sinisingil mo sa customer. Credits ito para sa app at hindi ma-withdraw.</p>
-  ${TOPON ? '' : topOffNote()}<div${TOPON ? '' : ' hidden'}><h3 style="margin:16px 0 4px">Mag-top up</h3><p class="mute" style="margin:0 0 8px;font-size:13px">Pinakamababang top-up: <b>${fmt(TMIN)}</b>.${WREQ ? ` Kapag bumaba sa ${fmt(WMIN)} ang wallet mo, hindi ka makakatanggap ng booking hanggang mag-top up ka.` : ''}</p>
-  ${pmOn() ? `<div class="pmbox"><b>Bayad online</b><p class="mute" style="margin:2px 0 8px;font-size:13px">GCash, Maya, QR Ph o card. Awtomatikong papasok ang credits pagkabayad, hindi na kailangang hintayin ang admin.</p>
+  <p class="mute" style="font-size:13px">${USER.role == 'company' ? `Sa bawat <b>cash</b> na job na natapos ng mga technician mo, awtomatikong ibinabawas dito ang ${PCT} commission ng CoolFix at ang ${fmt(FEE)} booking fee. Kapag kulang ang wallet, hindi makakapag-online at makakatanggap ng job ang mga technician mo.` : `Sa bawat <b>cash</b> na job na natapos, awtomatikong ibinabawas dito ang ${PCT} commission ng CoolFix at ang ${fmt(FEE)} booking fee na sinisingil mo sa customer.`} Credits ito para sa app at hindi ma-withdraw.</p>
+  ${PAYER ? '' : TOPON ? '' : topOffNote()}<div${TOPON && !PAYER ? '' : ' hidden'}><h3 style="margin:16px 0 4px">Mag-top up</h3><p class="mute" style="margin:0 0 8px;font-size:13px">Pinakamababang top-up: <b>${fmt(TMIN)}</b>.${WREQ ? ` Kapag bumaba sa ${fmt(WMIN)} ang wallet mo, hindi ka makakatanggap ng booking hanggang mag-top up ka.` : ''}</p>
+  ${pmOn() && USER.role == 'technician' ? `<div class="pmbox"><b>Bayad online</b><p class="mute" style="margin:2px 0 8px;font-size:13px">GCash, Maya, QR Ph o card. Awtomatikong papasok ang credits pagkabayad, hindi na kailangang hintayin ang admin.</p>
   <div class="chips" role="group" aria-label="Halaga">${tchips().map(v => `<button type="button" class="chip" data-pa="${v}">${fmt(v)}</button>`).join('')}</div>
   <label>Halaga (₱, hindi bababa sa ${fmt(TMIN)})<input type="number" id="pa" min="${TMIN}" max="50000" step="1" inputmode="numeric" placeholder="hal. ${TMIN}"></label>
   <p class="err" id="pae" role="alert"></p><button class="btn" id="pas">Magbayad online</button></div>
@@ -1955,7 +1959,7 @@ function walletView() {
   <label>Paraan<select id="tmth">${ways.map(m => `<option value="${m}">${PAYN[m]}</option>`).join('')}</select></label>
   <label>Reference number<input id="tref" maxlength="40" placeholder="Nasa resibo ng GCash, Maya, GoTyme o BDO"></label>
   <label>Screenshot ng resibo<input type="file" id="tpf" accept="image/jpeg,image/png"></label>
-  <p class="err" id="tpe" role="alert"></p><button class="btn" id="tps">I-submit ang top-up</button>` : pmOn() ? '' : `<p class="note">Wala pang nakalagay na GCash o Maya number ng CoolFix para sa top-up. Makipag-ugnayan sa admin.</p>`}</div>
+  <p class="err" id="tpe" role="alert"></p><button class="btn" id="tps">I-submit ang top-up</button>` : pmOn() && USER.role == 'technician' ? '' : `<p class="note">Wala pang nakalagay na GCash o Maya number ng CoolFix para sa top-up. Makipag-ugnayan sa admin.</p>`}</div>
   ${TOPS.filter(tmine).length ? `<h3 style="margin:18px 0 4px">Mga top-up mo</h3>${TOPS.filter(tmine).map(x => `<div class="row"><span>${fmt(x.amt)} · ${TMTH[x.method] || x.method}${x.paid_with ? ' (' + esc(TMTH[x.paid_with] || x.paid_with) + ')' : ''}<br><small class="mute">${x.method == 'paymongo' ? 'PayMongo' : x.method == 'xendit' ? 'Xendit' : 'Ref ' + esc(x.ref)} · ${dstr(x.created_at)}${x.status == 'tinanggihan' && x.note ? ' · ' + esc(x.note) : ''}</small></span>${tpill(x.status)}</div>`).join('')}` : ''}
   <h3 style="margin:18px 0 4px">Mga galaw ng wallet</h3>${WTX.length ? WTX.map(x => `<div class="row"><span>${esc(WK[x.kind] || x.kind)}<br><small class="mute">${esc(x.note)} · ${dstr(x.created_at)}</small></span><span style="text-align:right"><b class="${x.amt < 0 ? 'neg' : 'pos'}">${x.amt < 0 ? '−' : '+'}${fmt(Math.abs(x.amt))}</b><br><small class="mute">${fmt(x.balance_after)}</small></span></div>`).join('') : '<p class="mute">Wala pang galaw. Lalabas dito ang mga top-up at ang commission na ibinawas.</p>'}</div>`;
   A.querySelectorAll("[data-ta]").forEach(x => x.onclick = () => { $("ta").value = x.dataset.ta });
@@ -2019,7 +2023,7 @@ function inbox() {
 async function openChat(t) {
   let c = CONVS.find(x => x.tech_id == t.id && x.customer_id == USER.id);
   if (!c) {
-    const { data, error } = await sb.from("conversations").upsert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n }, { onConflict: "customer_id,tech_id" }).select().single();
+    const { data, error } = await sb.from("conversations").upsert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.role == 'company' && CO ? CO.company.name : USER.name, tech_name: t.n }, { onConflict: "customer_id,tech_id" }).select().single();
     if (error) return alertNote("Hindi mabuksan ang chat: " + error.message);
     c = { ...data, m: [] }; CONVS.push(c);
   }
@@ -2069,7 +2073,7 @@ function chatView(f) {
   if (!c) { CUR = null; return inbox() }
   VIEW = "chat"; markRead(c);
   const keep = $('mi') ? $('mi').value : '';
-  const n = r == 'c' ? c.tech_name : c.cust_name, qr = r == 't' ? ['Papunta na po ako.', 'Ilang unit po ang aircon?', 'Pwede po ba bukas ng umaga?'] : ['Magkano po ang cleaning?', 'Pwede po ba ngayon?', 'Salamat po!'];
+  const n = r == 'c' ? c.tech_name : c.cust_name, qr = r == 't' ? ['Papunta na po ako.', 'Ilang unit po ang aircon?', 'Pwede po ba bukas ng umaga?'] : USER.role == 'company' ? ['Nasaan ka na?', 'Tapos na ba ang job?', 'Salamat!'] : ['Magkano po ang cleaning?', 'Pwede po ba ngayon?', 'Salamat po!'];
   A.innerHTML = `<div class='panel au chat'><div class='ch-h'><button class='chip' id='cb'>‹ Bumalik</button>${avH(n, avId(r == 'c' ? c.tech_id : c.customer_id))}<b>${esc(n)}</b></div><div class='msgs' id='ms'>${c.m.map(m => `<div class='b ${m.f == r ? 'me' : 'them'}${m.file ? ' fb' : ''}'>${m.file ? fileBubble(m) : esc(m.t)}${qBtn(m.t, r)}<small>${tm(m.ts)}</small></div>`).join('') || '<p class="mute">Simulan ang usapan. Mag-hi!</p>'}</div><div class='chips' style='margin:8px 0'>${qr.map(q => `<button class='chip' data-q='${esc(q)}'>${esc(q)}</button>`).join('')}</div><div class='send'><label class='att' title='Mag-attach ng larawan o file' aria-label='Mag-attach ng larawan o file'><input type='file' id='mf' accept='image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,video/mp4,video/quicktime' hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></label><input id='mi' placeholder='Mag-type ng mensahe' maxlength='500' autocomplete='off'><button class='btn' id='sn' style='width:auto;margin:0;padding:10px 16px'>Ipadala</button></div><p class="err" id="ce" role="alert"></p></div>`;
   const ms = $('ms'); ms.scrollTop = ms.scrollHeight;
   $('mi').value = keep;
@@ -3166,18 +3170,18 @@ const promoDone = code => { if (PPROMO && PPROMO.code == code) { PPROMO = null; 
 function promoNote() {
   const p = PPROMO; if (!p || (PBAN && PBAN.code == p.code && pbOn('customer'))) return '';
   const v = p.value ? (p.kind == 'pct' ? p.value + '%' : fmt(p.value)) + ' off' : 'discount';
-  return `<p class="note wty pnote">🎟️ Promo code <b>${esc(p.code)}</b>${p.tech_name ? ` ni ${esc(first(p.tech_name))}` : ''}: <b>${v}</b>. ${p.tech_id ? `Magagamit ito kapag si ${esc(first(p.tech_name || 'technician'))} ang na-book mo. ` : ''}Awtomatiko itong ilalagay sa booking. <button class="chip" type="button" id="ppx">Huwag gamitin</button></p>`;
+  return `<p class="note wty pnote">🎟️ Promo code <b>${esc(p.code)}</b>${p.tech_name ? ` ni ${esc(first(p.tech_name))}` : p.co_name ? ` ng ${esc(p.co_name)}` : ''}: <b>${v}</b>. ${p.tech_id ? `Magagamit ito kapag si ${esc(first(p.tech_name || 'technician'))} ang na-book mo. ` : p.co_name ? `Magagamit ito kapag technician ng ${esc(p.co_name)} ang na-book mo. ` : ''}Awtomatiko itong ilalagay sa booking. <button class="chip" type="button" id="ppx">Huwag gamitin</button></p>`;
 }
 function bindPromoC(re) {
   if ($('pbuse')) $('pbuse').onclick = () => { promoUse(PBAN.code); re() };
   if ($('ppx')) $('ppx').onclick = () => { if (WANT && PPROMO && WANT.id == PPROMO.tech_id) WANT = null; PPROMO = null; localStorage.removeItem('cf_promo'); re() };
 }
 // Technician: sariling promo code.
-async function loadTP() { if (!USER || USER.role != 'technician') return; const { data, error } = await sb.from('promo_codes').select('*').eq('owner', USER.id); TPROMOS = error ? [] : (data || []).sort((a, b) => (b.active - a.active) || tms(b.created_at) - tms(a.created_at)) }
+async function loadTP() { if (!USER || !['technician', 'company'].includes(USER.role)) return; const { data, error } = await sb.from('promo_codes').select('*').eq('owner', USER.id); TPROMOS = error ? [] : (data || []).sort((a, b) => (b.active - a.active) || tms(b.created_at) - tms(a.created_at)) }
 function tPromoBox() {
   const L = TPROMOS, used = c => myJobs().filter(b => b.promo == c && !['Kinansela', 'Tinanggihan'].includes(b.st)).length, sg = (first(USER.name).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) || 'TECH') + '100';
-  return `<section class="refb tpromo" id="tpb"><h3>🎟️ Promo code ko</h3><p class="mute">Gumawa ng sariling discount code para sa mga customer mo at i-share ang link. <b>Ikaw ang sasagot ng discount</b>: ibabawas ito sa babayaran ng customer sa iyo, at hindi ito kinukunan ng ${PCT} commission. Magagamit lang ang code kapag ikaw ang na-book, isang beses bawat customer.</p>
-  ${L.map(p => `<div class="tpc${p.active ? '' : ' off'}"><div class="refc"><span>${fmt(p.value)} off<small>${used(p.code)}${p.max_uses ? '/' + p.max_uses : ''} nagamit${p.expires_at ? ' · hanggang ' + dstr(p.expires_at) : ''}${p.active ? '' : ' · naka-off'}</small></span><b>${esc(p.code)}</b></div><div class="row2">${p.active ? `<button class="btn" type="button" data-tpsh="${esc(p.code)}">I-share ang link</button><button class="btn alt" type="button" data-tpcp="${esc(p.code)}">Kopyahin</button>` : ''}<button class="btn alt" type="button" data-tpon="${esc(p.code)}" data-on="${p.active ? '' : '1'}">${p.active ? 'Patayin' : 'Buksan ulit'}</button></div></div>`).join('')}
+  return `<section class="refb tpromo" id="tpb"><h3>🎟️ Promo code ko</h3><p class="mute">${USER.role == 'company' ? `Gumawa ng discount code ng company mo at i-share ang link. Magagamit ito kapag <b>kahit sinong kumpirmadong technician mo</b> ang na-book, isang beses bawat customer. <b>Kayo ang sasagot ng discount</b>: ibabawas ito sa babayaran ng customer, at hindi ito kinukunan ng ${PCT} commission.` : `Gumawa ng sariling discount code para sa mga customer mo at i-share ang link. <b>Ikaw ang sasagot ng discount</b>: ibabawas ito sa babayaran ng customer sa iyo, at hindi ito kinukunan ng ${PCT} commission. Magagamit lang ang code kapag ikaw ang na-book, isang beses bawat customer.`}</p>
+  ${L.map(p => `<div class="tpc${p.active ? '' : ' off'}"><div class="refc"><span>${fmt(p.value)} off<small>${USER.role == 'company' ? (p.max_uses ? 'hanggang ' + p.max_uses + ' customer' : 'walang limit') : used(p.code) + (p.max_uses ? '/' + p.max_uses : '') + ' nagamit'}${p.expires_at ? ' · hanggang ' + dstr(p.expires_at) : ''}${p.active ? '' : ' · naka-off'}</small></span><b>${esc(p.code)}</b></div><div class="row2">${p.active ? `<button class="btn" type="button" data-tpsh="${esc(p.code)}">I-share ang link</button><button class="btn alt" type="button" data-tpcp="${esc(p.code)}">Kopyahin</button>` : ''}<button class="btn alt" type="button" data-tpon="${esc(p.code)}" data-on="${p.active ? '' : '1'}">${p.active ? 'Patayin' : 'Buksan ulit'}</button></div></div>`).join('')}
   <details class="qf"${L.length ? '' : ' open'}><summary>Gumawa ng bagong promo code</summary>
   <label>Code (4 hanggang 15 letra o numero)<input id="tpc" maxlength="15" placeholder="hal. ${esc(sg)}" autocapitalize="characters"></label>
   <div class="row2"><label style="flex:1">Discount (₱20 hanggang ₱1,000)<input type="number" id="tpv" min="20" max="1000" step="10" placeholder="hal. 100"></label><label style="flex:1">Ilang customer (blangko = walang limit)<input type="number" id="tpm" min="1" max="1000"></label></div>
@@ -3185,10 +3189,11 @@ function tPromoBox() {
   <p class="err" id="tperr" role="alert"></p><button class="btn" id="tps" type="button">Gumawa ng code</button></details>
   <p class="mute" id="tpmsg" role="status" style="font-size:13px;margin:6px 0 0"></p></section>`;
 }
+function techPromo() { VIEW = 'pm'; A.innerHTML = `<div class='panel au'><h2>Promo code</h2>${tPromoBox()}</div>`; bindTP() }
 function bindTP() {
   const box = $('tpb'); if (!box) return;
   const re = async m => { await loadTP(); const x = $('tpb'); if (!x) return; x.outerHTML = tPromoBox(); bindTP(); if (m) $('tpmsg').textContent = m };
-  const msg = c => { const p = TPROMOS.find(x => x.code == c) || {}; return `May ${fmt(p.value)} discount ka sa CoolFix (aircon at appliance technician) kapag ako ang na-book mo. Gamitin ang promo code ${c}: ` };
+  const msg = c => { const p = TPROMOS.find(x => x.code == c) || {}; return `May ${fmt(p.value)} discount ka sa CoolFix (aircon at appliance technician) ${USER.role == 'company' && CO ? 'kapag technician ng ' + CO.company.name + ' ang na-book mo' : 'kapag ako ang na-book mo'}. Gamitin ang promo code ${c}: ` };
   const link = c => siteUrl() + '?promo=' + c;
   box.querySelectorAll('[data-tpcp]').forEach(b => b.onclick = async () => { const c = b.dataset.tpcp; try { await navigator.clipboard.writeText(msg(c) + link(c)); $('tpmsg').textContent = 'Nakopya na ang link. I-paste sa Facebook, Messenger o text.' } catch (e) { $('tpmsg').textContent = link(c) } });
   box.querySelectorAll('[data-tpsh]').forEach(b => b.onclick = async () => { const c = b.dataset.tpsh; try { if (navigator.share) return await navigator.share({ title: 'CoolFix promo ' + c, text: msg(c), url: link(c) }) } catch (e) { return } box.querySelector(`[data-tpcp="${c}"]`).click() });
@@ -3706,13 +3711,15 @@ function coDash() {
   ${exp.length ? `<p class='note'>${exp.map(x => `<b>${esc(PMK[x.k] || x.name)}</b>: ${pmDays(x) < 0 ? 'expired na' : pmDays(x) ? 'mag-e-expire sa ' + pmDays(x) + ' araw' : 'mag-e-expire ngayon'}`).join(' · ')}. I-upload ang bago sa <b>Account</b>.</p>` : ''}
   <div class='stats' style='grid-template-columns:repeat(auto-fit,minmax(140px,1fr))'><div><b>${T.length}</b><small>Technician</small></div><div><b>${T.filter(t => t.online).length}</b><small>Online ngayon</small></div><div><b>${jm.length}</b><small>Natapos ngayong buwan</small></div><div><b>${CO.jobs.length}</b><small>Lahat ng natapos</small></div></div>
   ${cmBox()}
-  ${P.length ? `<h3 style='margin:16px 0 4px'>Gustong sumali (${P.length})</h3><p class='mute' style='margin:0 0 4px;font-size:13px'>Kumpirmahin lang kung technician mo talaga sila.</p>${P.map(t => `<div class='jb'><b>${esc(t.name)}</b><small class='mute' style='display:block'>${esc((t.services || []).join(', '))} · nag-sign up ${dstr(tms(t.created_at))}</small><div class='cact'><button class='chip' data-coa='${esc(t.id)}' data-ok='1'>Kumpirmahin</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0'>Hindi ko technician</button></div></div>`).join('')}` : ''}
+  ${remitBox()}${WREQ && WAL && WAL.balance < WMIN ? `<p class='note'>Kulang ang wallet ng company (${fmt(WAL.balance)}). Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job ang mga technician mo. Mag-top up sa <b>Wallet</b>.</p>` : ''}${P.length ? `<h3 style='margin:16px 0 4px'>Gustong sumali (${P.length})</h3><p class='mute' style='margin:0 0 4px;font-size:13px'>Kumpirmahin lang kung technician mo talaga sila.</p>${P.map(t => `<div class='jb'><b>${esc(t.name)}</b><small class='mute' style='display:block'>${esc((t.services || []).join(', '))} · nag-sign up ${dstr(tms(t.created_at))}</small><div class='cact'><button class='chip' data-coa='${esc(t.id)}' data-ok='1'>Kumpirmahin</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0'>Hindi ko technician</button></div></div>`).join('')}` : ''}
   <h3 style='margin:18px 0 4px'>Mga technician mo</h3>
-  ${T.length ? `<div class='tw'><table class='cotab'><thead><tr><th>Pangalan</th><th>Cellphone</th><th>Status</th><th>Dokumento</th><th>Natapos</th><th>Ginagawa</th><th>Rating</th><th>Kabuuang singil</th><th></th></tr></thead><tbody>${T.map(t => `<tr><td><b>${esc(t.name)}</b><br><small class='mute'>${t.cert_type == 'nc2' ? 'NC II' : t.cert_type == 'dti_bir' ? 'DTI + BIR' : ''}${t.since ? ' · kasama mula ' + dstr(tms(t.since)) : ''}</small></td><td>${esc(t.phone || '')}</td><td>${t.online ? `<span class='pill ok'>Online</span>` : `<span class='pill'>Offline</span>`}</td><td>${dpill(t.doc_status)}</td><td>${t.done}</td><td>${t.active}</td><td>${t.rating ? '★ ' + t.rating : '—'}</td><td>${fmt(t.gross)}</td><td><button class='chip' data-coa='${esc(t.id)}' data-ok='0' data-rm='1'>Alisin</button></td></tr>`).join('')}</tbody></table></div>` : `<p class='mute'>Wala pang kumpirmadong technician.</p>`}
+  ${T.length ? `<div class='tw'><table class='cotab'><thead><tr><th>Pangalan</th><th>Cellphone</th><th>Status</th><th>Dokumento</th><th>Natapos</th><th>Ginagawa</th><th>Rating</th><th>Kabuuang singil</th><th></th></tr></thead><tbody>${T.map(t => `<tr><td><b>${esc(t.name)}</b><br><small class='mute'>${t.cert_type == 'nc2' ? 'NC II' : t.cert_type == 'dti_bir' ? 'DTI + BIR' : ''}${t.since ? ' · kasama mula ' + dstr(tms(t.since)) : ''}</small></td><td>${esc(t.phone || '')}</td><td>${t.online ? `<span class='pill ok'>Online</span>` : `<span class='pill'>Offline</span>`}</td><td>${dpill(t.doc_status)}</td><td>${t.done}</td><td>${t.active}</td><td>${t.rating ? '★ ' + t.rating : '—'}</td><td>${fmt(t.gross)}</td><td><span class='cact' style='flex-wrap:nowrap'><button class='chip' data-coc='${esc(t.id)}'>Chat</button><button class='chip' data-cor='${esc(t.id)}'>Reviews</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0' data-rm='1'>Alisin</button></span></td></tr>`).join('')}</tbody></table></div><div id='corv'></div>` : `<p class='mute'>Wala pang kumpirmadong technician.</p>`}
   <div class='rph' style='margin-top:18px'><h3 style='margin:0'>Mga natapos na trabaho</h3>${T.length > 1 ? `<select id='cof' style='width:auto'><option value=''>Lahat ng technician</option>${T.map(t => `<option value='${esc(t.id)}' ${COF == t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : ''}</div>
   ${J.length ? `<p class='mute' style='margin:4px 0;font-size:13px'>${J.length} trabaho · ${fmt(gsum)} na singil sa serbisyo</p><div class='tw'><table class='cotab'><thead><tr><th>Petsa</th><th>Booking</th><th>Serbisyo</th><th>Technician</th><th>Customer</th><th>Total</th><th>Rating</th><th>Warranty</th><th>Report</th></tr></thead><tbody>${J.map(j => `<tr><td>${dstr(tms(j.done_at))}</td><td>${esc(j.code)}</td><td>${j.warranty ? `<span class='pill wt'>Warranty</span> ` : ''}${esc(j.svc)}</td><td>${esc(tn(j.tech_id) || j.tech_name)}</td><td>${esc(j.cust || '')}</td><td>${fmt(j.total)}</td><td>${j.rating ? '★ ' + j.rating : '—'}</td><td>${j.warranty_until ? (new Date(j.warranty_until) > new Date() ? 'Hanggang ' + dabs(j.warranty_until) : 'Tapos na') : '—'}</td><td>${SRS[j.id] ? `<button class='chip' data-srv='${j.id}'>Tingnan</button>` : `<span class='mute'>Wala pa</span>`}</td></tr>`).join('')}</tbody></table></div>` : `<p class='mute'>Lalabas dito ang mga trabahong natapos ng mga technician mo, mula nang kinumpirma mo sila.</p>`}
   <p class='err' id='coe' role='alert'></p></div>`;
   if ($('cof')) $('cof').onchange = e => { COF = e.target.value; coDash() }; bindSR(coDash); bindJoin(); cmMount();
+  A.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => { const t = T.find(x => x.id == b.dataset.cor), el = $('corv'); el.innerHTML = '<p class="mute">Naglo-load ng reviews…</p>'; reviewsInto(el, t.id, t.name).then(() => { if (el.textContent.includes('Naglo-load')) el.innerHTML = '' }); el.scrollIntoView({ block: 'nearest' }) });
+  A.querySelectorAll('[data-coc]').forEach(b => b.onclick = () => { const t = T.find(x => x.id == b.dataset.coc); openChat({ id: t.id, n: t.name }) });
   A.querySelectorAll('[data-coa]').forEach(b => b.onclick = async () => {
     b.disabled = true; const { error } = await sb.rpc('company_answer', { t: b.dataset.coa, ok: b.dataset.ok == '1' });
     if (error) { b.disabled = false; $('coe').textContent = 'Hindi na-save: ' + error.message; return }

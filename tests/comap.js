@@ -34,7 +34,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
 
   ok(await p.evaluate(() => document.body.classList.contains("adm")), "company dashboard uses the admin dark theme");
   ok(await p.evaluate(() => getComputedStyle(document.getElementById("tabs")).flexDirection == "column"), "tabs are a left sidebar");
-  ok(await p.locator("#tabs .tab svg").count() == 5, "every sidebar tab has an icon");
+  ok(await p.locator("#tabs .tab svg").count() == await p.locator("#tabs .tab").count(), "every sidebar tab has an icon");
   ok(await p.isVisible(".comap .leaflet-container, .comap.leaflet-container"), "map is shown on the dashboard");
   ok(await p.locator(".comap .leaflet-marker-icon").count() == 3, "map shows 2 company techs + 1 customer (not the solo tech's)");
   ok(await p.locator(".comap path.leaflet-interactive").count() == 2, "route line for the tech on the way + nearby customer circle (far one hidden)");
