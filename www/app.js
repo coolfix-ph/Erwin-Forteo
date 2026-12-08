@@ -894,7 +894,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; EDITS = []; EDT = null; ncKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; EDITS = []; EDT = null; ncKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 const rk = () => USER.role == 'customer' ? 'c' : 't';
@@ -988,7 +988,7 @@ function npop(L) {
 }
 function tabList() {
   const c = USER.role == 'customer', ad = USER.role == 'admin';
-  if (USER.role == 'company') return [['co', 'Dashboard'], ['rt', 'Presyo'], ['me', 'Account']];
+  if (USER.role == 'company') return [['co', 'Dashboard'], ['jo', 'Job orders'], ['tr', 'Report'], ['rt', 'Presyo'], ['me', 'Account']];
   return ad ? [['ov', 'Overview'], ['bk', 'Bookings'], ['vq', 'VRV/VRF'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
 }
 const ICON = { bk: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2 2 4-4"/>', vq: '<rect x="3" y="5" width="18" height="8" rx="2"/><path d="M7 17v3M12 17v3M17 17v3M7 9h10"/>', co: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', cp: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', pm: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01M15 9l-6 6M9.5 9.5h.01M14.5 14.5h.01"/>', cu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', cs: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6M12 16.5v.01"/>', rp: '<path d="M5 21V4h11l-1.5 4L16 12H5"/>', ov: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>', rq: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13l2 2 4-4"/>', tx: '<path d="M4 6h16M4 12h16M4 18h10"/>', tt: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/>', sv: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', pr: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/>', rg: '<path d="M4 4h12l4 4v12H4zM8 12h8M8 16h5"/>', wl: '<path d="M3 7h16v12H3zM3 7l12-4v4M15 13h2"/>' };
@@ -1005,7 +1005,7 @@ function show() {
   $('app').hidden = !mapTab; A.hidden = mapTab;
   if (mapTab) return TRACK ? trackView() : home();
   if (TAB == 'rg') { VIEW = "rg"; rateGuide() }
-  else if (USER.role == 'company') TAB == 'me' ? coAccount() : TAB == 'rt' ? coRates() : coDash();
+  else if (USER.role == 'company') TAB == 'me' ? coAccount() : TAB == 'rt' ? coRates() : TAB == 'jo' ? coJobs() : TAB == 'tr' ? coReport() : coDash();
   else if (ad) adminView();
   else if (TAB == 'chat') CUR ? chatView(1) : inbox();
   else if (TAB == 'me') profile();
@@ -3900,6 +3900,93 @@ function coRates() {
     save(out);
   };
   if ($('rtx')) $('rtx').onclick = () => { if (confirm('Ibalik sa presyo ng CoolFix ang lahat ng serbisyo?')) save({}) };
+}
+// ---------- Job orders at report ng bawat technician ng company (095_company_jobs.sql) ----------
+var JOF = { pre: 'month', from: '', to: '', tech: '', st: '' }, JOBS = null, JOBK = '', JOE = '';
+const JOST = { Bago: 'wt', Tinanggap: 'wt', 'Papunta na': 'wt', 'Dumating na': 'wt', Natapos: 'ok', Kinansela: 'no', Tinanggihan: 'no' };
+const joSvc = j => j.final_amt ?? j.amt ?? 0, joTot = j => joSvc(j) + (j.booking_fee || 0) - (j.discount || 0);
+const joAct = s => ['Bago', 'Tinanggap', 'Papunta na', 'Dumating na'].includes(s);
+const ymd = d => d.toLocaleDateString('en-CA');
+function joRange() {
+  const n = new Date(), d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  if (JOF.pre == 'week') { const s = new Date(d0); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return [s, new Date(d0.getTime() + 864e5)] }
+  if (JOF.pre == 'last') return [new Date(n.getFullYear(), n.getMonth() - 1, 1), new Date(n.getFullYear(), n.getMonth(), 1)];
+  if (JOF.pre == 'custom' && JOF.from && JOF.to) { const a = new Date(JOF.from + 'T00:00:00'), b = new Date(JOF.to + 'T00:00:00'); b.setDate(b.getDate() + 1); return [a, b] }
+  return [new Date(n.getFullYear(), n.getMonth(), 1), new Date(d0.getTime() + 864e5)];
+}
+async function loadJobs(force) {
+  const [a, b] = joRange(), k = a.toISOString() + b.toISOString(); if (!force && JOBK == k && JOBS) return;
+  if (b <= a) { JOBS = []; JOE = 'Mas maaga dapat ang "Mula" kaysa sa "Hanggang".'; JOBK = k; return }
+  const { data, error } = await sb.rpc('company_jobs', { p_from: a.toISOString(), p_to: b.toISOString() });
+  JOE = error ? 'Hindi ma-load: ' + error.message : ''; JOBS = data || []; JOBK = k;
+}
+const joBar = () => { const T = (CO.techs || []).filter(t => t.ok); return `<div class='chips' id='jop'>${[['week', 'Ngayong linggo'], ['month', 'Ngayong buwan'], ['last', 'Nakaraang buwan'], ['custom', 'Pumili ng petsa']].map(([k, l]) => `<button class='chip' data-jp='${k}' aria-pressed='${JOF.pre == k}'>${l}</button>`).join('')}</div>
+  ${JOF.pre == 'custom' ? `<div class='row2'><label>Mula<input type='date' id='jof' value='${esc(JOF.from)}'></label><label>Hanggang<input type='date' id='jot' value='${esc(JOF.to)}'></label></div>` : ''}
+  ${VIEW == 'jo' ? `<div class='row2'><label>Technician<select id='jotc'><option value=''>Lahat</option>${T.map(t => `<option value='${esc(t.id)}' ${JOF.tech == t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label><label>Status<select id='jost'><option value=''>Lahat</option>${['aktibo', 'Natapos', 'Kinansela', 'Tinanggihan'].map(s => `<option value='${s}' ${JOF.st == s ? 'selected' : ''}>${s == 'aktibo' ? 'Ginagawa pa' : s}</option>`).join('')}</select></label></div>` : ''}${JOE ? `<p class='err' role='alert'>${esc(JOE)}</p>` : ''}` };
+function bindJoBar(again) {
+  A.querySelectorAll('[data-jp]').forEach(b => b.onclick = async () => { JOF.pre = b.dataset.jp; if (JOF.pre == 'custom' && !JOF.from) { const [x, y] = joRange(); JOF.from = ymd(x); JOF.to = ymd(new Date(y - 864e5)) } await loadJobs(); again() });
+  const dt = async () => { JOF.from = $('jof').value; JOF.to = $('jot').value; if (JOF.from && JOF.to) { await loadJobs(); again() } };
+  if ($('jof')) { $('jof').onchange = dt; $('jot').onchange = dt }
+  if ($('jotc')) $('jotc').onchange = e => { JOF.tech = e.target.value; again() };
+  if ($('jost')) $('jost').onchange = e => { JOF.st = e.target.value; again() };
+}
+async function coJobs() {
+  VIEW = 'jo'; if (!JOBS) { A.innerHTML = `<div class='panel au wide'><p class='mute'>Naglo-load…</p></div>`; await loadJobs(); if (VIEW != 'jo') return }
+  const L = (JOBS || []).filter(j => (!JOF.tech || j.tech_id == JOF.tech) && (!JOF.st || (JOF.st == 'aktibo' ? joAct(j.status) : j.status == JOF.st)));
+  A.innerHTML = `<div class='panel au wide'><h2>Job orders</h2><p class='mute' style='margin:0 0 8px;font-size:14px'>Lahat ng booking ng mga technician mo, kasama ang detalye ng customer. I-download ang job order para i-print o ibigay sa technician.</p>${joBar()}
+  <p class='mute' style='font-size:13px'>${L.length} job order · ${fmt(L.filter(j => j.status == 'Natapos').reduce((n, j) => n + joTot(j), 0))} na natapos na singil</p>
+  ${L.map(j => `<div class='jb jo'><div class='rph'><b>${esc(j.code)}</b><span class='pill ${JOST[j.status] || ''}'>${esc(j.status)}</span></div>
+   <small class='mute'>${dstr(tms(j.created_at))}${j.sched_at ? ' · schedule ' + dabs(j.sched_at) : ''}${j.warranty ? ' · Warranty' : ''}</small>
+   <p style='margin:4px 0'>${esc(j.svc)}</p>
+   <div class='row'><span class='mute'>Technician</span><span>${esc(j.tech_name || '')}</span></div>
+   <div class='row'><span class='mute'>Customer</span><span>${esc(j.cust_name || '')}${j.cust_phone ? ` · <a href='tel:${esc(j.cust_phone)}'>${esc(j.cust_phone)}</a>` : ''}</span></div>
+   <div class='row'><span class='mute'>Address</span><span>${esc(j.address || '')}</span></div>
+   <div class='row'><span class='mute'>Total</span><b>${fmt(joTot(j))}</b></div>
+   <div class='cact'><button class='chip' data-jopdf='${esc(j.id)}'>Job order (PDF)</button></div></div>`).join('') || `<p class='mute'>Walang job order sa panahong ito.</p>`}<p class='err' id='joe' role='alert'></p></div>`;
+  bindJoBar(coJobs);
+  A.querySelectorAll('[data-jopdf]').forEach(b => b.onclick = async () => { b.disabled = true; const e = await joPdf(JOBS.find(j => String(j.id) == b.dataset.jopdf)); b.disabled = false; if (e) $('joe').textContent = e });
+}
+async function joPdf(j) {
+  if (!j) return 'Wala ang job order na ito.'; if (!await loadPDF()) return 'Hindi ma-load ang PDF maker. Subukan ulit.';
+  const c = CO.company, { jsPDF } = window.jspdf, d = new jsPDF({ unit: 'mm', format: 'a4' }), P = n => 'PHP ' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ink = [12, 35, 112], mute = [90, 107, 154], L = 15, R = 195, dt = x => x ? new Date(x).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '-';
+  const logo = c.logo ? await imgData(purl(c.logo)) : null; let x0 = L; if (logo) { try { d.addImage(logo, 'JPEG', L, 12, 18, 18); x0 = L + 22 } catch (e) { } }
+  d.setTextColor(...ink); d.setFont('helvetica', 'bold'); d.setFontSize(16); d.text(String(c.name || ''), x0, 20);
+  d.setFont('helvetica', 'normal'); d.setFontSize(9); d.setTextColor(...mute); d.text([c.addr, c.reg_no ? 'Reg. no. ' + c.reg_no : ''].filter(Boolean).join(' · ') || ' ', x0, 26);
+  d.setTextColor(...ink); d.setFont('helvetica', 'bold'); d.setFontSize(14); d.text('JOB ORDER', R, 19, { align: 'right' });
+  d.setFont('helvetica', 'normal'); d.setFontSize(9); d.setTextColor(...mute); d.text('JO No. ' + j.code, R, 25, { align: 'right' }); d.text('Status: ' + j.status, R, 30, { align: 'right' });
+  d.setDrawColor(211, 222, 242); d.setLineWidth(.4); d.line(L, 35, R, 35);
+  let y = 43; const kv = (a, b) => { const v = d.splitTextToSize(String(b || '-'), R - L - 40); d.setFontSize(10); d.setTextColor(...mute); d.text(a, L, y); d.setTextColor(...ink); d.text(v, L + 38, y); y += 6 * v.length };
+  const sec = t => { y += 2; d.setFont('helvetica', 'bold'); d.setFontSize(11); d.setTextColor(...ink); d.text(t, L, y); d.setFont('helvetica', 'normal'); y += 7 };
+  sec('Detalye'); kv('Petsa ng booking', dt(j.created_at)); kv('Schedule', j.sched_at ? dt(j.sched_at) : 'Ngayon / ASAP'); if (j.done_at) kv('Natapos', dt(j.done_at)); kv('Technician', j.tech_name);
+  sec('Customer'); kv('Pangalan', j.cust_name); kv('Cellphone', j.cust_phone); kv('Address', j.address); kv('Lugar', ({ bahay: 'Bahay', condo: 'Condo', subdivision: 'Subdivision', commercial: 'Commercial' })[j.site] || j.site); if (j.cust_note) kv('Note ng customer', j.cust_note);
+  sec('Serbisyo'); String(j.svc || '').split('; ').forEach(s => { const v = d.splitTextToSize('• ' + s, R - L); d.setFontSize(10); d.setTextColor(...ink); d.text(v, L, y); y += 5.5 * v.length });
+  y += 2; sec('Singil'); kv('Serbisyo', P(joSvc(j))); if (j.booking_fee) kv('Booking fee', P(j.booking_fee)); if (j.discount) kv('Discount', '-' + P(j.discount)); d.setFont('helvetica', 'bold'); kv('Kabuuan', P(joTot(j))); d.setFont('helvetica', 'normal');
+  y = Math.max(y + 20, 240); d.setDrawColor(...mute); [[L, 'Pirma ng customer'], [R - 70, 'Pirma ng technician']].forEach(([x, t]) => { d.line(x, y, x + 70, y); d.setFontSize(9); d.setTextColor(...mute); d.text(t, x, y + 5) });
+  d.setFontSize(8); d.text('Ginawa sa CoolFix · coollfix.com · ' + new Date().toLocaleString('en-PH'), L, 287);
+  d.save(`Job-Order-${j.code}.pdf`); return '';
+}
+function trRows() {
+  const T = (CO.techs || []).filter(t => t.ok), J = JOBS || [];
+  return T.map(t => { const M = J.filter(j => j.tech_id == t.id), D = M.filter(j => j.status == 'Natapos'), r = D.filter(j => j.rating);
+    return { t, all: M.length, done: D.length, act: M.filter(j => joAct(j.status)).length, cx: M.filter(j => ['Kinansela', 'Tinanggihan'].includes(j.status)).length,
+      gross: D.reduce((n, j) => n + joTot(j), 0), comm: D.reduce((n, j) => n + (j.commission || 0), 0), rating: r.length ? Math.round(r.reduce((n, j) => n + j.rating, 0) / r.length * 10) / 10 : null } });
+}
+async function coReport() {
+  VIEW = 'tr'; if (!JOBS) { A.innerHTML = `<div class='panel au wide'><p class='mute'>Naglo-load…</p></div>`; await loadJobs(); if (VIEW != 'tr') return }
+  const Rw = trRows(), S = k => Rw.reduce((n, x) => n + x[k], 0), [a, b] = joRange();
+  A.innerHTML = `<div class='panel au wide'><h2>Report ng bawat technician</h2><p class='mute' style='margin:0 0 8px;font-size:14px'>${dabs(a)} hanggang ${dabs(new Date(b - 864e5))}. Kasama lang ang mga booking mula nang kinumpirma mo ang technician.</p>${joBar()}
+  <div class='stats'><div><b>${S('all')}</b><small>Lahat ng booking</small></div><div><b>${S('done')}</b><small>Natapos</small></div><div><b>${S('cx')}</b><small>Kinansela o tinanggihan</small></div><div><b>${fmt(S('gross'))}</b><small>Natapos na singil</small></div></div>
+  ${Rw.length ? `<div class='tw'><table class='cotab'><thead><tr><th>Technician</th><th>Booking</th><th>Natapos</th><th>Ginagawa</th><th>Kinansela</th><th>Natapos na singil</th><th>Fee ng CoolFix</th><th>Rating</th></tr></thead><tbody>${Rw.map(x => `<tr><td><b>${esc(x.t.name)}</b></td><td>${x.all}</td><td>${x.done}</td><td>${x.act}</td><td>${x.cx}</td><td>${fmt(x.gross)}</td><td>${fmt(x.comm)}</td><td>${x.rating ? '★ ' + x.rating : '—'}</td></tr>`).join('')}<tr><td><b>Kabuuan</b></td><td><b>${S('all')}</b></td><td><b>${S('done')}</b></td><td><b>${S('act')}</b></td><td><b>${S('cx')}</b></td><td><b>${fmt(S('gross'))}</b></td><td><b>${fmt(S('comm'))}</b></td><td></td></tr></tbody></table></div>` : `<p class='mute'>Wala pang kumpirmadong technician.</p>`}
+  <button class='btn' id='trx' type='button'>I-download sa Excel</button></div>`;
+  bindJoBar(coReport);
+  $('trx').onclick = () => {
+    const d = x => x ? new Date(x) : '', Rw2 = trRows(), J = JOBS || [];
+    const blob = xlsx([['Report kada technician', ['Technician', 'Lahat ng booking', 'Natapos', 'Ginagawa', 'Kinansela/Tinanggihan', 'Natapos na singil (₱)', 'Fee ng CoolFix (₱)', 'Average rating'], Rw2.map(x => [x.t.name, x.all, x.done, x.act, x.cx, x.gross, x.comm, x.rating ?? ''])],
+      ['Job orders', ['JO No.', 'Petsa', 'Schedule', 'Natapos', 'Status', 'Technician', 'Customer', 'Cellphone', 'Address', 'Serbisyo', 'Bayad sa serbisyo (₱)', 'Booking fee (₱)', 'Discount (₱)', 'Total (₱)', 'Fee ng CoolFix (₱)', 'Rating'],
+        J.map(j => [j.code, d(j.created_at), d(j.sched_at), d(j.done_at), j.status, j.tech_name || '', j.cust_name || '', j.cust_phone || '', j.address || '', j.svc || '', joSvc(j), j.booking_fee || 0, j.discount || 0, joTot(j), j.commission ?? '', j.rating ?? ''])]]);
+    const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `${(CO.company.name || 'Company').replace(/[^\w-]+/g, '-')}-report-${ymd(a)}.xlsx`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 5000);
+  };
 }
 // ---------- Admin revisions (046_admin_revisions.sql) ----------
 // Metro Manila vs Probinsya na presyo, ban/pause/delete ng technician, cashbond, VRV/VRF quotation,
