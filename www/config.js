@@ -4,5 +4,6 @@ window.COOLFIX_CONFIG = {
   supabaseUrl: "https://kgjaxvggvowkczhnpgqh.supabase.co",
   supabaseAnonKey: "sb_publishable_XBGGd8qNw3t-40t3CyNxBA_DJ7SBBP-",
   googleLogin: false,     // gawing true kapag naka-on na ang Google provider sa Supabase
-  mapsKey: "AIzaSyBpacapMuWKvMXw2Q62VFsHd4UvDr5_-Mg"             // opsyonal: Google Maps JavaScript API key
+  mapsKey: "AIzaSyBpacapMuWKvMXw2Q62VFsHd4UvDr5_-Mg",             // opsyonal: Google Maps JavaScript API key
+  captchaKey: ""          // Cloudflare Turnstile SITE key (pampubliko). Walang laman = naka-off ang CAPTCHA.
 };

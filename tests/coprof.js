@@ -81,7 +81,7 @@ const seed = open => `;(()=>{const T=new Date().toISOString(),P=(id,role,name)=>
   ok(await p.inputValue("#f_ci") == "lamig" && await p.isVisible("#cob"), "company is already picked");
   await shot("cp-4-join-signup");
   await p.fill("#f_n", "Ben Cruz"); await p.fill("#f_p", "9183334444"); await p.fill("#f_e", "ben@test.com"); await p.fill("#f_w", "password123");
-  await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Quezon City"); await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (104) */
+  await p.click('[data-v="Aircon cleaning"]'); await p.fill("#f_a", "Quezon City"); await p.selectOption("#f_it", { index: 1 }); await p.fill("#f_ha", "12 Mabini St, Brgy Malinis, Quezon City"); await p.evaluate(() => { SUF.pin = { role, lat: 14.676, lng: 121.044 } }); /* pin sa mapa (105) */
   await p.click("[data-ct=nc2]"); await p.setInputFiles("#fd_vid", path.join(FX, "nc2.png")); await p.setInputFiles("#fd_nc2", path.join(FX, "nc2.png"));
   await p.click("#go"); await p.waitForTimeout(900);
   const ben = await p.evaluate(() => __DB.profiles.find(x => x.email == "ben@test.com"));

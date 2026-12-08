@@ -85,6 +85,14 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
   await p.click("#coon"); await p.waitForTimeout(500);
   ok((await p.textContent("#coon")).includes("Online ang company") && await p.evaluate(() => !__DB.companies[0].off), "company goes back Online");
 
+  // 6b) Delete button: tinatanggal sa company at may delete request sa admin
+  await p.evaluate(() => { window.prompt = () => "Umalis na at ayaw nang gumamit ng app" });
+  await p.click("[data-cod=ben]"); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => { const b = __DB.profiles.find(x => x.id == "ben"); return !b.company_ok && !b.company_id && __DB.reports.some(r => r.body.includes("DELETE REQUEST")) }), "company Delete removes the tech and sends a delete request to admin");
+  ok((await p.textContent("#auth")).includes("Naipadala sa CoolFix admin"), "company sees the request was sent");
+  await shot("cw-4b-delete");
+  await p.evaluate(() => Object.assign(__DB.profiles.find(x => x.id == "ben"), { company_id: 'lamig', company_name: 'Lamig Aircon Services', company_ok: true, company_since: new Date(Date.now() - 864e5).toISOString() }));
+
   // 7) Mapa ng customer: logo ng company ang pin ng online na technician nila
   await p.evaluate(() => { __DB.companies[0].logo = 'lamig/logo.png'; __DB.profiles.find(x => x.id == "ben").online = true });
   await login("maria");

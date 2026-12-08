@@ -1,4 +1,4 @@
-// Test ng 104: sa sign-up ng customer, technician at company, puwedeng hanapin at i-pin ang address sa mapa.
+// Test ng 105: sa sign-up ng customer, technician at company, puwedeng hanapin at i-pin ang address sa mapa.
 // Customer: opsyonal ang pin. Technician at company: kailangan ang pin. Naise-save ang pin sa profile (lat, lng).
 // Patakbuhin: node tests/signuppin.js   (SHOTS=folder para mag-save ng screenshots)
 // Walang internet ang test: pekeng tile ng mapa at pekeng Nominatim.

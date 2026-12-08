@@ -2,7 +2,7 @@
 <html lang="fil">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.gstatic.com https://*.google.com https://nominatim.openstreetmap.org; frame-src https://*.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://maps.googleapis.com https://maps.gstatic.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.gstatic.com https://*.google.com https://nominatim.openstreetmap.org; frame-src https://*.google.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="CoolFix: mag-book ng aircon, ref, washing machine, electrician, plumber, civil works, TV, computer, water heater at cellphone technician na malapit sa'yo.">
@@ -71,6 +71,7 @@ select,input{font:inherit;padding:9px;border-radius:8px;border:1px solid var(--l
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @keyframes pulse{0%{r:8;opacity:.6}100%{r:26;opacity:0}}
 [hidden]{display:none!important}
+.tsbox{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(9,18,51,.45);padding:16px}.tsin{background:var(--panel);color:var(--ink);border-radius:14px;padding:16px;max-width:360px;width:100%;text-align:center;display:grid;gap:12px;justify-items:center}
 header{flex-wrap:wrap}
 #auth{padding:0 14px}
 .au{max-width:440px;margin:14px auto}
@@ -381,10 +382,10 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 <section class="panel" id="panel" aria-live="polite"></section>
 </main>
 <script src="guard.js?v=20261208-https"></script>
-<script src="config.js?v=20261128-5"></script>
+<script src="config.js?v=20261208-captcha"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261208-pin"></script>
+<script src="app.js?v=20261208-pin2"></script>
 <script src="pwa.js?v=20261201-1"></script>
 </body>
 </html>

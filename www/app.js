@@ -762,9 +762,29 @@ function authErr(e) {
   if (/not confirmed/i.test(m)) return "Hindi pa na-confirm ang email mo. Tingnan ang inbox mo para sa confirmation link.";
   if (/already registered|already exists/i.test(m)) return "May account na gamit ang email na ito. Subukang mag-log in.";
   if (/rate limit|too many/i.test(m)) return "Masyadong maraming subok. Maghintay ng ilang minuto.";
+  if (/captcha/i.test(m)) return "Hindi natapos ang security check (CAPTCHA). Subukan ulit, at siguraduhing may internet.";
   if (/banned/i.test(m)) return "Naka-ban ang account mo. Para sa reactivation, mag-message sa Facebook page ng CoolFix.";
   return "May problema: " + m;
 }
+// CAPTCHA (Cloudflare Turnstile) laban sa bot at spam. Naka-off ito hangga't walang captchaKey sa config.js.
+// Kapag naka-on, kailangan ng bagong token sa bawat sign-up, log-in, reset at resend ng email.
+let TSP = null;
+function loadTS() { return TSP || (TSP = new Promise((ok, no) => { if (window.turnstile) return ok(); window.__ts = () => ok(); const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__ts'; s.async = true; s.onerror = () => { TSP = null; no(new Error('captcha')) }; document.head.appendChild(s) })) }
+async function captcha() {
+  if (!CFG.captchaKey) return undefined;
+  await loadTS();
+  return new Promise((ok, no) => {
+    const box = document.createElement('div'); box.className = 'tsbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Security check');
+    box.innerHTML = '<div class="tsin"><b>Sinisigurado lang na hindi ka robot…</b><div class="tsw"></div><button type="button" class="chip tsx">Kanselahin</button></div>';
+    document.body.appendChild(box);
+    let id = null; const done = (fn, v) => { try { if (id !== null) window.turnstile.remove(id) } catch (e) {} box.remove(); fn(v) };
+    box.querySelector('.tsx').onclick = () => done(no, new Error('captcha cancelled'));
+    id = window.turnstile.render(box.querySelector('.tsw'), { sitekey: CFG.captchaKey, language: 'auto', appearance: 'interaction-only',
+      callback: t => done(ok, t), 'error-callback': () => done(no, new Error('captcha failed')), 'expired-callback': () => done(no, new Error('captcha expired')) });
+  });
+}
+// Kinukuha ang captcha token at ibinabalik ang error na pang-Supabase kapag pumalya.
+async function withCaptcha(fn) { let t; try { t = await captcha() } catch (e) { return { data: {}, error: { message: 'captcha: ' + e.message } } } return fn(t) }
 async function doSignup() {
   const v = i => ($(i)?.value || "").trim(), n = v("f_n"), p = normPhone(v("f_p")), e = v("f_e").toLowerCase(), w = $("f_w").value, a = v("f_a");
   const bad = !n ? "Ilagay ang buong pangalan mo." : !/^09\d{9}$/.test(p) ? "Mali ang mobile number. 10 digit ito na nagsisimula sa 9, hal. 917 123 4567." : !/^\S+@\S+\.\S+$/.test(e) ? "Mali ang email address." : w.length < 8 ? "Masyadong maikli ang password. Gamitin ang hindi bababa sa 8 character." : role == "technician" && !sset.size ? "Pumili ng kahit isang serbisyo." : role == "technician" && UNDER && !COID ? "Piliin ang company mo, o piliin ang Wala sa listahan." : role == "technician" && UNDER && COID == "other" && v("f_cn").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "technician" && nameBad(n) ? "Ilagay ang buo at totoong pangalan mo (pangalan at apelyido), katulad ng nasa valid ID mo." : role == "technician" && !v("f_it") ? "Piliin ang uri ng valid ID mo." : role == "technician" && !FILES.vid ? "I-upload ang litrato ng valid ID mo." : role == "technician" && haBad(v("f_ha")) ? "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya." : role == "technician" && pinMissing() ? PIN_REQ : role == "technician" ? docErr() : role == "company" && v("f_co").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "company" && a.length < 3 ? "Ilagay ang address ng negosyo mo." : role == "company" && pinMissing() ? PIN_REQ : role == "customer" ? custSignupErr() : "";
@@ -785,7 +805,7 @@ async function doSignup() {
   }
   // Customer: hindi pwedeng gumawa ng bagong account ang naka-ban (parehong email o cellphone).
   if (role == "customer") { const { data: cb } = await sb.rpc("cust_signup_check", { p_email: e, p_phone: p }); if (cb == 'banned') { busy("go", false); err = ''; $("er").innerHTML = `Naka-ban ang customer account na gamit ang email o cellphone na ito, kaya hindi ka makakagawa ng bagong account. Para sa reactivation, ${contactH()}.`; return } }
-  const { data, error } = await sb.auth.signUp({ email: e, password: w, options: { emailRedirectTo: redirect(), data: { ...tid, role, name: n, phone: p, addr: a, ...(pin ? { pin_lat: pin.lat, pin_lng: pin.lng } : {}), terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}) } } });
+  const { data, error } = await withCaptcha(captchaToken => sb.auth.signUp({ email: e, password: w, options: { captchaToken, emailRedirectTo: redirect(), data: { ...tid, role, name: n, phone: p, addr: a, ...(pin ? { pin_lat: pin.lat, pin_lng: pin.lng } : {}), terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}) } } }));
   busy("go", false);
   if (error && role == "technician" && /COOLFIX_DUPID/.test(error.message || '')) { err = ''; $("er").innerHTML = `May technician account na gamit ang ID na ito. Kung sa iyo ito, mag-log in na lang, o ${contactH()}.`; return }
   if (error && role == "technician" && /COOLFIX_ADDR/.test(error.message || '')) { $("er").textContent = err = "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya."; return }
@@ -802,14 +822,14 @@ async function doLogin() {
   const e = $("f_e").value.trim().toLowerCase(), w = $("f_w").value;
   if (!e || !w) { $("er").textContent = err = "Ilagay ang email at password."; return }
   busy("go", true);
-  const { data, error } = await sb.auth.signInWithPassword({ email: e, password: w });
+  const { data, error } = await withCaptcha(captchaToken => sb.auth.signInWithPassword({ email: e, password: w, options: { captchaToken } }));
   busy("go", false);
   if (error) {
     $("er").textContent = err = authErr(error);
     // Hindi pa confirmed: pwedeng ipadala ulit ang confirmation email
     if (/not confirmed/i.test(error.message || '') && sb.auth.resend) {
       $("er").insertAdjacentHTML("beforeend", ` <button type="button" class="chip" id="rsnd">Ipadala ulit ang confirmation</button>`);
-      $("rsnd").onclick = async () => { const x = $("rsnd"); x.disabled = true; x.textContent = "Ipinapadala…"; const r = await sb.auth.resend({ type: "signup", email: e, options: { emailRedirectTo: location.origin + location.pathname } }); x.remove(); $("er").textContent = err = r.error ? authErr(r.error) : `Naipadala ulit sa ${e}. Tingnan ang inbox at ang Spam o Promotions folder.` };
+      $("rsnd").onclick = async () => { const x = $("rsnd"); x.disabled = true; x.textContent = "Ipinapadala…"; const r = await withCaptcha(captchaToken => sb.auth.resend({ type: "signup", email: e, options: { captchaToken, emailRedirectTo: location.origin + location.pathname } })); x.remove(); $("er").textContent = err = r.error ? authErr(r.error) : `Naipadala ulit sa ${e}. Tingnan ang inbox at ang Spam o Promotions folder.` };
     }
     return
   }
@@ -818,7 +838,7 @@ async function doLogin() {
 async function doForgot() {
   const e = $("f_e").value.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(e)) { $("er").textContent = "Ilagay muna ang email mo sa itaas."; return }
-  const { error } = await sb.auth.resetPasswordForEmail(e, { redirectTo: redirect() });
+  const { error } = await withCaptcha(captchaToken => sb.auth.resetPasswordForEmail(e, { captchaToken, redirectTo: redirect() }));
   if (error) { $("er").textContent = authErr(error); return }
   authView(`Nagpadala kami ng link sa <b>${esc(e)}</b> para makagawa ng bagong password.`);
 }
@@ -1909,7 +1929,7 @@ function acctBox() {
 // Sinusubukan muna ang kasalukuyang password, para hindi mapalitan ng iba kapag naiwang naka-login ang phone.
 async function acctCheck(pw) {
   const { data } = await sb.auth.getUser(), em = (data && data.user && data.user.email) || USER.email;
-  const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
+  const { error } = await withCaptcha(captchaToken => sb.auth.signInWithPassword({ email: em, password: pw, options: { captchaToken } }));
   return error ? 'Mali ang kasalukuyang password.' : '';
 }
 function bindAcct() {
@@ -2512,7 +2532,7 @@ function bindPw(u) {
   };
   $('pwl').onclick = async () => {
     const o = $('pwlo'); busy('pwl', true);
-    const { error } = await sb.auth.resetPasswordForEmail(u.email, { redirectTo: redirect() });
+    const { error } = await withCaptcha(captchaToken => sb.auth.resetPasswordForEmail(u.email, { captchaToken, redirectTo: redirect() }));
     busy('pwl', false);
     o.innerHTML = error ? `<p class='err'>Hindi naipadala: ${esc(authErr(error))}</p>` : `<p class='note wty'>Naipadala na ang reset link sa <b>${esc(u.email)}</b>. Sabihan siyang tingnan ang inbox at ang Spam folder.</p>`;
   };
@@ -2829,7 +2849,7 @@ async function addressPicker(start, done, q0) {
 
 // ---------- Sign-up: i-pin ang address sa mapa (customer, technician, company) ----------
 // Pareho ang picker ng sa booking at Account: hanapin ang lugar, tapos igalaw ang mapa para itapat ang pin.
-// Ipinapadala ang pin (pin_lat, pin_lng) kasama ng sign-up; ang 104_signup_address_pin.sql ang nagse-save sa profile.
+// Ipinapadala ang pin (pin_lat, pin_lng) kasama ng sign-up; ang 105_signup_address_pin.sql ang nagse-save sa profile.
 const PIN_REQ = "I-pin ang address mo sa mapa para eksakto ang lokasyon mo. Pindutin ang “Hanapin at i-pin sa mapa”.";
 const canPin = () => GM || LF;
 const supPin = () => SUF.pin && SUF.pin.role == role ? SUF.pin : null;
@@ -3799,7 +3819,7 @@ function coDash() {
   ${cmBox()}
   ${remitBox()}${WREQ && WAL && WAL.balance < WMIN ? `<p class='note'>Kulang ang wallet ng company (${fmt(WAL.balance)}). Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job ang mga technician mo. Mag-top up sa <b>Wallet</b>.</p>` : ''}${P.length ? `<h3 style='margin:16px 0 4px'>Gustong sumali (${P.length})</h3><p class='mute' style='margin:0 0 4px;font-size:13px'>Kumpirmahin lang kung technician mo talaga sila.</p>${P.map(t => `<div class='jb'><b>${esc(t.name)}</b><small class='mute' style='display:block'>${esc((t.services || []).join(', '))} · nag-sign up ${dstr(tms(t.created_at))}</small><div class='cact'><button class='chip' data-coa='${esc(t.id)}' data-ok='1'>Kumpirmahin</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0'>Hindi ko technician</button></div></div>`).join('')}` : ''}
   <h3 style='margin:18px 0 4px'>Mga technician mo</h3>
-  ${T.length ? `<div class='tw'><table class='cotab'><thead><tr><th>Pangalan</th><th>Cellphone</th><th>Status</th><th>Dokumento</th><th>Natapos</th><th>Ginagawa</th><th>Rating</th><th>Kabuuang singil</th><th></th></tr></thead><tbody>${T.map(t => `<tr><td><b>${esc(t.name)}</b><br><small class='mute'>${t.cert_type == 'nc2' ? 'NC II' : t.cert_type == 'dti_bir' ? 'DTI + BIR' : ''}${t.since ? ' · kasama mula ' + dstr(tms(t.since)) : ''}</small></td><td>${esc(t.phone || '')}</td><td>${t.online ? `<span class='pill ok'>Online</span>` : `<span class='pill'>Offline</span>`}</td><td>${dpill(t.doc_status)}</td><td>${t.done}</td><td>${t.active}</td><td>${t.rating ? '★ ' + t.rating : '—'}</td><td>${fmt(t.gross)}</td><td><span class='cact' style='flex-wrap:nowrap'><button class='chip' data-coc='${esc(t.id)}'>Chat</button><button class='chip' data-cor='${esc(t.id)}'>Reviews</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0' data-rm='1'>Alisin</button></span></td></tr>`).join('')}</tbody></table></div><div id='corv'></div>` : `<p class='mute'>Wala pang kumpirmadong technician.</p>`}
+  ${T.length ? `<div class='tw'><table class='cotab'><thead><tr><th>Pangalan</th><th>Cellphone</th><th>Status</th><th>Dokumento</th><th>Natapos</th><th>Ginagawa</th><th>Rating</th><th>Kabuuang singil</th><th></th></tr></thead><tbody>${T.map(t => `<tr><td><b>${esc(t.name)}</b><br><small class='mute'>${t.cert_type == 'nc2' ? 'NC II' : t.cert_type == 'dti_bir' ? 'DTI + BIR' : ''}${t.since ? ' · kasama mula ' + dstr(tms(t.since)) : ''}</small></td><td>${esc(t.phone || '')}</td><td>${t.online ? `<span class='pill ok'>Online</span>` : `<span class='pill'>Offline</span>`}</td><td>${dpill(t.doc_status)}</td><td>${t.done}</td><td>${t.active}</td><td>${t.rating ? '★ ' + t.rating : '—'}</td><td>${fmt(t.gross)}</td><td><span class='cact' style='flex-wrap:nowrap'><button class='chip' data-coc='${esc(t.id)}'>Chat</button><button class='chip' data-cor='${esc(t.id)}'>Reviews</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0' data-rm='1'>Alisin</button><button class='chip dgr' data-cod='${esc(t.id)}'>Delete</button></span></td></tr>`).join('')}</tbody></table></div><div id='corv'></div>` : `<p class='mute'>Wala pang kumpirmadong technician.</p>`}
   <div class='rph' style='margin-top:18px'><h3 style='margin:0'>Mga natapos na trabaho</h3>${T.length > 1 ? `<select id='cof' style='width:auto'><option value=''>Lahat ng technician</option>${T.map(t => `<option value='${esc(t.id)}' ${COF == t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : ''}</div>
   ${J.length ? `<p class='mute' style='margin:4px 0;font-size:13px'>${J.length} trabaho · ${fmt(gsum)} na singil sa serbisyo</p><div class='tw'><table class='cotab'><thead><tr><th>Petsa</th><th>Booking</th><th>Serbisyo</th><th>Technician</th><th>Customer</th><th>Total</th><th>Rating</th><th>Warranty</th><th>Report</th></tr></thead><tbody>${J.map(j => `<tr><td>${dstr(tms(j.done_at))}</td><td>${esc(j.code)}</td><td>${j.warranty ? `<span class='pill wt'>Warranty</span> ` : ''}${esc(j.svc)}</td><td>${esc(tn(j.tech_id) || j.tech_name)}</td><td>${esc(j.cust || '')}</td><td>${fmt(j.total)}</td><td>${j.rating ? '★ ' + j.rating : '—'}</td><td>${j.warranty_until ? (new Date(j.warranty_until) > new Date() ? 'Hanggang ' + dabs(j.warranty_until) : 'Tapos na') : '—'}</td><td>${SRS[j.id] ? `<button class='chip' data-srv='${j.id}'>Tingnan</button>` : `<span class='mute'>Wala pa</span>`}</td></tr>`).join('')}</tbody></table></div>` : `<p class='mute'>Lalabas dito ang mga trabahong natapos ng mga technician mo, mula nang kinumpirma mo sila.</p>`}
   <p class='err' id='coe' role='alert'></p></div>`;
@@ -3812,6 +3832,14 @@ function coDash() {
     if (error) { $('coon').classList.remove('wait'); $('coe').textContent = 'Hindi na-save: ' + error.message; return }
     await loadCo(); coDash(); cmLoad();
   };
+  // Delete: tinatanggal sa company at nagpapadala ng delete request sa admin (104_company_del_tech.sql). Ang admin ang nagbubura.
+  A.querySelectorAll('[data-cod]').forEach(b => b.onclick = async () => {
+    const t = T.find(x => x.id == b.dataset.cod), why = prompt(`Burahin ang account ni ${t.name}?\n\nMatatanggal agad siya sa company mo at ma-o-offline. Ang CoolFix admin ang magbubura ng account niya pagkatapos suriin.\n\nIlagay ang dahilan:`);
+    if (why == null) return; if (why.trim().length < 10) { $('coe').textContent = 'Ilagay ang dahilan (hindi bababa sa 10 letra).'; return }
+    b.disabled = true; const { data, error } = await sb.rpc('company_del_tech', { t: t.id, why: why.trim() });
+    if (error) { b.disabled = false; $('coe').textContent = 'Hindi naipadala: ' + error.message; return }
+    await loadCo(); tabsBar(); coDash(); [...A.querySelectorAll('h3')].find(h => h.textContent == 'Mga technician mo').insertAdjacentHTML('beforebegin', `<p class='note wty' role='status'>Natanggal na si <b>${esc(t.name)}</b> sa company mo. Naipadala sa CoolFix admin ang delete request${data ? ' (' + esc(data) + ')' : ''}.</p>`);
+  });
   A.querySelectorAll('[data-coa]').forEach(b => b.onclick = async () => {
     b.disabled = true; const { error } = await sb.rpc('company_answer', { t: b.dataset.coa, ok: b.dataset.ok == '1' });
     if (error) { b.disabled = false; $('coe').textContent = 'Hindi na-save: ' + error.message; return }

@@ -1,4 +1,4 @@
--- CoolFix 104: pin ng address sa mapa mula sa sign-up (customer, technician, company).
+-- CoolFix 105: pin ng address sa mapa mula sa sign-up (customer, technician, company).
 -- Sa sign-up, hinahanap ng user ang address nila sa mapa at itinatapat ang pin. Ipinapadala ng app ang pin
 -- bilang pin_lat at pin_lng sa metadata ng sign-up. Ang trigger na ito ang nagse-save nito:
 --  * lahat: profiles.lat, profiles.lng (customer: pin ng bahay; technician: pin kapag naka-off ang GPS, katulad ng 067)
