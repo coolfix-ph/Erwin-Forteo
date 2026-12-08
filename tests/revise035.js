@@ -40,7 +40,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 1) Wallet: ₱500 na minimum
   await login("pedro");
-  ok(await p.isDisabled("#ol") && (await p.textContent("#ol")).includes("₱500"), "technician with ₱300 cannot go online (minimum ₱500)");
+  ok((await p.getAttribute("#ol", "aria-disabled")) == "true" && (await p.textContent("#ol")).includes("₱500"), "technician with ₱300 cannot go online (minimum ₱500)");
   ok((await p.textContent(".wmini")).includes("Minimum ₱500"), "dashboard wallet says minimum ₱500");
   await p.click(".wmini"); await p.waitForTimeout(200);
   const wv = await p.textContent("#auth");

@@ -32,7 +32,9 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(!(await p.locator("[data-ct=dti_bir]").count()) && await p.locator("[data-ct=training]").count() == 1, "sign-up offers NC II or training certificate, no DTI + BIR");
   await p.setInputFiles("#fd_nc2", path.join(__dirname, "fixtures/nc2.png")); await p.click("#go"); await p.waitForTimeout(600);
   ok(await p.evaluate(() => __DB.profiles[0].doc_status == "sinusuri" && Object.keys(__FILES).length == 2), "valid ID and NC II uploaded and waiting for review");
-  ok(await p.isDisabled("#ol"), "technician cannot go online before approval");
+  ok((await p.getAttribute("#ol", "aria-disabled")) == "true", "technician cannot go online before approval");
+  await p.click("#ol", { force: true }); await p.waitForTimeout(200);
+  ok((await p.textContent("#olm")).includes("Hinihintay pa ang pag-apruba ng admin") && (await p.textContent("#ol")).includes("Offline ka"), "tapping the locked Online button says why, right under the button");
   await p.evaluate(() => { const r = __DB.profiles[0]; r.doc_status = "aprubado" }); await p.click("#lo"); await p.fill("#f_e", "rodel@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(400);
   await p.click("#ol"); await p.waitForTimeout(400); ok((await p.textContent("#ol")).includes("Online ka"), "technician can go online");
   await p.click("#lo"); await p.waitForTimeout(300);
