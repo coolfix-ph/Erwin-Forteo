@@ -3008,7 +3008,7 @@ async function receipt(b) {
   const logo = await imgData('img/logo.png'); if (logo) d.addImage(logo, 'PNG', L, 10, 14, 14);
   d.setTextColor(...ink); d.setFont('helvetica', 'bold'); d.setFontSize(15); d.text('CoolFix', L + 17, 17);
   d.setFont('helvetica', 'normal'); d.setFontSize(7.5); d.setTextColor(...mute); d.text(ADDR, L + 17, 21.5); d.text('coollfix.com', L + 17, 25.5);
-  d.setTextColor(...ink); d.setFont('helvetica', 'bold'); d.setFontSize(12); d.text(b.want_receipt ? 'SERVICE RECEIPT' : 'RESIBO NG SERBISYO', R, 16, { align: 'right' });
+  d.setTextColor(...ink); d.setFont('helvetica', 'bold'); d.setFontSize(12); d.text('ACKNOWLEDGEMENT RECEIPT', R, 16, { align: 'right' });
   d.setFont('helvetica', 'normal'); d.setFontSize(8); d.setTextColor(...mute); d.text('Booking ' + (b.code || b.id), R, 21, { align: 'right' }); d.text(done.toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }), R, 25, { align: 'right' });
   d.setDrawColor(211, 222, 242); d.setLineWidth(.4); d.line(L, 30, R, 30);
   let y = 37; d.setFontSize(9);
