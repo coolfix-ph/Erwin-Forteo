@@ -12,7 +12,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const errs = []; p.on("pageerror", e => errs.push(e.message));
   await ctx.addInitScript(() => localStorage.setItem("cf_pwa_x", Date.now())); // banner ng app: tinest sa pwa.js
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8") }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   await p.goto(url); await p.waitForTimeout(300);
   ok((await p.textContent("#auth")).includes("Terms"), "first open shows Terms and Privacy");
   await p.click("#agree"); await p.waitForTimeout(200);

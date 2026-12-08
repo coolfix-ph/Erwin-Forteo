@@ -772,7 +772,8 @@ let TSP = null;
 function loadTS() { return TSP || (TSP = new Promise((ok, no) => { if (window.turnstile) return ok(); window.__ts = () => ok(); const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__ts'; s.async = true; s.onerror = () => { TSP = null; no(new Error('captcha')) }; document.head.appendChild(s) })) }
 async function captcha() {
   if (!CFG.captchaKey) return undefined;
-  await loadTS();
+  // Kapag hindi ma-load ang Turnstile, tuloy pa rin (walang token). Ang Supabase pa rin ang magpapasya kung tatanggapin.
+  try { await loadTS() } catch (e) { return undefined }
   return new Promise((ok, no) => {
     const box = document.createElement('div'); box.className = 'tsbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Security check');
     box.innerHTML = '<div class="tsin"><b>Sinisigurado lang na hindi ka robot…</b><div class="tsw"></div><button type="button" class="chip tsx">Kanselahin</button></div>';
@@ -780,7 +781,7 @@ async function captcha() {
     let id = null; const done = (fn, v) => { try { if (id !== null) window.turnstile.remove(id) } catch (e) {} box.remove(); fn(v) };
     box.querySelector('.tsx').onclick = () => done(no, new Error('captcha cancelled'));
     id = window.turnstile.render(box.querySelector('.tsw'), { sitekey: CFG.captchaKey, language: 'auto', appearance: 'interaction-only',
-      callback: t => done(ok, t), 'error-callback': () => done(no, new Error('captcha failed')), 'expired-callback': () => done(no, new Error('captcha expired')) });
+      callback: t => done(ok, t), 'error-callback': () => done(ok, undefined), 'expired-callback': () => done(no, new Error('captcha expired')) });
   });
 }
 // Kinukuha ang captcha token at ibinabalik ang error na pang-Supabase kapag pumalya.

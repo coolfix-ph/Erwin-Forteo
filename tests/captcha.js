@@ -6,7 +6,7 @@ const WWW = path.join(__dirname, "..", "www");
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(d) }) });
 const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -", m) };
-const FAKE_TS = `window.__tsn=0;window.turnstile={render(el,o){const n=++window.__tsn;el.textContent='widget';if(!window.__tsHold)setTimeout(()=>o.callback('tok-'+n),60);return 'w'+n},remove(){}};window.__ts&&window.__ts();`;
+const FAKE_TS = `window.__tsn=0;window.turnstile={render(el,o){const n=++window.__tsn;el.textContent='widget';if(window.__tsErr)setTimeout(()=>o['error-callback']('110100'),60);else if(!window.__tsHold)setTimeout(()=>o.callback('tok-'+n),60);return 'w'+n},remove(){}};window.__ts&&window.__ts();`;
 async function run(b, url, key) {
   const ctx = await b.newContext({ serviceWorkers: "block" }); const p = await ctx.newPage();
   const errs = []; p.on("pageerror", e => errs.push(e.message));
@@ -56,6 +56,13 @@ async function run(b, url, key) {
   ok((await p.evaluate(() => __calls.length)) == 0, "cancelled CAPTCHA: no log-in request is sent");
   ok((await p.textContent("#er")).includes("security check"), "cancelled CAPTCHA: shows a clear message");
   const fg = await p.$("#fp"); ok(!!fg, "forgot password button exists"); { await p.evaluate(() => { window.__tsHold = false; __calls.length = 0 }); await fg.click(); await p.waitForTimeout(800); c = await p.evaluate(() => __calls); const r = c.find(x => x[0] == "resetPasswordForEmail"); ok(r && r[1][1].captchaToken == "tok-4", "CAPTCHA on: forgot password sends a token") }
+  // 4) Pumalya ang Turnstile widget (hal. maling key): tuloy pa rin ang log-in nang walang token, Supabase ang magpapasya
+  await p.evaluate(() => { window.__tsErr = true; __calls.length = 0 });
+  if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) }
+  if (!(await p.isVisible("#go"))) { await p.goto(url); await p.waitForTimeout(300); await p.evaluate(() => { window.__tsErr = true; window.__calls = []; const o = sb.auth.signInWithPassword.bind(sb.auth); sb.auth.signInWithPassword = (...a) => { __calls.push(["signInWithPassword", JSON.parse(JSON.stringify(a))]); return o(...a) } }); if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) } }
+  await p.fill("#f_e", "nobody@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800);
+  c = await p.evaluate(() => __calls);
+  ok(c[0] && c[0][0] == "signInWithPassword" && !c[0][1][0].options.captchaToken, "widget error: log-in still goes through, without a token");
   ok(!errs.length, "CAPTCHA on: no page errors " + errs.join(" | "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });
