@@ -52,8 +52,11 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await shot("as-3-tech-filter", false);
   await p.click("[data-tf=online]"); await p.waitForTimeout(150);
   r = await rows(); ok(r.length == 1 && r[0].includes("Jun"), "filter: online");
-  await p.fill("#tcq", "walangganito"); await p.waitForTimeout(150);
-  ok((await p.textContent(".tw")).includes("Walang technician na tugma"), "shows no-match message");
+  await p.fill("#tcq", ""); await p.click("[data-tf=suriin]"); await p.waitForTimeout(150); await p.click("[data-tf=paused]"); await p.waitForTimeout(150);
+  ok((await p.textContent(".panel")).includes("Hindi nawala ang mga account"), "empty filter explains accounts are not gone");
+  await shot("as-5-tech-empty", false);
+  await p.click(".note [data-tall]"); await p.waitForTimeout(150);
+  ok((await rows()).filter(t => !/·/.test(t) || /@/.test(t)).length >= 3 && await p.evaluate(() => TCF.f == "lahat" && !TCF.q), "Ipakita lahat resets filters");
   await p.fill("#tcq", ""); await p.click("[data-tf=lahat]"); await p.waitForTimeout(150);
   await p.click("[data-t=cu]"); await p.waitForTimeout(250);
   ok((await rows()).length == 2, "lists all customers");
@@ -63,6 +66,11 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await shot("as-4-cust-phone", false);
   await p.fill("#cuq", "garcia caloocan"); await p.waitForTimeout(150);
   r = await rows(); ok(r.length == 1 && r[0].includes("Lito"), "multi-word search (name + address)");
+  await p.fill("#cuq", "walangganito"); await p.waitForTimeout(150);
+  ok((await p.textContent(".panel")).includes("Hindi nawala ang mga account"), "customer empty state explains");
+  await shot("as-6-cust-empty", false);
+  await p.click(".note [data-call]"); await p.waitForTimeout(150);
+  ok((await p.inputValue("#cuq")) == "" && (await rows()).length == 2, "customer Ipakita lahat clears search");
   ok(!errs.length, "no page errors " + errs.join("; "));
   await b.close(); srv.close(); console.log("PASS");
 })().catch(e => { console.error(e); process.exit(1) });
