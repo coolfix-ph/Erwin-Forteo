@@ -702,7 +702,7 @@ function refresh(kind) {
 
 // ---------- Auth ----------
 function authView(notice) {
-  VIEW = "auth"; A.hidden = false; $("app").hidden = true; $("lo").hidden = true; $("tabs").hidden = true; $("who").textContent = ""; if ($("bell")) $("bell").hidden = true; closeTM(); const ts = $("toast"); if (ts) ts.remove();
+  VIEW = "auth"; A.hidden = false; $("app").hidden = true; $("lo").hidden = true; $("tabs").hidden = true; $("who").textContent = ""; if ($("bell")) $("bell").hidden = true; npop([]); closeTM(); const ts = $("toast"); if (ts) ts.remove();
   if (role == "company" && !CO_OPEN) role = "customer"; // #1: Soon to open ang Company sign-up
   const su = mode == "signup", tc = role == "technician", co = role == "company", cu = su && !tc && !co;
   if (su && tc && !COLD) { COLD = true; sb.rpc("company_list").then(({ data }) => { COS = data || []; coOpts() }) }
@@ -915,8 +915,9 @@ const nUnread = () => { const r = nRead(); return notifs().filter(n => n.ts > r)
 const BELL = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 function bell() {
   const b = $("bell"); if (!b) return;
-  if (!USER || USER.role == 'admin') { b.hidden = true; return }
-  const n = nUnread(); b.hidden = false; b.innerHTML = BELL + (n ? `<i>${n > 9 ? '9+' : n}</i>` : '');
+  if (!USER || USER.role == 'admin') { b.hidden = true; npop([]); return }
+  const r = nRead(), U = notifs().filter(x => x.ts > r), n = U.length; b.hidden = false; b.innerHTML = BELL + (n ? `<i>${n > 9 ? '9+' : n}</i>` : '');
+  b.classList.toggle('ring', n > 0); npop(U); // gumagalaw ang bell at nakalabas ang pop-up hangga't may hindi pa nababasa
   b.setAttribute('aria-label', n ? `Notification, ${n} bago` : 'Notification'); b.onclick = notifPanel;
 }
 function openNotif(n) {
@@ -961,10 +962,21 @@ function liveNote(b, was, wq) {
 }
 function toast(n) {
   const old = $("toast"); if (old) old.remove();
-  const d = document.createElement("button"); d.id = "toast"; d.className = "toast"; d.setAttribute("role", "status");
-  d.innerHTML = `<span class="nic">${BELL}</span><span class="nt"><b>${esc(n.t)}</b><small>${esc(n.s)}</small></span>`;
-  d.onclick = () => { d.remove(); localStorage.setItem(NKEY(), Date.now()); bell(); openNotif(n) };
-  document.body.appendChild(d); setTimeout(() => d.remove(), 8000);
+  const d = document.createElement("div"); d.id = "toast"; d.className = "toast"; d.setAttribute("role", "alert");
+  d.innerHTML = `<button class="tgo" type="button"><span class="nic">${BELL}</span><span class="nt"><b>${esc(n.t)}</b><small>${esc(n.s)}</small></span></button><button class="tx" type="button" aria-label="Isara">×</button>`;
+  d.querySelector(".tgo").onclick = () => { d.remove(); if (USER) { localStorage.setItem(NKEY(), Date.now()); bell() } openNotif(n) };
+  d.querySelector(".tx").onclick = () => d.remove();
+  document.body.appendChild(d); setTimeout(() => d.remove(), 10000);
+}
+// Pop-up sa itaas ng dashboard (customer at technician): nananatili hangga't may hindi pa nababasang notification.
+// Nasa loob ng page (hindi nakapatong), kaya hindi nito natatakpan ang mga button.
+function npop(L) {
+  let d = $("npop"); const t = $("tabs");
+  if (!USER || USER.role == 'admin' || !L.length || !t || t.hidden) { if (d) d.remove(); return }
+  if (!d) { d = document.createElement("button"); d.id = "npop"; d.type = "button"; d.className = "npop"; t.after(d) }
+  const h = `<span class="nic">${BELL}</span><span class="nt"><b>${L.length == 1 ? 'May bagong notification ka' : `May ${L.length} bagong notification ka`}</b><small>${esc(L[0].t)}</small></span><span class="ngo">Tingnan</span>`;
+  if (d.dataset.h != h) { d.dataset.h = h; d.innerHTML = h; d.classList.remove("pop"); void d.offsetWidth; d.classList.add("pop") }
+  d.onclick = () => L.length == 1 ? (localStorage.setItem(NKEY(), Date.now()), bell(), openNotif(L[0])) : notifPanel();
 }
 function tabList() {
   const c = USER.role == 'customer', ad = USER.role == 'admin';
