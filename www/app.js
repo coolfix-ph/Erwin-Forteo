@@ -2022,11 +2022,12 @@ function walletView() {
   };
 }
 
-// Share the technician's live location while Online or on the way to a customer.
-// On the way: every 15 s. Online and waiting: whenever they move 100 m or more (at most every 30 s).
+// Share the technician's live location while Online or while a job is in progress (tinanggap, papunta, nasa customer),
+// para makita ng customer at ng company nila. On the way: every 15 s. Otherwise: whenever they move 100 m or more (at most every 30 s).
+const WORKING = ['Tinanggap', 'Papunta na', 'Dumating na'];
 let lastPos = null;
 function syncWatch() {
-  const on = USER && USER.role == 'technician' && (USER.online || myJobs().some(x => x.st == 'Papunta na'));
+  const on = USER && USER.role == 'technician' && (USER.online || myJobs().some(x => WORKING.includes(x.st)));
   if (on && watchId == null && navigator.geolocation) watchId = navigator.geolocation.watchPosition(sendLoc, () => { }, { enableHighAccuracy: true, maximumAge: 10000 });
   else if (!on) stopWatch();
 }
@@ -3767,7 +3768,7 @@ function coDash() {
 // Iisang Leaflet map lang; inililipat sa bawat render ng dashboard at nire-refresh kada 30 s habang nakabukas.
 const CM = { el: null, map: null, lay: [], d: null, at: 0, t: null, fit: false };
 const cmBox = () => window.L ? `<div class='rph' style='margin-top:18px'><h3 style='margin:0'>Mapa</h3><span class='mute' id='cmn' style='font-size:13px'></span></div>
-  <p class='mute cmlg' style='margin:2px 0 6px;font-size:13px'><img src='img/tech-pin.png' alt='' width='14' height='17'>Technician na Online · <i class='cmoff'></i>Offline (huling lokasyon) · <i class='cmcu'></i>Customer ng aktibong booking · <i class='cmnr'></i>Customer na malapit (tinatayang lugar lang)</p>
+  <p class='mute cmlg' style='margin:2px 0 6px;font-size:13px'><i class='cmon'></i>Technician na Online o may job (litrato nila) · <i class='cmoff'></i>Offline (huling lokasyon) · <i class='cmcu'></i>Customer ng aktibong booking · <i class='cmnr'></i>Customer na malapit (tinatayang lugar lang)</p>
   <div id='cmslot'></div><div id='cmtrip'></div>` : '';
 async function cmLoad() { const { data, error } = await sb.rpc('company_map'); if (error || !data) return; CM.d = data; CM.at = Date.now(); cmDraw() }
 function cmMount() {
@@ -3784,7 +3785,11 @@ function cmDraw() {
   CM.lay.forEach(x => x.remove()); CM.lay = [];
   const add = x => { CM.lay.push(x.addTo(m)); return x }, pts = [], tk = {}, dot = c => L.divIcon({ className: c, iconSize: [18, 18] });
   d.near.forEach(p => add(L.circleMarker([p.lat, p.lng], { radius: Math.min(14, 5 + p.n), color: '#8DBBFF', weight: 1, fillOpacity: .3 })).bindTooltip(esc(ncLbl(p))));
-  d.techs.forEach(t => { if (t.lat == null) return; tk[t.id] = t; pts.push([t.lat, t.lng]); add(L.marker([t.lat, t.lng], { icon: t.online ? ltech(false) : dot('cmoff'), title: t.name, zIndexOffset: 500 })).bindTooltip(`${esc(t.name)} · ${t.online ? 'Online' : 'Offline'}`) });
+  // Pin ng technician: profile picture niya (o initials), berde ang gilid kapag Online o may ginagawang job.
+  const busy = id => d.trips.some(b => b.tech_id == id && b.status != 'Bago'), mago = x => { const m = x ? Math.max(0, Math.round((Date.now() - tms(x)) / 6e4)) : null; return m == null ? '' : m < 1 ? 'ngayon lang' : m < 60 ? m + ' min ang nakalipas' : m < 1440 ? Math.round(m / 60) + ' oras ang nakalipas' : Math.round(m / 1440) + ' araw ang nakalipas' };
+  d.techs.forEach(t => { if (t.lat == null) return; tk[t.id] = t; pts.push([t.lat, t.lng]); const on = t.online || busy(t.id);
+    add(L.marker([t.lat, t.lng], { icon: L.divIcon({ className: 'cmav' + (on ? '' : ' off'), html: t.avatar ? `<img src="${esc(purl(t.avatar))}" alt="">` : `<b>${esc(ini(t.name))}</b>`, iconSize: [40, 40], iconAnchor: [20, 20] }), title: t.name, zIndexOffset: 500 }))
+      .bindTooltip(`<b>${esc(t.name)}</b> · ${t.online ? 'Online' : 'Offline'}${busy(t.id) ? ' · may ginagawang job' : ''}${t.loc_at ? '<br>Lokasyon: ' + mago(t.loc_at) : ''}`) });
   d.trips.forEach(b => {
     if (b.lat == null) return; const t = tk[b.tech_id]; pts.push([b.lat, b.lng]);
     add(L.marker([b.lat, b.lng], { icon: dot('cmcu'), title: b.cust_name })).bindTooltip(`${esc(b.code)} · ${esc(b.cust_name)}<br>${esc(b.status)}${t ? ' · ' + esc(t.name) : ''}`);

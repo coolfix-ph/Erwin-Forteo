@@ -37,6 +37,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
   ok(await p.locator("#tabs .tab svg").count() == await p.locator("#tabs .tab").count(), "every sidebar tab has an icon");
   ok(await p.isVisible(".comap .leaflet-container, .comap.leaflet-container"), "map is shown on the dashboard");
   ok(await p.locator(".comap .leaflet-marker-icon").count() == 3, "map shows 2 company techs + 1 customer (not the solo tech's)");
+  ok(await p.locator(".comap .cmav").count() == 2, "company techs are shown with their photo or initials");
   ok(await p.locator(".comap path.leaflet-interactive").count() == 2, "route line for the tech on the way + nearby customer circle (far one hidden)");
   const tx = await p.textContent("#auth");
   ok(tx.includes("1 online · 1 aktibong booking · 2 customer na malapit"), "map summary counts");
