@@ -4153,7 +4153,7 @@ const enOpen = s => ['Bago', 'Tinanggap', 'Papunta na'].includes(s);
 const enWhen = x => new Date(x).toLocaleString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const enMap = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a || '');
 const enTech = id => ((CO && CO.techs) || []).find(t => t.id == id) || {};
-async function loadEn() { if (!USER || !(USER.role == 'company' || (USER.role == 'technician' && USER.company_id))) { ENS = []; return } const { data, error } = await sb.from('endorsements').select('*').order('created_at', { ascending: false }).limit(200); if (!error) ENS = data || [] }
+async function loadEn() { if (!USER || !(USER.role == 'company' || (USER.role == 'technician' && USER.company_id))) { ENS = []; return } const { data, error } = await sb.from('endorsements').select('*').order('created_at', { ascending: false }).limit(200); if (error) console.error('endorsements', error); else ENS = data || [] }
 function enUpsert(r) { const i = ENS.findIndex(x => x.id == r.id), o = i >= 0 ? ENS[i] : null; if (i >= 0) ENS[i] = r; else ENS.unshift(r); return o }
 // Realtime: bagong endorsement para sa technician, o sagot ng technician para sa company.
 function onEn(r) {
