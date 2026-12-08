@@ -75,6 +75,16 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
   await login("ben"); await tab("chat");
   ok((await p.textContent("#auth")).includes("Lamig Aircon Services"), "tech sees the company chat in Mensahe");
 
+  // 6) Online/Offline switch ng company: Offline = offline lahat ng tech
+  await p.evaluate(() => { __DB.profiles.find(x => x.id == "ben").online = true });
+  await login("lamig");
+  ok((await p.textContent("#coon")).includes("Online ang company"), "company switch shows Online");
+  await p.click("#coon"); await p.waitForTimeout(500);
+  ok((await p.textContent("#coon")).includes("Offline ang company") && await p.evaluate(() => __DB.companies[0].off && !__DB.profiles.find(x => x.id == "ben").online), "company goes Offline and its techs are set offline");
+  await shot("cw-4-offline");
+  await p.click("#coon"); await p.waitForTimeout(500);
+  ok((await p.textContent("#coon")).includes("Online ang company") && await p.evaluate(() => !__DB.companies[0].off), "company goes back Online");
+
   ok(errs.length == 0, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });
