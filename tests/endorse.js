@@ -62,12 +62,15 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
 
   // 3) Technician: Endorsements sa dashboard
   await login("ben@test.com");
+  ok(await p.isVisible("[data-t=en]") && (await p.textContent("[data-t=en]")).includes("2"), "technician has an Endorsement tab with the count of new ones");
+  ok((await p.textContent("#auth")).includes("May 2 bagong endorsement"), "dashboard points to new endorsements");
+  await p.setViewportSize({ width: 1280, height: 700 }); await p.waitForTimeout(200); await shot("en-3a-tech-tabs", false); await p.setViewportSize({ width: 420, height: 900 });
+  await p.click("[data-goen]"); await p.waitForTimeout(300);
   const d = await p.textContent("#auth");
-  ok(d.includes("Endorsements") && d.includes("Lamig Aircon Services") && d.includes("Juan Santos") && d.includes("0917 555 1234") && d.includes("5 Rizal Ave"), "technician sees customer details from the company");
+  ok(d.includes("Endorsement") && d.includes("Lamig Aircon Services") && d.includes("Juan Santos") && d.includes("0917 555 1234") && d.includes("5 Rizal Ave"), "technician sees customer details from the company");
   ok(await p.isVisible("a[href='tel:09175551234']"), "customer phone is tappable");
   ok(await p.evaluate(() => notifs().some(n => n.en && /Endorsement mula sa Lamig/.test(n.t))), "endorsement shows in notifications");
-  await p.evaluate(() => [...document.querySelectorAll("#auth h3")].find(h => h.textContent.startsWith("Endorsements")).scrollIntoView({ block: "start" }));
-  await shot("en-3-tech-dashboard", false);
+    await shot("en-3-tech-dashboard", false);
 
   // realtime: bagong endorsement habang bukas ang app → toast
   await p.evaluate(() => { const e = { id: 900, code: "EN-1900", company_id: "lamig", tech_id: "ben", booking_id: null, source: "inquiry", cust_name: "Lito Garcia", cust_phone: "", address: "8 Luna St, Pasig", svc: "Ref repair", sched_at: null, note: "", status: "Bago", tech_note: "", created_at: new Date().toISOString(), updated_at: new Date().toISOString() }; __DB.endorsements.unshift(e);});
@@ -86,7 +89,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   // Hindi kaya
   const mid = await p.evaluate(() => __DB.endorsements.find(e => e.booking_id == 601).id);
   await p.click(`#en-${mid} details summary`); await p.click(`[data-enx='${mid}']`);
-  ok((await p.textContent("#de")).includes("dahilan"), "needs a reason to return it");
+  ok((await p.textContent("#ene")).includes("dahilan"), "needs a reason to return it");
   await p.fill(`#enx-${mid}`, "May ibang job ako bukas ng umaga"); await p.click(`[data-enx='${mid}']`); await p.waitForTimeout(400);
   ok(await p.evaluate(id => __DB.endorsements.find(e => e.id == id).status == "Hindi kaya", mid), "technician can return it to the company");
 
@@ -107,7 +110,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   // 5) Solo technician: walang Endorsements
   await p.setViewportSize({ width: 420, height: 900 });
   await login("solo@test.com");
-  ok(!(await p.textContent("#auth")).includes("Endorsements"), "solo technician has no Endorsements section");
+  ok(!(await p.isVisible("[data-t=en]")), "solo technician has no Endorsement tab");
 
   ok(!errs.length, "no page errors " + errs.join(" | "));
   await b.close(); srv.close();
