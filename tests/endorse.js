@@ -28,7 +28,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   p.on("pageerror", e => { if (!/googleapis/.test(e.stack || "")) errs.push(e.message) });
   p.on("popup", w => w.close());
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: MOCK + seed }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   const shot = async (n, full = true) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + ".png"), fullPage: full }) };
   const tab = async t => { await p.click(`[data-t=${t}]`); await p.waitForTimeout(400) };
   const login = async email => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(300) } await p.fill("#f_e", email); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(900) };
