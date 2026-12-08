@@ -12,7 +12,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const shot = async n => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + ".png"), fullPage: true }) };
   await ctx.addInitScript(() => { localStorage.setItem("cf_terms", "2026-11-27"); localStorage.setItem("cf_pwa_x", Date.now()); localStorage.setItem("cf_loc", "1") });
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8") }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   const seed = async (pmOn, extra) => p.evaluate(([pmOn, extra]) => {
     const T = new Date().toISOString(), P = (id, role, name) => ({ id, role, name, email: id + "@test.com", phone: "09171234567", addr: "QC", services: role == "technician" ? ["Aircon cleaning"] : [], cert_type: "nc2", docs: {}, doc_status: "aprubado", doc_note: "", online: false, lat: 14.68, lng: 121.05, created_at: T });
     __DB.profiles.push(P("admin", "admin", "CoolFix Admin"), P("rodel", "technician", "Rodel Santos"));

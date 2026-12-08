@@ -23,7 +23,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     try { navigator.geolocation.getCurrentPosition = ok => { const g = JSON.parse(localStorage.getItem("cf_test_geo") || '[14.68,121.05]'); setTimeout(() => ok({ coords: { latitude: g[0], longitude: g[1], accuracy: 10 } }), 0) }; navigator.geolocation.watchPosition = () => 1 } catch (e) { }
   });
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8") }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   await p.goto(url); await p.waitForTimeout(300);
   await p.evaluate(() => {
     const T = new Date().toISOString(), ago = h => new Date(Date.now() - h * 36e5).toISOString();

@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     try { navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: 14.68, longitude: 121.05, accuracy: 10 } }), 0); navigator.geolocation.watchPosition = () => 1 } catch (e) { }
   });
   await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8") }));
-  await p.route("**/config.js", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: 'window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y"}' }));
   // Binuksan ang share link ng technician (?promo=JUN150), bago mag-log in.
   await p.goto(url + "?promo=jun150"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => localStorage.getItem("cf_promo") == "JUN150" && !/promo=/.test(location.search)), "?promo= link is saved and removed from the address bar");
