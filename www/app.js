@@ -988,7 +988,7 @@ function npop(L) {
 }
 function tabList() {
   const c = USER.role == 'customer', ad = USER.role == 'admin';
-  if (USER.role == 'company') return [['co', 'Dashboard'], ['me', 'Account']];
+  if (USER.role == 'company') return [['co', 'Dashboard'], ['rt', 'Presyo'], ['me', 'Account']];
   return ad ? [['ov', 'Overview'], ['bk', 'Bookings'], ['vq', 'VRV/VRF'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
 }
 const ICON = { bk: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2 2 4-4"/>', vq: '<rect x="3" y="5" width="18" height="8" rx="2"/><path d="M7 17v3M12 17v3M17 17v3M7 9h10"/>', co: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', cp: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', pm: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01M15 9l-6 6M9.5 9.5h.01M14.5 14.5h.01"/>', cu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', cs: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6M12 16.5v.01"/>', rp: '<path d="M5 21V4h11l-1.5 4L16 12H5"/>', ov: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>', rq: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13l2 2 4-4"/>', tx: '<path d="M4 6h16M4 12h16M4 18h10"/>', tt: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/>', sv: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', pr: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/>', rg: '<path d="M4 4h12l4 4v12H4zM8 12h8M8 16h5"/>', wl: '<path d="M3 7h16v12H3zM3 7l12-4v4M15 13h2"/>' };
@@ -1005,7 +1005,7 @@ function show() {
   $('app').hidden = !mapTab; A.hidden = mapTab;
   if (mapTab) return TRACK ? trackView() : home();
   if (TAB == 'rg') { VIEW = "rg"; rateGuide() }
-  else if (USER.role == 'company') TAB == 'me' ? coAccount() : coDash();
+  else if (USER.role == 'company') TAB == 'me' ? coAccount() : TAB == 'rt' ? coRates() : coDash();
   else if (ad) adminView();
   else if (TAB == 'chat') CUR ? chatView(1) : inbox();
   else if (TAB == 'me') profile();
@@ -1019,7 +1019,7 @@ function show() {
 let CART = [];
 // Serbisyong may sukat (sqm, araw, point, piraso, tangke): ita-type ang dami.
 const unitOf = n => (String(n || '').match(/\(kada (sqm|araw|point|piraso|tangke|metro|butas|set|ft|camera|drop|unit)\)$/) || [])[1] || '';
-const cartN = () => CART.reduce((n, x) => n + (unitOf(x.n) ? 1 : x.q), 0), cartSum = () => CART.reduce((n, x) => n + x.p * x.q, 0);
+const cartN = () => CART.reduce((n, x) => n + (unitOf(x.n) ? 1 : x.q), 0), cartSum = () => CART.reduce((n, x) => n + cpOf(x) * x.q, 0);
 const cartNC2 = () => CART.some(isNC2);
 const needTags = () => [...new Set(CART.length ? CART.map(x => x.m) : cat ? [cat.m || cat.k] : [])];
 // Kapag walang napiling serbisyo ang technician (hal. nag-sign up gamit ang Google), ituring na kaya niya lahat.
@@ -1034,7 +1034,7 @@ const cartLine = x => `${x.t}: ${x.n}${x.q > 1 ? ' ×' + x.q : ''}`;
 function cartBox(editable) {
   if (!CART.length) return '';
   return `<div class="cart" id="cart"><div class="cart-h"><b><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 4h2l2.4 11h11l2-8H6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg> Cart mo</b><span class="mute">${cartN()} serbisyo</span></div>
-  ${CART.map((x, i) => `<div class="ci"><div><b>${esc(x.n)}</b>${isNC2(x) ? ' <small class="nct">NC II lang</small>' : ''}<small>${esc(x.t)} · ${fmt(x.p)} ${unitOf(x.n) ? 'kada ' + unitOf(x.n) : 'bawat isa'}</small></div>${editable && unitOf(x.n) ? `<div class="qty"><input type="number" class="qn" data-qn="${i}" min="1" max="200" step="1" inputmode="numeric" value="${x.q}" aria-label="Ilang ${unitOf(x.n)} ang ${esc(x.n)}"><small>${unitOf(x.n)}</small><button class="chip" data-cq="${i}" data-d="-${x.q}" aria-label="Alisin ang ${esc(x.n)}">×</button></div>` : editable ? `<div class="qty"><button class="chip" data-cq="${i}" data-d="-1" aria-label="Bawasan ang ${esc(x.n)}">−</button><span>${x.q}</span><button class="chip" data-cq="${i}" data-d="1" aria-label="Dagdagan ang ${esc(x.n)}">+</button></div>` : `<span class="mute">×${x.q}</span>`}<b class="ca">${fmt(x.p * x.q)}</b></div>`).join('')}
+  ${CART.map((x, i) => `<div class="ci"><div><b>${esc(x.n)}</b>${isNC2(x) ? ' <small class="nct">NC II lang</small>' : ''}<small>${esc(x.t)} · ${fmt(cpOf(x))} ${unitOf(x.n) ? 'kada ' + unitOf(x.n) : 'bawat isa'}</small></div>${editable && unitOf(x.n) ? `<div class="qty"><input type="number" class="qn" data-qn="${i}" min="1" max="200" step="1" inputmode="numeric" value="${x.q}" aria-label="Ilang ${unitOf(x.n)} ang ${esc(x.n)}"><small>${unitOf(x.n)}</small><button class="chip" data-cq="${i}" data-d="-${x.q}" aria-label="Alisin ang ${esc(x.n)}">×</button></div>` : editable ? `<div class="qty"><button class="chip" data-cq="${i}" data-d="-1" aria-label="Bawasan ang ${esc(x.n)}">−</button><span>${x.q}</span><button class="chip" data-cq="${i}" data-d="1" aria-label="Dagdagan ang ${esc(x.n)}">+</button></div>` : `<span class="mute">×${x.q}</span>`}<b class="ca">${fmt(x.p * x.q)}</b></div>`).join('')}
   <div class="ci tot"><span>Subtotal ng serbisyo</span><b>${fmt(cartSum())}</b></div>${FEE ? `<div class="ci tot"><span>Booking fee <small class="mute">(para sa CoolFix app)</small></span><b>${fmt(FEE)}</b></div>` : ''}
   <div class="ci tot big"><span>Tinatayang total</span><b>${fmt(cartSum() + FEE)}</b></div>${editable ? `<p class="mute" style="font-size:12px;margin:4px 0 0">Idadagdag ang Home Service fee at iba pang singil sa susunod na hakbang.</p>` : ''}</div>`;
 }
@@ -1361,13 +1361,13 @@ function pick(t, auto) {
   if (!t) return;
   if (!CART.length) { sel = t; pins(); $("panel").insertAdjacentHTML("afterbegin", `<p class="note">Magdagdag muna ng serbisyo sa cart bago mag-book kay ${esc(first(t.n))}.</p>`); return }
   { const LK = bookLock(); if (LK) { VIEW = "pick"; $("panel").innerHTML = lockNote(LK) + `<button class="btn alt" id="bc">Bumalik</button>`; bindLock($("panel"), LK); $("bc").onclick = home; return } }
-  VIEW = "pick"; sel = t; pins();
+  VIEW = "pick"; sel = t; pins(); loadTechRates(t);
   const QQ = QBK && QBK.tech_id == t.id ? QBK : null;
   const au = OC.filter(o => o.a), opt = OC.map((o, i) => o.a ? '' : `<label class="ck"><input type="checkbox" data-oc="${i}"> ${esc(o.n)} <small>${ocs(o)}</small></label>`).join("");
   if (auto) AUTO = t.id; else if (AUTO != t.id) AUTO = null; auto = AUTO == t.id;
   const nm = auto ? 'technician' : first(t.n);
   $("panel").innerHTML = (auto ? `<div class="tph"><div class="av big">🔧</div><div><h2 style="margin:0">Pinakamalapit na technician</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${hasLoc(t) ? dist(t).toFixed(1) + ' km mula sa lokasyon mo · ~' + eta(t) + ' min' : 'malapit sa lugar mo'}</p></div></div><p class="note">Ang app ang pumili ng pinakamalapit na technician na kaya ang serbisyo mo. Makikita mo ang pangalan at profile niya kapag tinanggap na niya ang booking.</p>` : `<div class="tph">${avH(t.n, t.av, 'big')}<div><h2 style="margin:0">${esc(t.n)}</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${esc(t.s.map(svl).join(', '))} · ${hasLoc(t) ? dist(t).toFixed(1) + ' km ang layo' : 'hindi pa alam ang eksaktong lokasyon'}</p>${heartBtn(t)}</div></div>${t.online ? '' : `<p class="note">Offline ngayon si ${esc(first(t.n))}. Pumili ng schedule sa ibang oras o araw, at aabisuhan siya.</p>`}${techAbout(t)}`) + `
- ${QQ ? '' : cartBox(false)}
+ ${QQ ? '' : cartBox(false)}${!QQ && COR[t.id] ? `<p class='note wty'>Presyo ng <b>${esc(COR[t.id].company)}</b> ang nakalagay, ang company ni ${esc(first(t.n))}.</p>` : ''}
  ${QQ ? `<div class="note wty"><b>Inaprubahang quotation ni ${esc(first(t.n))}</b>${QQ.lines && QQ.lines.length ? qLinesHtml(QQ.lines, true) : `<p style="margin:4px 0">${esc(QQ.svc)}</p>`}<span style="font-size:13px">Ito ang opisyal na presyo ng serbisyo sa booking na ito.</span></div>` : opt ? `<p class="gh">Dagdag na singil (kung kailangan)</p>${opt}` : ''}${ladNote()}
  <label class="mute" style="display:block;margin-top:10px">Address<input id="ad" value="${esc(USER.addr || '')}" placeholder="Bahay/Unit, Kalye, Brgy., Lungsod"></label>${LF || GM ? `<button class="chip adb" id="adm" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg>Piliin sa mapa ang eksaktong lugar</button>` : ''}
  <p class="gh">Saan gagawin ang serbisyo?</p><div class="chips" id="site">${SITES.map(([k, l]) => `<button type="button" class="chip" data-site="${k}" aria-pressed="${k == 'bahay'}">${l}</button>`).join('')}</div><div id="sitex"></div>
@@ -3858,6 +3858,48 @@ function bindCoProf() {
     sb.storage.from('tech-docs').remove([x.path]).then(() => { }, () => { }); again();
   });
   signFiles('tech-docs', '[data-pf]', 'pf');
+}
+// ---------- Rate guide ng company (094_company_rates.sql) ----------
+// Iisang listahan, hanggang ±50% ng presyo ng CoolFix (Metro Manila). Walang laman = presyo ng CoolFix.
+var COR = {}, RTQ = '';
+const baseMM = (c, n) => { const e = (CATM || CAT).find(x => x.k == c); if (!e) return null; for (const g of e.g || []) for (const s of g[1] || []) if (s[0] == n && typeof s[1] == 'number') return s[1]; return null };
+const rtRange = b => [Math.round(b * 0.5), Math.round(b * 1.5)];
+const coRate = (r, c, n) => { const v = r && r[c] && r[c][n], b = baseMM(c, n); if (typeof v != 'number' || b == null) return null; const [lo, hi] = rtRange(b); return v >= lo && v <= hi ? v : null };
+// Presyo sa cart: presyo ng company kapag nasa booking screen ng technician na may rate guide ang company.
+const cpOf = x => { const r = VIEW == 'pick' && sel && COR[sel.id]; const v = r ? coRate(r.rates, x.c, x.n) : null; return v == null ? x.p : v };
+function loadTechRates(t) {
+  if (!t || COR[t.id] !== undefined || !sb.rpc) return; COR[t.id] = null;
+  sb.rpc('tech_rates', { t: t.id }).then(({ data }) => { if (!data || !data.rates) return; COR[t.id] = data; if (VIEW == 'pick' && sel && sel.id == t.id) pick(t, AUTO == t.id) }, () => { });
+}
+function coRates() {
+  VIEW = "rt"; const c = CO.company, R = c.rates || {}, q = RTQ.trim().toLowerCase();
+  const cats = (CATM || CAT).filter(e => !isSoon(e));
+  const row = (e, s) => { const b = s[1]; if (typeof b != 'number') return ''; const [lo, hi] = rtRange(b), v = R[e.k] && R[e.k][s[0]];
+    return `<div class='rtr'><span><b>${esc(s[0])}</b><small class='mute'>CoolFix: ${fmt(b)} · puwede ${fmt(lo)}–${fmt(hi)}</small></span><input type='number' inputmode='numeric' min='${lo}' max='${hi}' step='1' data-rk='${esc(e.k)}' data-rn='${esc(s[0])}' data-lo='${lo}' data-hi='${hi}' value='${typeof v == 'number' ? v : ''}' placeholder='${b}' aria-label='Presyo ng ${esc(s[0])}'></div>` };
+  const n = Object.values(R).reduce((k, o) => k + Object.keys(o).length, 0);
+  A.innerHTML = `<div class='panel au wide'><h2>Rate guide</h2><p class='mute' style='margin:0 0 8px;font-size:14px'>Ilagay ang presyo ng ${esc(c.name)} para sa bawat serbisyo. Ito ang makikita at babayaran ng customer kapag nag-book sa kumpirmadong technician mo. Iwanang blangko para gamitin ang presyo ng CoolFix. Puwede hanggang 50% mas mababa o mas mataas sa presyo ng CoolFix, pareho sa Metro Manila at Probinsya.</p>
+  ${c.status != 'aprubado' ? `<p class='note'>Magagamit ang rate guide kapag naaprubahan na ng CoolFix ang company mo.</p>` : ''}
+  <p class='mute' style='font-size:13px'>${n ? `${n} serbisyo ang may sariling presyo.` : 'Presyo ng CoolFix pa ang gamit sa lahat ng serbisyo.'}</p>
+  <label>Hanapin ang serbisyo<input id='rtq' value='${esc(RTQ)}' placeholder='hal. split type, repair'></label>
+  <div id='rtl'>${cats.map(e => { const gs = (e.g || []).map(g => { const rs = (g[1] || []).filter(s => !q || (e.t + ' ' + g[0] + ' ' + s[0]).toLowerCase().includes(q)).map(s => row(e, s)).join(''); return rs ? `<p class='gh' style='margin:8px 0 2px'>${esc(g[0])}</p>${rs}` : '' }).join('');
+    return gs ? `<details class='rtc' ${q || (R[e.k] && Object.keys(R[e.k]).length) ? 'open' : ''}><summary><b>${esc(e.t)}</b>${R[e.k] && Object.keys(R[e.k]).length ? ` <span class='pill ok'>${Object.keys(R[e.k]).length} binago</span>` : ''}</summary>${gs}</details>` : '' }).join('') || `<p class='mute'>Walang serbisyong tugma.</p>`}</div>
+  <p class='err' id='rte' role='alert'></p><div class='cact'><button class='btn' id='rts' type='button'>I-save ang rate guide</button>${n ? `<button class='btn alt' id='rtx' type='button'>Ibalik lahat sa presyo ng CoolFix</button>` : ''}</div></div>`;
+  $('rtq').oninput = e => { RTQ = e.target.value; const p = e.target.selectionStart; coRates(); const i = $('rtq'); i.focus(); i.setSelectionRange(p, p) };
+  const save = async out => {
+    busy('rts', true); const { data, error } = await sb.rpc('company_rates_save', { p: out }); busy('rts', false);
+    if (error) { $('rte').textContent = 'Hindi na-save: ' + error.message; return }
+    CO.company.rates = data || out; coRates(); $('rte').textContent = ''; A.querySelector('#rtl').insertAdjacentHTML('beforebegin', `<p class='note wty' role='status'>Na-save ang rate guide.</p>`);
+  };
+  $('rts').onclick = () => {
+    const out = JSON.parse(JSON.stringify(R)), bad = [];
+    A.querySelectorAll('[data-rk]').forEach(i => { const k = i.dataset.rk, nm = i.dataset.rn, v = i.value.trim();
+      if (!v) { if (out[k]) { delete out[k][nm]; if (!Object.keys(out[k]).length) delete out[k] } return }
+      const x = Number(v); if (!Number.isInteger(x) || x < +i.dataset.lo || x > +i.dataset.hi) { bad.push(`${nm} (${fmt(+i.dataset.lo)}–${fmt(+i.dataset.hi)})`); return }
+      (out[k] = out[k] || {})[nm] = x });
+    if (bad.length) { $('rte').textContent = 'Labas sa puwedeng presyo: ' + bad.slice(0, 3).join(', ') + (bad.length > 3 ? ` at ${bad.length - 3} pa` : '') + '. Buong numero lang.'; return }
+    save(out);
+  };
+  if ($('rtx')) $('rtx').onclick = () => { if (confirm('Ibalik sa presyo ng CoolFix ang lahat ng serbisyo?')) save({}) };
 }
 // ---------- Admin revisions (046_admin_revisions.sql) ----------
 // Metro Manila vs Probinsya na presyo, ban/pause/delete ng technician, cashbond, VRV/VRF quotation,
