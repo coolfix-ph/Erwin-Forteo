@@ -205,8 +205,16 @@ const SOC = {
   tg: { n: 'Telegram', ph: '@username', c: '#229ED9', i: '<path d="M21.5 4.3 2.9 11.5c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.5c.3-1.3-.5-1.9-1.3-1.2zM8.6 14l9.6-6c.5-.3.9-.1.5.2l-8 7.2-.3 3.4-1.8-4.8z" fill="currentColor"/>',
     norm: v => { v = v.trim(); if (!v) return ''; const m = v.match(/^(?:https?:\/\/)?(?:t|telegram)\.me\/([A-Za-z0-9_]{5,32})\/?$/) || v.match(/^@?([A-Za-z0-9_]{5,32})$/); return m ? 'https://t.me/' + m[1] : null } }
 };
-const socIcon = (k, px = 18) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${SOC[k].i}</svg>`;
-const socShow = (k, u) => k == 'vb' ? '+' + (u.split('%2B')[1] || '') : k == 'wa' ? '+' + u.split('/').pop() : k == 'tg' ? '@' + u.split('/').pop() : u.replace(/^https:\/\//, '');
+// Company lang: TikTok at Instagram (093_company_profile.sql). Pagkakasunod sa company profile: COSOC.
+const SOC2 = {
+  tt: { n: 'TikTok', ph: '@username', c: '#000000', i: '<path d="M16.6 3h-3.2v12.2a2.8 2.8 0 1 1-2.8-2.8c.3 0 .6 0 .9.1V9.2a6 6 0 1 0 5.1 6V9.1a7 7 0 0 0 4.2 1.4V7.3a4.2 4.2 0 0 1-4.2-4.3z" fill="currentColor"/>',
+    norm: v => { v = v.trim(); if (!v) return ''; const m = v.match(/^(?:https?:\/\/)?(?:www\.|m\.)?tiktok\.com\/@([\w.]{2,24})\/?(?:\?.*)?$/i) || v.match(/^@?([\w.]{2,24})$/); return m ? 'https://www.tiktok.com/@' + m[1] : null } },
+  ig: { n: 'Instagram', ph: '@username', c: '#E1306C', i: '<rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.2" fill="currentColor"/>',
+    norm: v => { v = v.trim(); if (!v) return ''; const m = v.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([\w.]{1,30})\/?(?:\?.*)?$/i) || v.match(/^@?([\w.]{1,30})$/); return m ? 'https://instagram.com/' + m[1] : null } }
+};
+const COSOC = ['fb', 'tt', 'ig', 'vb', 'wa', 'tg'], socD = k => SOC[k] || SOC2[k];
+const socIcon = (k, px = 18) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${socD(k).i}</svg>`;
+const socShow = (k, u) => k == 'vb' ? '+' + (u.split('%2B')[1] || '') : k == 'wa' ? '+' + u.split('/').pop() : k == 'tg' || k == 'ig' ? '@' + u.split('/').pop() : k == 'tt' ? u.split('/').pop() : u.replace(/^https:\/\//, '');
 let SED = false;
 function commBox(u) {
   const so = u.socials || {}, has = Object.keys(SOC).some(k => so[k]);
@@ -706,7 +714,7 @@ function authView(notice) {
   if (role == "company" && !CO_OPEN) role = "customer"; // #1: Soon to open ang Company sign-up
   const su = mode == "signup", tc = role == "technician", co = role == "company", cu = su && !tc && !co;
   if (su && tc && !COLD) { COLD = true; sb.rpc("company_list").then(({ data }) => { COS = data || []; coOpts() }) }
-  A.innerHTML = `<div class="panel au">${su ? `<img class="suart" src="img/signup-tech.svg" alt="Filipinong technician na nag-aayos ng aircon">` : `<img class="logo big" src="img/logo.png" alt="CoolFix">`}${notice ? `<p class="note">${notice}</p>` : ""}<div class="chips"><button class="chip" aria-pressed="${!su}" data-m="login">Mag-log in</button><button class="chip" aria-pressed="${su}" data-m="signup">Gumawa ng account</button></div>
+  A.innerHTML = `<div class="panel au">${su ? `<img class="suart" src="img/signup-tech.svg" alt="Filipinong technician na nag-aayos ng aircon">` : `<img class="logo big" src="img/logo.png" alt="CoolFix">`}${notice ? `<p class="note">${notice}</p>` : ""}${su && tc && JOIN ? joinBanner() : ""}<div class="chips"><button class="chip" aria-pressed="${!su}" data-m="login">Mag-log in</button><button class="chip" aria-pressed="${su}" data-m="signup">Gumawa ng account</button></div>
  ${su ? `<p class="mute" style="margin:0 0 6px">Mag-sign up bilang</p><div class="chips"><button class="chip" aria-pressed="${!tc && !co}" data-r="customer">Customer</button><button class="chip" aria-pressed="${tc}" data-r="technician">Technician</button>${CO_OPEN ? `<button class="chip" aria-pressed="${co}" data-r="company">Company / Business owner</button>` : `<button class="chip soon" type="button" disabled aria-disabled="true" title="Soon to open">Company / Business owner <span class="sbadge">Soon to open</span></button>`}</div>${co ? `<p class="mute" style="font-size:13px;margin:6px 0 0">Para sa may-ari ng aircon service business. Makikita mo sa sariling dashboard ang mga technician mo at ang mga natapos nilang trabaho.</p><label>Pangalan ng company o negosyo<input id="f_co" maxlength="80" autocomplete="organization"></label><label>DTI o SEC registration no.<input id="f_rg" maxlength="40" placeholder="hal. DTI 1234567"></label>` : ''}<label>${co ? 'Pangalan ng may-ari' : tc ? 'Buong pangalan (katulad ng nasa valid ID mo)' : 'Buong pangalan'}<input id="f_n" autocomplete="name"></label><label for="f_p">Mobile number${cu ? ' <b>(kailangan)</b>' : ''}</label><div class="ph"><span class="cc"><svg viewBox="0 0 30 15" width="24" height="12" aria-hidden="true"><path fill="#0038A8" d="M0 0h30v7.5H0z"/><path fill="#CE1126" d="M0 7.5h30V15H0z"/><path fill="#fff" d="M0 0l13 7.5L0 15z"/><circle cx="4.6" cy="7.5" r="1.8" fill="#FCD116"/></svg>+63</span><input id="f_p" type="tel" inputmode="numeric" placeholder="9XX XXX XXXX" autocomplete="tel-national" maxlength="13"></div>` : ""}
  <label>Email<input id="f_e" type="email" autocomplete="email"></label>
  <label>Password${su ? " (hindi bababa sa 8 character)" : ""}<input id="f_w" type="password" autocomplete="${su ? "new-password" : "current-password"}"></label>
@@ -779,7 +787,7 @@ async function doSignup() {
   if (error) { $("er").textContent = err = authErr(error); return }
   if (role == "technician") { const fs = {}; docKeys(CT).forEach(k => { if (FILES[k]) fs[k] = FILES[k] }); await stashDocs(e, { ct: CT, files: fs }) }
   if (role == "customer" && $("f_cid") && $("f_cid").files[0]) await stashDocs("cid:" + e, { file: $("f_cid").files[0] });
-  sset = new Set(); CT = null; FILES = {}; UNDER = false; COID = ''; SUF = { it: '', in: '', cn: '', ha: '' };
+  sset = new Set(); CT = null; FILES = {}; UNDER = false; COID = ''; JOIN = null; localStorage.removeItem('cf_join'); SUF = { it: '', in: '', cn: '', ha: '' };
   if (data.session) return start(data.session);
   mode = "login"; err = "";
   authView(`Halos tapos na! Nagpadala kami ng confirmation link sa <b>${esc(e)}</b>. I-click ito, tapos bumalik dito para mag-log in.`);
@@ -3688,9 +3696,11 @@ function coDash() {
   VIEW = "co"; const c = CO.company, T = CO.techs.filter(t => t.ok), P = CO.techs.filter(t => !t.ok), tn = id => (T.find(t => t.id == id) || {}).name;
   const J = CO.jobs.filter(j => !COF || j.tech_id == COF), gsum = J.reduce((n, j) => n + (j.amt || 0), 0);
   const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const jm = CO.jobs.filter(j => tms(j.done_at) >= m0.getTime());
-  A.innerHTML = `<div class='panel au wide'><div class='rph'><h2 style='margin:0'>${esc(c.name)}</h2>${cpill(c.status)}</div>
+  const exp = (c.permits || []).filter(x => pmDays(x) != null && pmDays(x) <= 30);
+  A.innerHTML = `<div class='panel au wide'><div class='rph'><span class='coh'>${c.logo ? `<img class='colg' src='${esc(purl(c.logo))}' alt='Logo ng ${esc(c.name)}'>` : ''}<h2 style='margin:0'>${esc(c.name)}</h2></span>${c.status == 'aprubado' ? `<span class='pill ok'>✓ Verified ng CoolFix</span>` : cpill(c.status)}</div>
   <p class='mute' style='margin:2px 0 10px;font-size:14px'>${c.reg_no ? 'Reg. no. ' + esc(c.reg_no) + ' · ' : ''}${esc(c.addr || '')}</p>
-  ${c.status == 'sinusuri' ? `<p class='note'>Sinusuri pa ng CoolFix ang company mo. Kapag naaprubahan, makikita na ng mga technician ang <b>${esc(c.name)}</b> sa sign-up at maidadagdag ka nila bilang company nila.</p>` : c.status == 'tinanggihan' ? `<p class='note'>Hindi naaprubahan ang company mo${c.note ? ': ' + esc(c.note) : ''}. Mag-message sa CoolFix para maayos ito.</p>` : `<p class='note wty'>Sabihan ang mga technician mo na mag-sign up bilang <b>Technician</b> sa CoolFix at piliin ang <b>${esc(c.name)}</b> sa "Under ka ba ng isang company?". Kung may account na sila, sa <b>Account</b> nila ito mapipili.</p>`}
+  ${c.status == 'sinusuri' ? `<p class='note'>Sinusuri pa ng CoolFix ang company mo. Kapag naaprubahan, makikita na ng mga technician ang <b>${esc(c.name)}</b> sa sign-up at maidadagdag ka nila bilang company nila.</p>` : c.status == 'tinanggihan' ? `<p class='note'>Hindi naaprubahan ang company mo${c.note ? ': ' + esc(c.note) : ''}. Mag-message sa CoolFix para maayos ito.</p>` : `<p class='note wty'>Sabihan ang mga technician mo na mag-sign up bilang <b>Technician</b> sa CoolFix at piliin ang <b>${esc(c.name)}</b> sa "Under ka ba ng isang company?". Kung may account na sila, sa <b>Account</b> nila ito mapipili.</p>${coJoinBox(c)}`}
+  ${exp.length ? `<p class='note'>${exp.map(x => `<b>${esc(PMK[x.k] || x.name)}</b>: ${pmDays(x) < 0 ? 'expired na' : pmDays(x) ? 'mag-e-expire sa ' + pmDays(x) + ' araw' : 'mag-e-expire ngayon'}`).join(' · ')}. I-upload ang bago sa <b>Account</b>.</p>` : ''}
   <div class='stats'><div><b>${T.length}</b><small>Technician</small></div><div><b>${T.filter(t => t.online).length}</b><small>Online ngayon</small></div><div><b>${jm.length}</b><small>Natapos ngayong buwan</small></div><div><b>${CO.jobs.length}</b><small>Lahat ng natapos</small></div></div>
   ${P.length ? `<h3 style='margin:16px 0 4px'>Gustong sumali (${P.length})</h3><p class='mute' style='margin:0 0 4px;font-size:13px'>Kumpirmahin lang kung technician mo talaga sila.</p>${P.map(t => `<div class='jb'><b>${esc(t.name)}</b><small class='mute' style='display:block'>${esc((t.services || []).join(', '))} · nag-sign up ${dstr(tms(t.created_at))}</small><div class='cact'><button class='chip' data-coa='${esc(t.id)}' data-ok='1'>Kumpirmahin</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0'>Hindi ko technician</button></div></div>`).join('')}` : ''}
   <h3 style='margin:18px 0 4px'>Mga technician mo</h3>
@@ -3698,7 +3708,7 @@ function coDash() {
   <div class='rph' style='margin-top:18px'><h3 style='margin:0'>Mga natapos na trabaho</h3>${T.length > 1 ? `<select id='cof' style='width:auto'><option value=''>Lahat ng technician</option>${T.map(t => `<option value='${esc(t.id)}' ${COF == t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : ''}</div>
   ${J.length ? `<p class='mute' style='margin:4px 0;font-size:13px'>${J.length} trabaho · ${fmt(gsum)} na singil sa serbisyo</p><div class='tw'><table class='cotab'><thead><tr><th>Petsa</th><th>Booking</th><th>Serbisyo</th><th>Technician</th><th>Customer</th><th>Total</th><th>Rating</th><th>Warranty</th><th>Report</th></tr></thead><tbody>${J.map(j => `<tr><td>${dstr(tms(j.done_at))}</td><td>${esc(j.code)}</td><td>${j.warranty ? `<span class='pill wt'>Warranty</span> ` : ''}${esc(j.svc)}</td><td>${esc(tn(j.tech_id) || j.tech_name)}</td><td>${esc(j.cust || '')}</td><td>${fmt(j.total)}</td><td>${j.rating ? '★ ' + j.rating : '—'}</td><td>${j.warranty_until ? (new Date(j.warranty_until) > new Date() ? 'Hanggang ' + dabs(j.warranty_until) : 'Tapos na') : '—'}</td><td>${SRS[j.id] ? `<button class='chip' data-srv='${j.id}'>Tingnan</button>` : `<span class='mute'>Wala pa</span>`}</td></tr>`).join('')}</tbody></table></div>` : `<p class='mute'>Lalabas dito ang mga trabahong natapos ng mga technician mo, mula nang kinumpirma mo sila.</p>`}
   <p class='err' id='coe' role='alert'></p></div>`;
-  if ($('cof')) $('cof').onchange = e => { COF = e.target.value; coDash() }; bindSR(coDash);
+  if ($('cof')) $('cof').onchange = e => { COF = e.target.value; coDash() }; bindSR(coDash); bindJoin();
   A.querySelectorAll('[data-coa]').forEach(b => b.onclick = async () => {
     b.disabled = true; const { error } = await sb.rpc('company_answer', { t: b.dataset.coa, ok: b.dataset.ok == '1' });
     if (error) { b.disabled = false; $('coe').textContent = 'Hindi na-save: ' + error.message; return }
@@ -3707,8 +3717,8 @@ function coDash() {
 }
 function coAccount() {
   VIEW = "me"; const u = USER, c = CO.company, row = (a, b) => `<div class='row'><span class='mute'>${a}</span><span>${esc(b)}</span></div>`;
-  A.innerHTML = `<div class='panel au'><h2>Account</h2>${row('Company', c.name)}${row('Status', (CST[c.status] || CST.sinusuri)[0])}${c.reg_no ? row('DTI/SEC no.', c.reg_no) : ''}${c.addr ? row('Address', c.addr) : ''}${row('May-ari', u.name)}${row('Email', u.email || '')}${u.phone ? row('Cellphone', u.phone) : ''}${pushBox()}<button class='btn alt' id='pl'>Mag-log out</button></div>`;
-  $('pl').onclick = () => $('lo').click(); bindPush();
+  A.innerHTML = `<div class='panel au'><h2>Account</h2>${coLogoBox(c)}${row('Company', c.name)}${row('Status', (CST[c.status] || CST.sinusuri)[0])}${c.reg_no ? row('DTI/SEC no.', c.reg_no) : ''}${c.addr ? row('Address', c.addr) : ''}${row('May-ari', u.name)}${row('Email', u.email || '')}${u.phone ? row('Cellphone', u.phone) : ''}${coProfBox(c)}${pushBox()}<button class='btn alt' id='pl'>Mag-log out</button></div>`;
+  $('pl').onclick = () => $('lo').click(); bindPush(); bindCoProf();
 }
 // Technician: company na kinabibilangan (Account page)
 function techCoBox() {
@@ -3731,7 +3741,7 @@ function admCp() {
   const pri = s => s == 'sinusuri' ? 0 : s == 'aprubado' ? 1 : 2, L = [...COMPS].sort((a, b) => pri(a.status) - pri(b.status));
   const free = PROFILES.filter(u => u.role == 'technician' && u.company_name && !u.company_id);
   A.innerHTML = `<div class='panel au wide'><h2>Mga company</h2><p class='mute' style='margin:0 0 8px'>Aprubahan ang totoong negosyo para lumabas ito sa sign-up ng technician. Makikita ng company ang mga technician nila (pagkatapos nilang kumpirmahin) at ang mga natapos na trabaho.</p>
-  ${L.length ? `<div class='tw'><table class='cotab'><thead><tr><th>Company</th><th>May-ari</th><th>DTI/SEC no.</th><th>Technician</th><th>Status</th><th></th></tr></thead><tbody>${L.map(c => { const o = own(c.id), T = techs(c.id); return `<tr><td><b>${esc(c.name)}</b><br><small class='mute'>${esc(c.addr || '')} · ${dstr(tms(c.created_at))}</small></td><td>${esc(o.name || '')}<br><small class='mute'>${esc(o.phone || '')}${o.email ? ' · ' + esc(o.email) : ''}</small></td><td>${esc(c.reg_no || '—')}</td><td>${T.filter(u => u.company_ok).length} kumpirmado${T.some(u => !u.company_ok) ? `<br><small class='mute'>${T.filter(u => !u.company_ok).length} hinihintay</small>` : ''}</td><td>${cpill(c.status)}${c.note ? `<br><small class='mute'>${esc(c.note)}</small>` : ''}</td><td><div class='cact'>${c.status != 'aprubado' ? `<button class='chip' data-cps='${esc(c.id)}' data-st='aprubado'>Aprubahan</button>` : ''}${c.status != 'tinanggihan' ? `<button class='chip' data-cps='${esc(c.id)}' data-st='tinanggihan'>Tanggihan</button>` : ''}</div></td></tr>` }).join('')}</tbody></table></div>` : `<p class='mute'>Wala pang nag-register na company.</p>`}
+  ${L.length ? `<div class='tw'><table class='cotab'><thead><tr><th>Company</th><th>May-ari</th><th>DTI/SEC no.</th><th>Technician</th><th>Status</th><th></th></tr></thead><tbody>${L.map(c => { const o = own(c.id), T = techs(c.id); return `<tr><td><span class='coh'>${c.logo ? `<img class='colg sm' src='${esc(purl(c.logo))}' alt=''>` : ''}<b>${esc(c.name)}</b></span><br><small class='mute'>${esc(c.addr || '')} · ${dstr(tms(c.created_at))}</small>${coSocLinks(c)}${(c.permits || []).map(x => `<br><small><a href='#' data-pf='${esc(x.path)}' target='_blank' rel='noopener'>${esc(PMK[x.k] || x.name)}</a> ${pmPill(x)}</small>`).join('')}</td><td>${esc(o.name || '')}<br><small class='mute'>${esc(o.phone || '')}${o.email ? ' · ' + esc(o.email) : ''}</small></td><td>${esc(c.reg_no || '—')}</td><td>${T.filter(u => u.company_ok).length} kumpirmado${T.some(u => !u.company_ok) ? `<br><small class='mute'>${T.filter(u => !u.company_ok).length} hinihintay</small>` : ''}</td><td>${cpill(c.status)}${c.note ? `<br><small class='mute'>${esc(c.note)}</small>` : ''}</td><td><div class='cact'>${c.status != 'aprubado' ? `<button class='chip' data-cps='${esc(c.id)}' data-st='aprubado'>Aprubahan</button>` : ''}${c.status != 'tinanggihan' ? `<button class='chip' data-cps='${esc(c.id)}' data-st='tinanggihan'>Tanggihan</button>` : ''}</div></td></tr>` }).join('')}</tbody></table></div>` : `<p class='mute'>Wala pang nag-register na company.</p>`}
   ${free.length ? `<h3 style='margin:18px 0 4px'>Company na hindi pa naka-register</h3><p class='mute' style='margin:0 0 4px;font-size:13px'>Isinulat ng technician ang company nila pero wala pa ito sa CoolFix.</p>${free.map(u => `<div class='row'><span>${esc(u.name)}</span><span class='mute'>${esc(u.company_name)}</span></div>`).join('')}` : ''}
   <p class='err' id='cpe' role='alert'></p></div>`;
   A.querySelectorAll('[data-cps]').forEach(b => b.onclick = async () => {
@@ -3740,6 +3750,114 @@ function admCp() {
     if (error) { b.disabled = false; $('cpe').textContent = 'Hindi na-save: ' + error.message; return }
     await loadComps(); tabsBar(); admCp();
   });
+  signFiles('tech-docs', '[data-pf]', 'pf');
+}
+// ---------- Company profile at invite link (093_company_profile.sql) ----------
+// Invite link: coollfix.com/?join=CODE. Naka-pili na ang company sa sign-up ng technician; ang company pa rin ang nagkukumpirma.
+var JOIN = null, CSED = false;
+const joinUrl = c => location.origin + location.pathname + '?join=' + c;
+const joinBanner = () => `<div class='note wty coh'>${JOIN.logo ? `<img class='colg' src='${esc(purl(JOIN.logo))}' alt=''>` : ''}<span>Inimbitahan ka ng <b>${esc(JOIN.name)}</b> na sumali bilang technician nila. Naka-pili na ang company nila sa ibaba, at kukumpirmahin ka nila pagka-sign up mo.</span></div>`;
+{ const q = new URLSearchParams(location.search), c = q.get('join'); if (c && /^[a-z0-9]{6,12}$/i.test(c)) { localStorage.setItem('cf_join', c.toLowerCase()); q.delete('join'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash) } }
+(async () => {
+  const c = localStorage.getItem('cf_join'); if (!c || !sb.rpc) return;
+  const { data, error } = await sb.rpc('company_by_code', { c }); if (error) return;
+  const x = Array.isArray(data) ? data[0] : data;
+  if (!x) { localStorage.removeItem('cf_join'); return }   // sarado, pinalitan o hindi aprubado ang link
+  JOIN = x; if (USER) return;
+  mode = 'signup'; role = 'technician'; UNDER = true; COID = x.id; if (VIEW == 'auth') authView();
+})();
+function coJoinBox(c) {
+  if (!c.join_code) return '';
+  return `<div class='jb' id='cjb'><div class='rph'><b>Invite link para sa mga technician mo</b>${c.join_open ? `<span class='pill ok'>Bukas</span>` : `<span class='pill'>Sarado</span>`}</div>
+  <p class='mute' style='margin:4px 0 8px;font-size:14px'>Ipadala ito sa GC o i-post. Pag nag-sign up ang technician gamit ang link, naka-pili na ang <b>${esc(c.name)}</b>. Ikaw pa rin ang magkukumpirma sa kanila.</p>
+  ${c.join_open ? `<div class='jlink'><input id='cjl' readonly value='${esc(joinUrl(c.join_code))}' aria-label='Invite link'><button class='btn' id='cjc' type='button'>Kopyahin</button>${navigator.share ? `<button class='btn alt' id='cjs' type='button'>I-share</button>` : ''}</div>` : `<p class='mute' style='font-size:14px'>Sarado ang link. Hindi ito magagamit hangga't hindi mo binubuksan ulit.</p>`}
+  <div class='cact'><button class='chip' id='cjo' type='button'>${c.join_open ? 'Isara ang link' : 'Buksan ang link'}</button><button class='chip' id='cjn' type='button'>Gumawa ng bagong link</button></div><small class='mute'>Kapag gumawa ng bago, hindi na gagana ang lumang link.</small><p class='err' id='cje' role='alert'></p></div>`;
+}
+function bindJoin() {
+  if (!$('cjb')) return; const c = CO.company;
+  if ($('cjc')) $('cjc').onclick = async () => { try { await navigator.clipboard.writeText($('cjl').value); $('cjc').textContent = 'Nakopya na' } catch (e) { $('cjl').select(); $('cje').textContent = 'Hindi makopya. Pindutin nang matagal ang link para kopyahin.' } };
+  if ($('cjs')) $('cjs').onclick = () => navigator.share({ title: c.name, text: `Sumali bilang technician ng ${c.name} sa CoolFix`, url: $('cjl').value }).catch(() => { });
+  const set = async (open, fresh) => {
+    if (fresh && !confirm('Gumawa ng bagong link? Hindi na gagana ang lumang link na naipadala mo na.')) return;
+    const { data, error } = await sb.rpc('company_join', { p_open: open, p_new: fresh });
+    if (error) { $('cje').textContent = 'Hindi na-save: ' + error.message; return }
+    Object.assign(CO.company, data); coDash();
+  };
+  $('cjo').onclick = () => set(!c.join_open, false);
+  $('cjn').onclick = () => set(true, true);
+}
+// Permits: nasa pribadong tech-docs/<company id>/permit-...; company at admin lang ang makakakita.
+const PMK = { dti_sec: 'DTI o SEC registration', mayor: "Mayor's / Business Permit", bir: 'BIR Certificate of Registration (2303)', brgy: 'Barangay Clearance', iba: 'Iba pa' };
+const pmDays = x => { if (!x.exp) return null; const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(x.exp + 'T00:00:00') - t) / 864e5) };  // 0 = ngayong araw, negatibo = expired
+const pmDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+const pmPill = x => { const d = pmDays(x); return d == null ? `<span class='pill'>Walang expiry</span>` : d < 0 ? `<span class='pill no'>Expired na</span>` : d <= 30 ? `<span class='pill wt'>${d ? `Mag-e-expire sa ${d} araw` : 'Mag-e-expire ngayon'}</span>` : `<span class='pill ok'>Hanggang ${pmDate(x.exp)}</span>` };
+const coSocLinks = c => { const so = c.socials || {}, ks = COSOC.filter(k => so[k]); return ks.length ? `<div class='cosoc'>${ks.map(k => `<a href='${esc(so[k])}' target='_blank' rel='noopener' title='${socD(k).n}: ${esc(socShow(k, so[k]))}' class='soci' style='background:${socD(k).c}'>${socIcon(k, 16)}</a>`).join('')}</div>` : '' };
+async function coSave(upd) {
+  const c = CO.company;
+  const { data, error } = await sb.rpc('company_save', { p_logo: 'logo' in upd ? upd.logo : c.logo || null, p_socials: upd.socials || c.socials || {}, p_permits: upd.permits || c.permits || [] });
+  if (error) return error.message;
+  CO.company = { ...c, ...upd, ...(data || {}) }; return '';
+}
+function coLogoBox(c) {
+  return `<div class='pbox'><label class='pav' title='Palitan ang logo'>${c.logo ? `<img class='av xl colgx' src='${esc(purl(c.logo))}' alt='Logo ng ${esc(c.name)}'>` : `<div class='av xl'>${esc(ini(c.name))}</div>`}<input type='file' id='clf' accept='image/*' hidden></label>
+  <div style='min-width:0'><b>Logo ng company</b><small class='mute' style='display:block'>Lalabas sa dashboard mo at sa invite link ng mga technician mo.</small><div class='pact'><label class='chip' for='clf'>${c.logo ? 'Palitan' : 'Mag-upload ng logo'}</label>${c.logo ? `<button class='chip' id='clx' type='button'>Alisin</button>` : ''}</div><p class='err' id='cle' role='alert'></p></div></div>`;
+}
+function coProfBox(c) {
+  const so = c.socials || {}, has = COSOC.some(k => so[k]), P = c.permits || [];
+  const form = `<div class='socf'>${COSOC.map(k => `<label class='socr'><span class='soci' style='background:${socD(k).c}'>${socIcon(k)}</span><span class='socl'>${socD(k).n}<input id='cso-${k}' value='${esc(so[k] ? socShow(k, so[k]) : '')}' placeholder='${socD(k).ph}' autocomplete='off' inputmode='${k == 'wa' || k == 'vb' ? 'tel' : 'text'}'></span></label>`).join('')}<p class='err' id='csoe' role='alert'></p><button class='btn' id='csos' type='button'>I-save ang social media</button>${has ? `<button class='btn alt' id='csox' type='button'>Huwag na</button>` : ''}</div>`;
+  const view = `<div class='socv'>${COSOC.filter(k => so[k]).map(k => `<a class='socb' href='${esc(so[k])}' target='_blank' rel='noopener' style='--sc:${socD(k).c}'><span class='soci' style='background:${socD(k).c}'>${socIcon(k)}</span><span><b>${socD(k).n}</b><small>${esc(socShow(k, so[k]))}</small></span></a>`).join('')}</div><button class='chip' id='csoed' type='button'>Baguhin</button>`;
+  return `<div class='jb'><h3 style='margin:0 0 2px;font-size:16px'>Social media ng company</h3><p class='mute' style='margin:0 0 6px;font-size:13px'>Facebook page, TikTok, Instagram, Viber, WhatsApp at Telegram. Lahat ay hindi kailangan; ilagay lang ang meron kayo.</p>${has && !CSED ? view : form}</div>
+  <div class='jb'><h3 style='margin:0 0 2px;font-size:16px'>Permits at business documents</h3><p class='mute' style='margin:0 0 6px;font-size:13px'>Ikaw at ang CoolFix admin lang ang makakakita ng mga file. Sinusuri ito ng CoolFix para sa <b>Verified</b> badge ng company mo.</p>
+  ${P.map((x, i) => `<div class='row'><span><b>${esc(PMK[x.k] || 'Permit')}</b><br><small class='mute'>${esc(x.name || '')}</small></span><span class='cact' style='justify-content:flex-end'>${pmPill(x)}<a class='chip' href='#' data-pf='${esc(x.path)}' target='_blank' rel='noopener'>Tingnan</a><button class='chip' data-pmx='${i}' type='button'>Alisin</button></span></div>`).join('') || `<p class='mute' style='font-size:14px'>Wala pang na-upload.</p>`}
+  <details ${P.length ? '' : 'open'}><summary class='mute' style='cursor:pointer;font-size:14px;margin-top:6px'>Mag-upload ng permit</summary>
+  <label>Uri<select id='cpk'>${Object.keys(PMK).map(k => `<option value='${k}'>${PMK[k]}</option>`).join('')}</select></label>
+  <label>Expiry date (kung meron)<input type='date' id='cpx'></label>
+  <label class='fl'>File (JPG, PNG o PDF, hanggang 5 MB)<input type='file' id='cpf' accept='image/jpeg,image/png,application/pdf'></label>
+  <button class='btn' id='cpu' type='button'>I-upload</button></details><p class='err' id='cpe' role='alert'></p></div>`;
+}
+function bindCoProf() {
+  const again = () => { const y = scrollY; coAccount(); scrollTo(0, y) }, c = CO.company;
+  $('clf').onchange = async () => {
+    const f = $('clf').files[0]; if (!f) return; $('cle').textContent = 'Ina-upload…';
+    const r = await upPic(f, 512, false); if (r.e) { $('cle').textContent = r.e; return }
+    const old = c.logo, e = await coSave({ logo: r.path }); if (e) { rmPics([r.path]); $('cle').textContent = 'Hindi na-save: ' + e; return }
+    rmPics([old]); again();
+  };
+  if ($('clx')) $('clx').onclick = async () => { const old = c.logo, e = await coSave({ logo: null }); if (e) { $('cle').textContent = 'Hindi na-save: ' + e; return } rmPics([old]); again() };
+  if ($('csoed')) $('csoed').onclick = () => { CSED = true; again() };
+  if ($('csox')) $('csox').onclick = () => { CSED = false; again() };
+  if ($('csos')) $('csos').onclick = async () => {
+    const out = {}, bad = [];
+    COSOC.forEach(k => { const v = socD(k).norm($('cso-' + k).value); if (v === null) bad.push(socD(k).n); else if (v) out[k] = v });
+    if (bad.length) { $('csoe').textContent = `Pakitingnan ang ${bad.join(', ')}. Number na 09XXXXXXXXX ang Viber at WhatsApp; @username ang TikTok, Instagram at Telegram; link o username ng page ang Facebook.`; return }
+    busy('csos', true); const e = await coSave({ socials: out }); busy('csos', false);
+    if (e) { $('csoe').textContent = 'Hindi na-save: ' + e; return }
+    CSED = false; again();
+  };
+  $('cpu').onclick = async () => {
+    const f = $('cpf').files[0], k = $('cpk').value, exp = $('cpx').value;
+    if (!f) { $('cpe').textContent = 'Pumili ng file ng permit.'; return }
+    if (!idOk(f)) { $('cpe').textContent = 'JPG, PNG o PDF lang, hanggang 5 MB.'; return }
+    if ((c.permits || []).length >= 20) { $('cpe').textContent = 'Hanggang 20 permit lang. Alisin muna ang luma.'; return }
+    busy('cpu', true); $('cpe').textContent = '';
+    let blob = f, type = f.type, ext = type == 'application/pdf' ? 'pdf' : type == 'image/png' ? 'png' : 'jpg';
+    if (/^image\//.test(type)) { try { blob = await shrink(f, 1600, false); type = 'image/jpeg'; ext = 'jpg' } catch (e) { blob = f } }
+    const path = `${USER.id}/permit-${Date.now().toString(36)}.${ext}`;
+    const up = await sb.storage.from('tech-docs').upload(path, blob, { contentType: type });
+    if (up.error) { busy('cpu', false); $('cpe').textContent = 'Hindi na-upload: ' + up.error.message; return }
+    const e = await coSave({ permits: [...(c.permits || []), { k, path, name: (f.name || 'permit').slice(0, 80), type, exp: exp || '', at: new Date().toISOString() }] });
+    busy('cpu', false);
+    if (e) { sb.storage.from('tech-docs').remove([path]).then(() => { }, () => { }); $('cpe').textContent = 'Hindi na-save: ' + e; return }
+    again();
+  };
+  A.querySelectorAll('[data-pmx]').forEach(b => b.onclick = async () => {
+    const P = [...(c.permits || [])], [x] = P.splice(+b.dataset.pmx, 1);
+    if (!confirm(`Alisin ang ${PMK[x.k] || 'permit'}?`)) return;
+    b.disabled = true; const e = await coSave({ permits: P });
+    if (e) { b.disabled = false; $('cpe').textContent = 'Hindi na-save: ' + e; return }
+    sb.storage.from('tech-docs').remove([x.path]).then(() => { }, () => { }); again();
+  });
+  signFiles('tech-docs', '[data-pf]', 'pf');
 }
 // ---------- Admin revisions (046_admin_revisions.sql) ----------
 // Metro Manila vs Probinsya na presyo, ban/pause/delete ng technician, cashbond, VRV/VRF quotation,
