@@ -881,7 +881,7 @@ function stuckView() {
 async function enter() {
   const u = USER; err = "";
   $("who").textContent = first(u.name) + " · " + (u.role == "customer" ? "Customer" : u.role == "admin" ? "Admin" : u.role == "company" ? "Company" : "Technician"); $("lo").hidden = false;
-  subscribe(); techPoll(); document.body.classList.toggle('adm', u.role == 'admin'); document.documentElement.style.background = u.role == 'admin' ? '#091233' : '';
+  subscribe(); techPoll(); { const dk = u.role == 'admin' || u.role == 'company'; document.body.classList.toggle('adm', dk); document.documentElement.style.background = dk ? '#091233' : '' }
   TAB = u.role == "customer" ? "find" : u.role == "admin" ? "ov" : u.role == "company" ? "co" : "dash"; CUR = null;
   if (u.role == "customer") {
     await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits()]); const rn = await autoRef(), pn = await initPromo(); show(); initGM(); addrPin(); if (rn) alertNote2(rn); if (pn) alertNote2(pn);
@@ -894,7 +894,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; EDITS = []; EDT = null; ncKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSE = ''; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 const rk = () => USER.role == 'customer' ? 'c' : 't';
@@ -992,9 +992,12 @@ function tabList() {
   return ad ? [['ov', 'Overview'], ['bk', 'Bookings'], ['vq', 'VRV/VRF'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
 }
 const ICON = { bk: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2 2 4-4"/>', vq: '<rect x="3" y="5" width="18" height="8" rx="2"/><path d="M7 17v3M12 17v3M17 17v3M7 9h10"/>', co: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', cp: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', pm: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01M15 9l-6 6M9.5 9.5h.01M14.5 14.5h.01"/>', cu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', cs: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6M12 16.5v.01"/>', rp: '<path d="M5 21V4h11l-1.5 4L16 12H5"/>', ov: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>', rq: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13l2 2 4-4"/>', tx: '<path d="M4 6h16M4 12h16M4 18h10"/>', tt: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/>', sv: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', pr: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/>', rg: '<path d="M4 4h12l4 4v12H4zM8 12h8M8 16h5"/>', wl: '<path d="M3 7h16v12H3zM3 7l12-4v4M15 13h2"/>' };
+// Sidebar icons ng company (iba ang 'me' ng customer/technician na walang icon).
+const COIC = { jo: '<path d="M9 3h6v3H9zM6 5H4v16h16V5h-2M8 11h8M8 15h6"/>', tr: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', rt: ICON.pr, me: ICON.cu };
+const tic = k => (USER.role == 'company' && COIC[k]) || ICON[k];
 function tabsBar() {
   bell(); const nb = $('tabs'), ad = USER.role == 'admin'; nb.hidden = false;
-  nb.innerHTML = tabList().map(([k, l]) => `<button class='tab' aria-pressed='${TAB == k}' data-t='${k}'>${ICON[k] ? `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>` : ''}<span>${l}</span>${k == 'chat' && unreadN() ? ' <i class="dot"></i>' : ''}${k == 'rq' && (PROFILES.some(u => u.role == 'technician' && u.doc_status == 'sinusuri') || CERTS.some(c => c.status == 'sinusuri')) ? ' <i class="dot"></i>' : ''}${k == 'rp' && REPS.some(x => x.status == 'bago') ? ' <i class="dot"></i>' : ''}${k == 'vq' && rfqNew() ? ` <i class="badge">${rfqNew()}</i>` : ''}${k == 'cp' && COMPS.some(x => x.status == 'sinusuri') ? ' <i class="dot"></i>' : ''}${k == 'co' && CO && CO.techs.some(t => !t.ok) ? ' <i class="dot"></i>' : ''}${k == 'cs' && REPS.some(x => x.status != 'bago' && x.admin_note && tms(x.updated_at) > nRead()) ? ' <i class="dot"></i>' : ''}${k == 'wl' && (ad ? TOPS.some(x => x.status == 'sinusuri') : wLow()) ? ' <i class="dot"></i>' : ''}</button>`).join('');
+  nb.innerHTML = tabList().map(([k, l]) => `<button class='tab' aria-pressed='${TAB == k}' data-t='${k}'>${tic(k) ? `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${tic(k)}</svg>` : ''}<span>${l}</span>${k == 'chat' && unreadN() ? ' <i class="dot"></i>' : ''}${k == 'rq' && (PROFILES.some(u => u.role == 'technician' && u.doc_status == 'sinusuri') || CERTS.some(c => c.status == 'sinusuri')) ? ' <i class="dot"></i>' : ''}${k == 'rp' && REPS.some(x => x.status == 'bago') ? ' <i class="dot"></i>' : ''}${k == 'vq' && rfqNew() ? ` <i class="badge">${rfqNew()}</i>` : ''}${k == 'cp' && COMPS.some(x => x.status == 'sinusuri') ? ' <i class="dot"></i>' : ''}${k == 'co' && CO && CO.techs.some(t => !t.ok) ? ' <i class="dot"></i>' : ''}${k == 'cs' && REPS.some(x => x.status != 'bago' && x.admin_note && tms(x.updated_at) > nRead()) ? ' <i class="dot"></i>' : ''}${k == 'wl' && (ad ? TOPS.some(x => x.status == 'sinusuri') : wLow()) ? ' <i class="dot"></i>' : ''}</button>`).join('');
   nb.querySelectorAll('button').forEach(b => b.onclick = () => { TAB = b.dataset.t; CUR = null; if (TAB == 'find') TRACK = null; show() });
 }
 function show() {
@@ -3701,19 +3704,53 @@ function coDash() {
   <p class='mute' style='margin:2px 0 10px;font-size:14px'>${c.reg_no ? 'Reg. no. ' + esc(c.reg_no) + ' · ' : ''}${esc(c.addr || '')}</p>
   ${c.status == 'sinusuri' ? `<p class='note'>Sinusuri pa ng CoolFix ang company mo. Kapag naaprubahan, makikita na ng mga technician ang <b>${esc(c.name)}</b> sa sign-up at maidadagdag ka nila bilang company nila.</p>` : c.status == 'tinanggihan' ? `<p class='note'>Hindi naaprubahan ang company mo${c.note ? ': ' + esc(c.note) : ''}. Mag-message sa CoolFix para maayos ito.</p>` : `<p class='note wty'>Sabihan ang mga technician mo na mag-sign up bilang <b>Technician</b> sa CoolFix at piliin ang <b>${esc(c.name)}</b> sa "Under ka ba ng isang company?". Kung may account na sila, sa <b>Account</b> nila ito mapipili.</p>${coJoinBox(c)}`}
   ${exp.length ? `<p class='note'>${exp.map(x => `<b>${esc(PMK[x.k] || x.name)}</b>: ${pmDays(x) < 0 ? 'expired na' : pmDays(x) ? 'mag-e-expire sa ' + pmDays(x) + ' araw' : 'mag-e-expire ngayon'}`).join(' · ')}. I-upload ang bago sa <b>Account</b>.</p>` : ''}
-  <div class='stats'><div><b>${T.length}</b><small>Technician</small></div><div><b>${T.filter(t => t.online).length}</b><small>Online ngayon</small></div><div><b>${jm.length}</b><small>Natapos ngayong buwan</small></div><div><b>${CO.jobs.length}</b><small>Lahat ng natapos</small></div></div>
+  <div class='stats' style='grid-template-columns:repeat(auto-fit,minmax(140px,1fr))'><div><b>${T.length}</b><small>Technician</small></div><div><b>${T.filter(t => t.online).length}</b><small>Online ngayon</small></div><div><b>${jm.length}</b><small>Natapos ngayong buwan</small></div><div><b>${CO.jobs.length}</b><small>Lahat ng natapos</small></div></div>
+  ${cmBox()}
   ${P.length ? `<h3 style='margin:16px 0 4px'>Gustong sumali (${P.length})</h3><p class='mute' style='margin:0 0 4px;font-size:13px'>Kumpirmahin lang kung technician mo talaga sila.</p>${P.map(t => `<div class='jb'><b>${esc(t.name)}</b><small class='mute' style='display:block'>${esc((t.services || []).join(', '))} · nag-sign up ${dstr(tms(t.created_at))}</small><div class='cact'><button class='chip' data-coa='${esc(t.id)}' data-ok='1'>Kumpirmahin</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0'>Hindi ko technician</button></div></div>`).join('')}` : ''}
   <h3 style='margin:18px 0 4px'>Mga technician mo</h3>
   ${T.length ? `<div class='tw'><table class='cotab'><thead><tr><th>Pangalan</th><th>Cellphone</th><th>Status</th><th>Dokumento</th><th>Natapos</th><th>Ginagawa</th><th>Rating</th><th>Kabuuang singil</th><th></th></tr></thead><tbody>${T.map(t => `<tr><td><b>${esc(t.name)}</b><br><small class='mute'>${t.cert_type == 'nc2' ? 'NC II' : t.cert_type == 'dti_bir' ? 'DTI + BIR' : ''}${t.since ? ' · kasama mula ' + dstr(tms(t.since)) : ''}</small></td><td>${esc(t.phone || '')}</td><td>${t.online ? `<span class='pill ok'>Online</span>` : `<span class='pill'>Offline</span>`}</td><td>${dpill(t.doc_status)}</td><td>${t.done}</td><td>${t.active}</td><td>${t.rating ? '★ ' + t.rating : '—'}</td><td>${fmt(t.gross)}</td><td><button class='chip' data-coa='${esc(t.id)}' data-ok='0' data-rm='1'>Alisin</button></td></tr>`).join('')}</tbody></table></div>` : `<p class='mute'>Wala pang kumpirmadong technician.</p>`}
   <div class='rph' style='margin-top:18px'><h3 style='margin:0'>Mga natapos na trabaho</h3>${T.length > 1 ? `<select id='cof' style='width:auto'><option value=''>Lahat ng technician</option>${T.map(t => `<option value='${esc(t.id)}' ${COF == t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : ''}</div>
   ${J.length ? `<p class='mute' style='margin:4px 0;font-size:13px'>${J.length} trabaho · ${fmt(gsum)} na singil sa serbisyo</p><div class='tw'><table class='cotab'><thead><tr><th>Petsa</th><th>Booking</th><th>Serbisyo</th><th>Technician</th><th>Customer</th><th>Total</th><th>Rating</th><th>Warranty</th><th>Report</th></tr></thead><tbody>${J.map(j => `<tr><td>${dstr(tms(j.done_at))}</td><td>${esc(j.code)}</td><td>${j.warranty ? `<span class='pill wt'>Warranty</span> ` : ''}${esc(j.svc)}</td><td>${esc(tn(j.tech_id) || j.tech_name)}</td><td>${esc(j.cust || '')}</td><td>${fmt(j.total)}</td><td>${j.rating ? '★ ' + j.rating : '—'}</td><td>${j.warranty_until ? (new Date(j.warranty_until) > new Date() ? 'Hanggang ' + dabs(j.warranty_until) : 'Tapos na') : '—'}</td><td>${SRS[j.id] ? `<button class='chip' data-srv='${j.id}'>Tingnan</button>` : `<span class='mute'>Wala pa</span>`}</td></tr>`).join('')}</tbody></table></div>` : `<p class='mute'>Lalabas dito ang mga trabahong natapos ng mga technician mo, mula nang kinumpirma mo sila.</p>`}
   <p class='err' id='coe' role='alert'></p></div>`;
-  if ($('cof')) $('cof').onchange = e => { COF = e.target.value; coDash() }; bindSR(coDash); bindJoin();
+  if ($('cof')) $('cof').onchange = e => { COF = e.target.value; coDash() }; bindSR(coDash); bindJoin(); cmMount();
   A.querySelectorAll('[data-coa]').forEach(b => b.onclick = async () => {
     b.disabled = true; const { error } = await sb.rpc('company_answer', { t: b.dataset.coa, ok: b.dataset.ok == '1' });
     if (error) { b.disabled = false; $('coe').textContent = 'Hindi na-save: ' + error.message; return }
     await loadCo(); tabsBar(); coDash();
   });
+}
+// ---------- Mapa ng company (096_company_map.sql) ----------
+// Iisang Leaflet map lang; inililipat sa bawat render ng dashboard at nire-refresh kada 30 s habang nakabukas.
+const CM = { el: null, map: null, lay: [], d: null, at: 0, t: null, fit: false };
+const cmBox = () => window.L ? `<div class='rph' style='margin-top:18px'><h3 style='margin:0'>Mapa</h3><span class='mute' id='cmn' style='font-size:13px'></span></div>
+  <p class='mute cmlg' style='margin:2px 0 6px;font-size:13px'><img src='img/tech-pin.png' alt='' width='14' height='17'>Technician na Online · <i class='cmoff'></i>Offline (huling lokasyon) · <i class='cmcu'></i>Customer ng aktibong booking · <i class='cmnr'></i>Customer na malapit (tinatayang lugar lang)</p>
+  <div id='cmslot'></div><div id='cmtrip'></div>` : '';
+async function cmLoad() { const { data, error } = await sb.rpc('company_map'); if (error || !data) return; CM.d = data; CM.at = Date.now(); cmDraw() }
+function cmMount() {
+  const s = $('cmslot'); if (!s) return;
+  if (!CM.el) { CM.el = document.createElement('div'); CM.el.className = 'ncim comap'; CM.el.setAttribute('role', 'region'); CM.el.setAttribute('aria-label', 'Mapa ng mga technician at customer') }
+  s.appendChild(CM.el);
+  if (!CM.map) CM.map = osm(CM.el, 12); else CM.map.invalidateSize();
+  cmDraw(); if (Date.now() - CM.at > 20e3) cmLoad();
+  clearInterval(CM.t); CM.t = setInterval(() => { if (VIEW == 'co' && CM.el.isConnected && !document.hidden) cmLoad() }, 30e3);
+}
+function cmKill() { clearInterval(CM.t); if (CM.map) CM.map.remove(); Object.assign(CM, { el: null, map: null, lay: [], d: null, at: 0, t: null, fit: false }) }
+function cmDraw() {
+  const d = CM.d, m = CM.map, L = window.L; if (!d || !m) return;
+  CM.lay.forEach(x => x.remove()); CM.lay = [];
+  const add = x => { CM.lay.push(x.addTo(m)); return x }, pts = [], tk = {}, dot = c => L.divIcon({ className: c, iconSize: [18, 18] });
+  d.near.forEach(p => add(L.circleMarker([p.lat, p.lng], { radius: Math.min(14, 5 + p.n), color: '#8DBBFF', weight: 1, fillOpacity: .3 })).bindTooltip(esc(ncLbl(p))));
+  d.techs.forEach(t => { if (t.lat == null) return; tk[t.id] = t; pts.push([t.lat, t.lng]); add(L.marker([t.lat, t.lng], { icon: t.online ? ltech(false) : dot('cmoff'), title: t.name, zIndexOffset: 500 })).bindTooltip(`${esc(t.name)} · ${t.online ? 'Online' : 'Offline'}`) });
+  d.trips.forEach(b => {
+    if (b.lat == null) return; const t = tk[b.tech_id]; pts.push([b.lat, b.lng]);
+    add(L.marker([b.lat, b.lng], { icon: dot('cmcu'), title: b.cust_name })).bindTooltip(`${esc(b.code)} · ${esc(b.cust_name)}<br>${esc(b.status)}${t ? ' · ' + esc(t.name) : ''}`);
+    if (t && b.status == 'Papunta na') add(L.polyline([[t.lat, t.lng], [b.lat, b.lng]], { color: '#5AA5F5', weight: 3, dashArray: '6 6' }));
+  });
+  if (pts.length && !CM.fit) { CM.fit = true; m.fitBounds(pts, { padding: [30, 30], maxZoom: 14 }) }
+  const on = d.techs.filter(t => t.online).length, nn = d.near.reduce((a, p) => a + p.n, 0), n = $('cmn'), tl = $('cmtrip');
+  if (n) n.textContent = `${on} online · ${d.trips.length} aktibong booking · ${nn} customer na malapit`;
+  if (tl) tl.innerHTML = d.trips.map(b => { const t = tk[b.tech_id] || d.techs.find(x => x.id == b.tech_id) || {}, km = t.lat != null && b.lat != null ? hv(t, b) : null;
+    return `<div class='row'><span><b>${esc(b.code)}</b> · ${esc(t.name || '')} → ${esc(b.cust_name)}<br><small class='mute'>${esc(b.address || '')}</small></span><span><span class='pill ${b.status == 'Papunta na' ? 'ok' : 'wt'}'>${esc(b.status)}</span>${km != null ? `<br><small class='mute'>${km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km'} ang layo</small>` : ''}</span></div>` }).join('');
 }
 function coAccount() {
   VIEW = "me"; const u = USER, c = CO.company, row = (a, b) => `<div class='row'><span class='mute'>${a}</span><span>${esc(b)}</span></div>`;
