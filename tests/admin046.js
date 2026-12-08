@@ -172,6 +172,15 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(await p.evaluate(() => __DB.settings.find(s => s.key == "topup_on").value === true), "047 admin can turn top-up back ON");
   await p.click("#tpon"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => __DB.settings.find(s => s.key == "topup_on").value === false), "047 and OFF again");
+  // Switch ng araw-araw na remit
+  ok((await p.textContent("#rmsw")).includes("ACTIVE"), "admin sees the daily remit switch ON by default");
+  await p.click("#rmon"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __DB.settings.find(s => s.key == "remit_daily").value === false), "admin can turn the daily remit block OFF");
+  ok((await p.textContent("#rmsw")).includes("NAKA-OFF"), "switch shows NAKA-OFF");
+  await p.locator("#rmsw").scrollIntoViewIfNeeded(); await shot("rm-1-admin-remit-switch-off", false);
+  await p.click("#rmon"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __DB.settings.find(s => s.key == "remit_daily").value === true), "and back ON");
+  await p.locator("#rmsw").scrollIntoViewIfNeeded(); await shot("rm-2-admin-remit-switch-on", false);
   // Region rules
   const rg = await p.evaluate(() => [rgOf('', 14.5547, 121.0244), rgOf('', 14.4296, 120.9367), rgOf('Taytay, Rizal'), rgOf('Makati, Metro Manila'), rgOf('', 14.65, 121.05), rgOf('', 14.80, 120.96)]);
   ok(JSON.stringify(rg) == JSON.stringify(["mm", "prov", "prov", "mm", "mm", "prov"]), "region rule matches the database (Makati, Bacoor, Taytay, NCR text, QC, Meycauayan)");
