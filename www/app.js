@@ -1445,7 +1445,7 @@ function trackView() {
   const stage = { "Bago": 0, "Tinanggap": 1, "Papunta na": 2, "Dumating na": 3, "Natapos": 4 }[b.st];
   const big = b.st == "Bago" ? "Naghihintay…" : b.st == "Tinanggap" ? "Naka-schedule" : b.st == "Papunta na" ? `~${eta(t)} min` : b.st == "Dumating na" ? "Dumating na!" : b.st == "Natapos" ? "Tapos na!" : b.st;
   const sub = b.st == "Tinanggap" ? `Darating si ${esc(first(b.tech_name))} sa ${esc(bWhen(b))}` : b.st == "Papunta na" ? `${dist(t).toFixed(1)} km ang layo` : b.st == "Tinanggihan" ? (b.tech_cancel_note ? `Kinansela ng technician: “${esc(b.tech_cancel_note)}”. I-book ulit at hahanap ang app ng ibang malapit.` : "Hindi available ang technician. I-book ulit at hahanap ang app ng ibang malapit.") : b.st == "Kinansela" ? "Kinansela ang booking na ito." : "";
-  setTimeout(() => { bindSaved($("panel")); fillCerts() }, 0);
+  setTimeout(() => { bindSaved($("panel")); fillCerts(); fillSigs($("panel"), b) }, 0);
   $("panel").innerHTML = `<h2>Booking ${esc(b.code || '')} · ${['Bago', 'Tinanggihan'].includes(b.st) ? 'Pinakamalapit na technician' : esc(first(b.tech_name))}</h2>
  <p class="mute" style="margin:0 0 12px">${esc(b.svc)} · ${esc(b.address)}</p>${['Tinanggap', 'Papunta na', 'Dumating na', 'Natapos'].includes(b.st) ? heartBtn(t) + profBox(b) : ''}
  <div class="eta">${big}</div><div class="mute">${sub}</div>
@@ -1453,6 +1453,7 @@ function trackView() {
  ${quoteCard(b)}${editBox(b)}${ACTIVE.includes(b.st) && b.st != 'Bago' && b.q_status != 'hinihintay' ? `<p class="mute" style="font-size:13px;margin:8px 0">Gusto mong tumawad o humingi muna ng quotation? <button class="chip" id="tw">I-message si ${esc(first(b.tech_name))}</button></p>` : ''}${ACTIVE.includes(b.st) ? pushBox() : ''}${b.cust_note ? `<p class="note">Problema: ${esc(b.cust_note)}</p>` : ''}
  ${bWhen(b) ? `<div class="row"><span class="mute">Schedule</span><b>${esc(bWhen(b))}</b></div>` : ''}${reschedBox(b)}${SRS[b.id] ? `<div class="note wty srn"><b>Service report mula kay ${esc(first(b.tech_name))}</b><span>Nakita, ginawa, parts at mga litrato ng trabaho.</span><button class="btn" id="srv">Tingnan ang service report</button></div>` : ''}${bill(b)}${siteInfo(b)}
  ${b.st == 'Natapos' ? doneBox(b) : `<p class="mute" style="font-size:13px;margin:4px 0 0">Bayad: <b>cash o GCash sa technician</b> pagkatapos ng trabaho. Ang halagang nasa app lang ang babayaran mo.</p>`}
+ ${sigOpen(b) ? sigBox(b) : ''}
  <button class="btn${b.q_status == 'hinihintay' ? ' alt' : ''}" id="tc">Mag-message sa technician</button>
  ${cxBox(b)}
  <button class="btn alt" id="bh">Bumalik</button><p class="err" id="te" role="alert"></p><p class="mute" style="font-size:13px;text-align:center">May problema sa booking na ito? <button class="chip" id="trp">I-report sa CoolFix</button></p>`;
@@ -3024,9 +3025,82 @@ async function receipt(b) {
   d.line(L, y - 2, R, y - 2); y += 3; row('KABUUANG BAYAD', P(total(b)), true);
   y += 4; d.setFillColor(234, 248, 239); d.rect(L, y - 4, R - L, b.warranty_until ? 12 : 0, 'F');
   if (b.warranty_until) { d.setTextColor(19, 80, 43); d.setFontSize(9); d.text(d.splitTextToSize(`Warranty: libreng balik hanggang ${new Date(b.warranty_until).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })} kapag bumalik ang sira. I-request sa CoolFix app.`, R - L - 4), L + 2, y + 1); y += 14 }
+  y = sigPdf(d, b, await loadSigs(b.id, true), y, { L, R, ink, mute });
   d.setFontSize(7.5); d.setTextColor(...mute); d.text(d.splitTextToSize('Resibo ito ng serbisyo mula sa CoolFix app. Hindi ito BIR Official Receipt. Kung may problema sa bayad o trabaho, i-report sa app.', R - L), L, y + 2);
   d.save(`CoolFix-Resibo-${b.code || b.id}.pdf`);
   return '';
+}
+
+// ---------- E-signature ng customer at technician sa resibo (091) ----------
+// Pipirma sa signature pad (daliri o mouse) kapag "Dumating na" o "Natapos". Ang customer ay pipirma sa sarili niyang
+// app o sa phone ng technician. Isang beses lang ang bawat pirma; lalabas ang pangalan at pirma sa baba ng resibo (PDF).
+let SIGS = {};
+const sigOpen = b => ['Dumating na', 'Natapos'].includes(b.st || b.status);
+async function loadSigs(id, force) {
+  if (SIGS[id] && !force) return SIGS[id];
+  const { data, error } = await sb.from('booking_signatures').select('*').eq('booking_id', id);
+  if (error) return SIGS[id] || {};
+  const o = {}; (data || []).forEach(x => o[x.who] = x); return SIGS[id] = o;
+}
+const sigBox = b => `<div class="sigb" data-sgb="${b.id}">${sigInner(b, SIGS[b.id] || {})}</div>`;
+function sigInner(b, S) {
+  const me = USER.role == 'technician' ? 'tech' : 'customer', both = S.customer && S.tech;
+  const line = w => { const s = S[w], nm = (w == 'tech' ? b.tech_name : b.cust_name) || '-', can = !s && sigOpen(b) && (w == me || (me == 'tech' && w == 'customer'));
+    return `<div class="sgl"><div class="sgi">${s ? `<img src="${esc(s.img)}" alt="Pirma ni ${esc(nm)}">` : ''}</div><b>${esc(nm)}</b><small class="mute">${w == 'tech' ? 'Technician' : 'Customer'} · ${s ? 'Pumirma ' + dtm(s.signed_at) : 'Wala pang pirma'}</small>${can ? `<button class="chip" data-sgn="${w}">${w == me ? '✍ Pumirma' : '✍ Ipapirma sa customer'}</button>` : ''}</div>` };
+  return `<b>Pirma sa resibo (e-signature)</b><p class="mute" style="margin:2px 0 8px;font-size:13px">${both ? 'Kumpleto na ang pirma. Nasa baba ng resibo (PDF) ang pangalan at pirma ninyo.' : 'Lalabas sa baba ng resibo (PDF) ang pangalan at pirma ng customer at technician.'}</p><div class="sgr">${line('customer')}${line('tech')}</div><p class="err" data-sge role="alert"></p>`;
+}
+// Pinupunan at binibind ang lahat ng sig box sa loob ng root (kinukuha ang pirma mula sa server).
+function fillSigs(root, b) {
+  const el = root && root.querySelector(`[data-sgb="${b.id}"]`); if (!el) return;
+  const draw = S => { el.innerHTML = sigInner(b, S); el.querySelectorAll('[data-sgn]').forEach(x => x.onclick = () => sigPad(b, x.dataset.sgn, () => draw(SIGS[b.id] || {}))) };
+  draw(SIGS[b.id] || {}); loadSigs(b.id, true).then(S => { if (el.isConnected) draw(S) });
+}
+function sigPad(b, who, after) {
+  const nm = (who == 'tech' ? b.tech_name : b.cust_name) || '', hand = who == 'customer' && USER.role == 'technician';
+  const d = document.createElement('div'); d.className = 'sheet-bg'; d.id = 'sgsh';
+  d.innerHTML = `<div class="sheet sgp" role="dialog" aria-modal="true" aria-labelledby="sgt"><h2 id="sgt">Pirma ng ${who == 'tech' ? 'technician' : 'customer'}</h2><p class="mute" style="margin:0 0 8px">${esc(nm)} · ${esc(b.code || '')}${hand ? '<br><b>Iabot ang phone sa customer para siya ang pumirma.</b>' : ''}</p><canvas id="sgc" aria-label="Kahon ng pirma"></canvas><p class="mute" style="font-size:12px;margin:4px 0 0">Pumirma sa loob ng kahon gamit ang daliri. Hindi na ito mapapalitan kapag na-save.</p><p class="err" id="sge" role="alert"></p><div class="row2"><button class="btn alt" id="sgclr">Burahin</button><button class="btn" id="sgok">I-save ang pirma</button></div><button class="btn alt" id="sgx">Huwag muna</button></div>`;
+  document.body.appendChild(d);
+  const c = $('sgc'), r = window.devicePixelRatio || 1, W = c.clientWidth || 320, H = Math.round(W * .4);
+  c.width = W * r; c.height = H * r; c.style.height = H + 'px';
+  const g = c.getContext('2d'); g.scale(r, r); g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0c2370';
+  let on = false, inked = false;
+  const pt = e => { const q = c.getBoundingClientRect(); return [e.clientX - q.left, e.clientY - q.top] };
+  c.onpointerdown = e => { e.preventDefault(); on = true; try { c.setPointerCapture(e.pointerId) } catch (x) { } const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + .1, y + .1); g.stroke(); inked = true };
+  c.onpointermove = e => { if (!on) return; e.preventDefault(); const [x, y] = pt(e); g.lineTo(x, y); g.stroke() };
+  c.onpointerup = c.onpointercancel = () => { on = false };
+  const close = () => d.remove();
+  $('sgx').onclick = close; d.onclick = e => { if (e.target == d) close() };
+  $('sgclr').onclick = () => { g.clearRect(0, 0, W, H); inked = false; $('sge').textContent = '' };
+  $('sgok').onclick = async () => {
+    if (!inked) return $('sge').textContent = 'Pumirma muna sa loob ng kahon.';
+    const o = document.createElement('canvas'); o.width = 500; o.height = 200; o.getContext('2d').drawImage(c, 0, 0, 500, 200);
+    busy('sgok', true);
+    const { error } = await sb.rpc('sign_booking', { bid: b.id, p_who: who, p_img: o.toDataURL('image/png') });
+    busy('sgok', false);
+    if (error) return $('sge').textContent = 'Hindi na-save: ' + error.message;
+    await loadSigs(b.id, true); close(); if (after) after();
+  };
+}
+// Sa technician: sheet na may pirma ng customer at technician para sa isang booking.
+function sigSheet(b) {
+  const d = document.createElement('div'); d.className = 'sheet-bg'; d.id = 'sgls';
+  d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Pirma sa resibo"><div class="sigb" data-sgb="${b.id}"></div><button class="btn alt" id="sglx">Isara</button></div>`;
+  document.body.appendChild(d); $('sglx').onclick = () => d.remove(); d.onclick = e => { if (e.target == d) d.remove() };
+  fillSigs(d, b);
+}
+// Sa PDF: pangalan, linya at pirma ng customer (kaliwa) at technician (kanan).
+function sigPdf(d, b, S, y, { L, R, ink, mute }) {
+  if (y > 160) { d.addPage(); y = 20 }
+  const cw = 56, ih = 16; y += ih + 4;
+  [[L, 'customer', b.cust_name, 'Pirma ng customer'], [R - cw, 'tech', b.tech_name, 'Pirma ng technician']].forEach(([x, w, nm, lb]) => {
+    const s = S && S[w];
+    if (s && s.img) try { d.addImage(s.img, 'PNG', x + (cw - ih * 2.5) / 2, y - ih - 1, ih * 2.5, ih) } catch (e) { }
+    d.setDrawColor(...ink); d.setLineWidth(.3); d.line(x, y, x + cw, y);
+    d.setFont('helvetica', 'bold'); d.setFontSize(8.5); d.setTextColor(...ink); d.text(d.splitTextToSize(String(nm || '-'), cw)[0], x + cw / 2, y + 4, { align: 'center' });
+    d.setFont('helvetica', 'normal'); d.setFontSize(6.8); d.setTextColor(...mute); d.text(lb, x + cw / 2, y + 7.5, { align: 'center' });
+    if (s) d.text('E-signed ' + new Date(s.signed_at).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }), x + cw / 2, y + 10.5, { align: 'center' });
+  });
+  return y + 15;
 }
 
 // ---------- Promo banner at promo code ng technician (075) ----------
@@ -3435,7 +3509,7 @@ let DOCALL = false;
 function docsBox(J) {
   const L = J.filter(x => ACTIVE.includes(x.st) || (x.st == 'Natapos' && Date.now() - doneAt(x) < 30 * 864e5)).sort((a, b) => (ACTIVE.includes(a.st) ? 0 : 1) - (ACTIVE.includes(b.st) ? 0 : 1) || doneAt(b) - doneAt(a)), S = L.slice(0, DOCALL ? 60 : 6);
   return `<section class="earn" id="docbox"><h3>Job order at resibo</h3><p class="mute" style="margin:0 0 6px;font-size:13px">Job order bago at habang ginagawa ang trabaho (ipakita o ipapirma sa customer). Resibo pagkatapos ng trabaho.</p>
-  ${S.length ? S.map(x => `<div class="mrow"><div><b>${esc(x.code || '')} · ${esc(x.svc)}</b><small>${esc(first(x.cust_name))} · ${x.st == 'Natapos' ? dabs(doneAt(x)) : esc(bWhen(x) || x.st)} · ${fmt(total(x))}</small></div><button class="chip" data-jo="${x.id}">📄 Job order</button>${x.st == 'Natapos' ? `<button class="chip" data-rcp="${x.id}">⬇ Resibo</button>` : ''}</div>`).join('') + (L.length > S.length ? `<button class="chip" id="docall" style="margin-top:8px">Ipakita lahat (${L.length})</button>` : '') : '<p class="mute">Lalabas dito ang job order kapag may booking ka, at ang resibo kapag natapos ang trabaho.</p>'}<p class="err" id="rcpe" role="alert"></p></section>`;
+  ${S.length ? S.map(x => `<div class="mrow"><div><b>${esc(x.code || '')} · ${esc(x.svc)}</b><small>${esc(first(x.cust_name))} · ${x.st == 'Natapos' ? dabs(doneAt(x)) : esc(bWhen(x) || x.st)} · ${fmt(total(x))}</small></div><button class="chip" data-jo="${x.id}">📄 Job order</button>${x.st == 'Natapos' ? `<button class="chip" data-rcp="${x.id}">⬇ Resibo</button>` : ''}${sigOpen(x) ? `<button class="chip" data-sg="${x.id}">✍ Pirma</button>` : ''}</div>`).join('') + (L.length > S.length ? `<button class="chip" id="docall" style="margin-top:8px">Ipakita lahat (${L.length})</button>` : '') : '<p class="mute">Lalabas dito ang job order kapag may booking ka, at ang resibo kapag natapos ang trabaho.</p>'}<p class="err" id="rcpe" role="alert"></p></section>`;
 }
 function bindDocs(root) {
   root.querySelectorAll('[data-jo]').forEach(btn => btn.onclick = async () => {
@@ -3443,6 +3517,7 @@ function bindDocs(root) {
     const e = await jobOrder(b); btn.disabled = false; btn.textContent = t; const er = $('rcpe'); if (e) { if (er) er.textContent = e; else alertNote(e) }
   });
   bindRcp(root);
+  root.querySelectorAll('[data-sg]').forEach(btn => btn.onclick = () => { const b = TX.find(x => x.id == btn.dataset.sg); if (b) sigSheet(b) });
   if ($('docall')) $('docall').onclick = () => { DOCALL = true; techDash(); const s = $('docbox'); if (s) s.scrollIntoView({ block: 'start' }) };
 }
 
