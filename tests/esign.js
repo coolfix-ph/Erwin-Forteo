@@ -73,6 +73,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const f = path.join(SHOTS || require("os").tmpdir(), "es-resibo.pdf"); await dl.saveAs(f);
   const pdf = fs.readFileSync(f, "latin1");
   ok((pdf.match(/\/Subtype \/Image/g) || []).length >= 3, "receipt PDF has the logo and both signature images");
+  ok(pdf.includes("ACKNOWLEDGEMENT RECEIPT"), "receipt title is Acknowledgement Receipt");
   ok(pdf.includes("Pirma ng customer") && pdf.includes("Pirma ng technician") && pdf.includes("E-signed"), "receipt has the signature lines and e-signed dates");
 
   ok(!errs.length, "no page errors " + errs.join(" | "));
