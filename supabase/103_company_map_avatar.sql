@@ -1,4 +1,4 @@
--- CoolFix 102: mapa ng company, may profile picture ng technician at kung kailan huling na-update ang lokasyon niya.
+-- CoolFix 103: mapa ng company, may profile picture ng technician at kung kailan huling na-update ang lokasyon niya.
 -- profiles.loc_at: kusang nilalagyan ng oras tuwing nagbabago ang lat/lng. Ligtas patakbuhin ulit. Kailangan muna ang 096.
 
 alter table public.profiles add column if not exists loc_at timestamptz;
