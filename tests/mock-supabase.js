@@ -62,6 +62,8 @@ window.__RPC_X=window.__RPC_X||{};const RPC=new Proxy({},{get:(o,k)=>RPC0[k]||o[
  rate_booking:a=>{const b=bk(a.bid);if(b.rating)throw 'Na-rate mo na ito';b.rating=a.stars;b.review=a.words||'';upd(b)},
  review_topup:a=>{const t=DB.topups.find(x=>x.id==a.tid);if(t.status!='sinusuri')throw 'Nasuri na';t.status=a.ok?'aprubado':'tinanggihan';t.note=a.why||'';emit('topups','UPDATE',{...t});if(a.ok)wadd(t.tech_id,'topup',t.amt,'Top-up '+t.method.toUpperCase()+' · Ref '+t.ref);return bal(t.tech_id)},
  wallet_adjust:a=>wadd(a.t,a.a>0?'bonus':'adjust',a.a,a.why),
+ admin_wallet_reset:a=>{const w=DB.wallets.find(x=>x.tech_id==a.t),v=w?w.balance:0;if(!v)throw 'Zero na ang wallet ng technician na ito';wadd(a.t,'reset',-v,'Reset sa ₱'+'0 ng CoolFix admin (dating balance ₱'+v+')'+(a.why?' · '+a.why:''));return DB.wallet_tx[DB.wallet_tx.length-1].id},
+ admin_wallet_reset_undo:a=>{const r=DB.wallet_tx.find(x=>x.id==a.rid&&x.kind=='reset'&&!x.undo_of);if(!r||DB.wallet_tx.some(x=>x.undo_of==a.rid))throw 'Na-undo na ang reset na ito';wadd(r.tech_id,'reset',-r.amt,'Undo ng reset');DB.wallet_tx[DB.wallet_tx.length-1].undo_of=r.id;return DB.wallets.find(x=>x.tech_id==r.tech_id).balance},
  push_save:a=>{const i=DB.push_subs.findIndex(x=>x.endpoint==a.p_endpoint);if(i>=0)DB.push_subs.splice(i,1);DB.push_subs.push({id:seq++,user_id:uid,endpoint:a.p_endpoint,p256dh:a.p_p256dh,auth:a.p_auth})},
  push_drop:a=>{const i=DB.push_subs.findIndex(x=>x.endpoint==a.p_endpoint);if(i>=0)DB.push_subs.splice(i,1)},
  my_ref_code:()=>{let r=DB.ref_codes.find(x=>x.user_id==uid);if(!r){const p=DB.profiles.find(x=>x.id==uid);r={user_id:uid,code:(p.name.split(' ')[0]).toUpperCase().replace(/[^A-Z]/g,'').slice(0,6)+'123'};DB.ref_codes.push(r)}return r.code},

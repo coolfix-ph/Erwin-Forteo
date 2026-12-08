@@ -1914,7 +1914,7 @@ function bindAcct() {
 }
 // ---------- Tech Wallet ----------
 // Prepaid credits: dito ibinabawas ang commission at booking fee ng bawat cash na job. Hindi ito ma-withdraw.
-const WK = { topup: 'Top-up', commission: 'Commission', booking_fee: 'Booking fee', bonus: 'Bonus mula sa CoolFix', adjust: 'Adjustment', promo: 'Discount na sagot ng CoolFix' };
+const WK = { topup: 'Top-up', commission: 'Commission', booking_fee: 'Booking fee', bonus: 'Bonus mula sa CoolFix', adjust: 'Adjustment', reset: 'Reset ng CoolFix admin', promo: 'Discount na sagot ng CoolFix' };
 const TST = { sinusuri: ['Sinusuri', 'wt'], aprubado: ['Pumasok na', 'ok'], tinanggihan: ['Tinanggihan', 'no'], naghihintay: ['Hindi pa bayad', 'wt'], expired: ['Hindi natuloy', 'no'] };
 const TMTH = { gcash: 'GCash', maya: 'Maya', bdo: 'BDO', gotyme: 'GoTyme', paymongo: 'Online', xendit: 'Online', qrph: 'QR Ph', card: 'Card', credit_card: 'Card', paymaya: 'Maya' };
 // Naka-on para sa lahat, o para lang sa mga sumusubok (paymongo_testers)
@@ -2249,13 +2249,15 @@ let VM = '';
 // ---------- Admin: Wallet at top-up ----------
 let WALS = [], WMAN = [];
 async function loadTopups() {
-  const [t, w, m] = await Promise.all([sb.from("topups").select("*").order("created_at", { ascending: false }).limit(200), sb.from("wallets").select("*"), sb.from("wallet_tx").select("*").in("kind", ["bonus", "adjust"]).order("created_at", { ascending: false }).limit(15)]);
+  const [t, w, m] = await Promise.all([sb.from("topups").select("*").order("created_at", { ascending: false }).limit(200), sb.from("wallets").select("*"), sb.from("wallet_tx").select("*").in("kind", ["bonus", "adjust", "reset"]).order("created_at", { ascending: false }).limit(15)]);
   TOPS = t.data || []; WALS = w.data || []; WMAN = m.data || [];
 }
 function admWl() {
   VIEW = "admin"; const nm = id => (PROFILES.find(p => p.id == id) || {}).name || 'Technician', bal = id => (WALS.find(w => w.tech_id == id) || {}).balance || 0;
   const pend = TOPS.filter(x => x.status == 'sinusuri'), done = TOPS.filter(x => ['aprubado', 'tinanggihan'].includes(x.status)).slice(0, 20), T = PROFILES.filter(u => u.role == 'technician').sort((a, b) => bal(a.id) - bal(b.id));
   const mth = m => TMTH[m] || m, E = x => esc(String(x ?? ''));
+  // Reset na pwede pang i-undo: pinakahuling reset ng technician na hindi pa na-undo (WMAN = 15 pinakabagong manwal na galaw).
+  const undone = new Set(WMAN.filter(x => x.undo_of).map(x => String(x.undo_of))), canUndo = x => x.kind == 'reset' && !x.undo_of && !undone.has(String(x.id)) && !WMAN.some(y => y.tech_id == x.tech_id && y.kind == 'reset' && !y.undo_of && y.id > x.id);
   A.innerHTML = `<div class='dash'><div class='dh'><div><h2>Wallet ng mga technician</h2><p class='mute'>Prepaid credits para sa commission ng cash na job. Suriin ang top-up bago aprubahan: tingnan kung pumasok talaga ang pera sa GCash/Maya ng CoolFix.</p></div></div>
   ${topSwCard()}
   <section class='card wact ${WREQ ? 'on' : ''}'><div><h3>Minimum na wallet (${fmt(WMIN)})</h3><p class='mute' style='margin:4px 0 0'>${WREQ ? `<span class='pill ok'>ACTIVE</span> Kailangan may ${fmt(WMIN)} pataas ang wallet bago makapag-online at tumanggap ng job.` : `<span class='pill no'>NAKA-OFF</span> Lahat ng technician ay pwedeng mag-online kahit kulang ang wallet. Mano-mano ang pag-load ng wallet.`}</p>${WREQ ? '' : `<p class='mute' style='margin:4px 0 0;font-size:12px'>Kapag in-activate, maa-offline agad ang technician na kulang sa ${fmt(WMIN)} ang wallet.</p>`}<p class='err' id='wae' role='alert'></p></div><button class='btn ${WREQ ? 'alt' : ''}' id='wact' aria-pressed='${WREQ}'>${WREQ ? 'I-off' : 'I-activate'}</button></section>
@@ -2264,14 +2266,14 @@ function admWl() {
    <p id='ajw' class='note' hidden></p>
    <label>Halaga (₱)<input type='number' id='aja' inputmode='numeric' min='1' max='100000' step='1' placeholder='hal. 500'></label><label class='ck'><input type='checkbox' id='ajm'> Magbawas sa halip na magdagdag</label>
    <label>Note (opsyonal, makikita ng technician)<input id='ajn' maxlength='200' placeholder='hal. Cash na binayad sa opisina'></label><p class='err' id='aje' role='alert'></p><button class='btn' id='ajs' disabled>Pumili muna ng technician</button>
-   ${WMAN.length ? `<h3 style='margin:16px 0 4px;font-size:15px'>Mga huling manwal na dagdag/bawas</h3>${WMAN.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b><small>${E(x.note)} · ${dstr(x.created_at)} ${tlabel(x.created_at)}${x.by_id ? ' · ni ' + E(nm(x.by_id) == 'Technician' ? 'admin' : nm(x.by_id)) : ''}</small></div><div class='km'><span class='${x.amt < 0 ? 'neg' : 'pos'}'>${x.amt < 0 ? '−' : '+'}${fmt(Math.abs(x.amt))}</span><small>${fmt(x.balance_after)}</small></div></div>`).join('')}` : ''}
+   ${WMAN.length ? `<h3 style='margin:16px 0 4px;font-size:15px'>Mga huling manwal na dagdag/bawas/reset</h3>${WMAN.map(x => `<div class='li'><div><b>${E(nm(x.tech_id))}</b>${x.kind == 'reset' ? ` <span class='pill ${x.undo_of ? 'ok' : 'wt'}'>${x.undo_of ? 'Undo ng reset' : 'Reset'}</span>` : ''}<small>${E(x.note)} · ${dstr(x.created_at)} ${tlabel(x.created_at)}${x.by_id ? ' · ni ' + E(nm(x.by_id) == 'Technician' ? 'admin' : nm(x.by_id)) : ''}</small></div><div class='km'><span class='${x.amt < 0 ? 'neg' : 'pos'}'>${x.amt < 0 ? '−' : '+'}${fmt(Math.abs(x.amt))}</span><small>${fmt(x.balance_after)}</small>${canUndo(x) ? `<small><button class='chip' data-wru='${x.id}'>↩ I-undo</button></small>` : ''}</div></div>`).join('')}` : ''}
   </section>
   <section class='card'><div class='ch'><h3>Mga top-up na naghihintay</h3><span class='mute'>${pend.length}</span></div>
   ${pend.length ? pend.map(x => `<div class='tpr'><div class='dv' data-tp='${x.id}'><span class='mute'>Naglo-load…</span></div><div><b>${E(nm(x.tech_id))}</b><p style='margin:2px 0'><b>${fmt(x.amt)}</b> · ${mth(x.method)} · Ref <b>${E(x.ref)}</b></p><small class='mute'>${dstr(x.created_at)} · ${tlabel(x.created_at)} · Balance ngayon: ${fmt(bal(x.tech_id))}</small>
    <input data-tn='${x.id}' placeholder='Dahilan kung tatanggihan (hal. walang pumasok na pera)'><p class='err' data-te='${x.id}' role='alert'></p><div class='row2'><button class='btn' data-tok='${x.id}'>Aprubahan · +${fmt(x.amt)}</button><button class='btn alt' data-tno='${x.id}'>Tanggihan</button></div></div></div>`).join('') : `<p class='mute'>Walang naghihintay na top-up.</p>`}</section>
   <div class='grid2'>
-  <section class='card'><div class='ch'><h3>Balance ng bawat technician</h3></div>
-   ${T.length ? T.map(u => `<div class='li'><div class='av'>${esc(ini(u.name))}</div><div><b>${E(u.name)}</b><small>${WREQ && bal(u.id) < WMIN ? `<span class='pill no'>Kulang</span>` : `<span class='pill ok'>OK</span>`}</small></div><div class='km'>${fmt(bal(u.id))}<small><button class='chip' data-adj='${E(u.id)}'>+ Pera</button></small></div></div>`).join('') : `<p class='mute'>Wala pang technician.</p>`}
+  <section class='card' id='wbal'><div class='ch'><h3>Balance ng bawat technician</h3></div><div id='wrmsg'></div>
+   ${T.length ? T.map(u => `<div class='li'><div class='av'>${esc(ini(u.name))}</div><div><b>${E(u.name)}</b><small>${WREQ && bal(u.id) < WMIN ? `<span class='pill no'>Kulang</span>` : `<span class='pill ok'>OK</span>`}</small></div><div class='km'>${fmt(bal(u.id))}<small><button class='chip' data-adj='${E(u.id)}'>+ Pera</button>${bal(u.id) ? ` <button class='chip' data-wrs='${E(u.id)}'>Reset sa ₱0</button>` : ''}</small></div></div><div data-wrb='${E(u.id)}' hidden></div>`).join('') : `<p class='mute'>Wala pang technician.</p>`}
   </section>
   <section class='card'><div class='ch'><h3>Patakaran ng wallet at bayad</h3></div>
    <label class='prow'><span>Minimum na balance</span><span>₱ <input type='number' id='wmin' min='0' step='50' value='${WMIN}'></span></label>
@@ -2325,6 +2327,30 @@ function admWl() {
     if (error) return $('aje').textContent = 'Hindi na-save: ' + error.message;
     const who = nm(AJ); await loadTopups(); admWl(); $('adjf').insertAdjacentHTML('afterbegin', `<p class='note'>Na-save: ${m ? '−' : '+'}${fmt(v)} kay ${E(who)}. Bagong balance: ${fmt(bal(AJ))}.</p>`);
   };
+  // Reset ng wallet ng isang technician sa ₱0 (may kumpirmasyon, naka-log, at may Undo).
+  A.querySelectorAll('[data-wrs]').forEach(b => b.onclick = () => {
+    const id = b.dataset.wrs, box = A.querySelector(`[data-wrb='${id}']`), v = bal(id); if (!box) return;
+    A.querySelectorAll('[data-wrb]').forEach(x => { if (x != box) { x.hidden = true; x.innerHTML = '' } });
+    box.hidden = false;
+    box.innerHTML = `<p class='note'><b>I-reset sa ₱0 ang wallet ni ${E(nm(id))}?</b> Ang balance ngayon ay <b>${fmt(v)}</b>. ${v > 0 ? `Mababawas ang ${fmt(v)}` : `Madadagdagan ng ${fmt(-v)}`} para maging ₱0. Makikita ito ng technician sa "Mga galaw ng wallet" at naka-record kung sinong admin ang nag-reset.${WREQ ? ` Dahil naka-ACTIVE ang minimum na wallet, maa-offline siya hanggang mag-top up.` : ''} Pwede itong i-undo.</p><label>Dahilan (opsyonal, makikita ng technician)<input data-wrn maxlength='150' placeholder='hal. Pagtatama ng balance'></label><label>I-type ang <b>RESET</b> para ituloy<input data-wrc autocomplete='off'></label><div class='row2'><button class='btn danger' data-wrok>I-reset sa ₱0</button><button class='btn alt' data-wrx>Huwag</button></div><p class='err' role='alert'></p>`;
+    const er = box.querySelector('.err'), ok = box.querySelector('[data-wrok]');
+    box.querySelector('[data-wrx]').onclick = () => { box.hidden = true; box.innerHTML = '' };
+    box.querySelector('[data-wrc]').oninput = () => er.textContent = ''; box.querySelector('[data-wrc]').focus();
+    ok.onclick = async () => {
+      if (box.querySelector('[data-wrc]').value.trim().toUpperCase() != 'RESET') return er.textContent = 'I-type ang RESET.';
+      ok.disabled = true; const { data, error } = await sb.rpc('admin_wallet_reset', { t: id, why: box.querySelector('[data-wrn]').value.trim() });
+      if (error) { ok.disabled = false; return er.textContent = 'Hindi na-reset: ' + error.message }
+      const who = nm(id); await loadTopups(); admWl();
+      $('wrmsg').innerHTML = `<p class='note wty' role='status'>Na-reset na sa ₱0 ang wallet ni ${E(who)} (dating ${fmt(v)}). <button class='chip' data-wru='${E(data)}'>↩ I-undo</button></p>`;
+      bindUndo(); $('wbal').scrollIntoView({ block: 'start' });
+    };
+  });
+  const bindUndo = () => A.querySelectorAll('[data-wru]').forEach(b => b.onclick = async () => {
+    b.disabled = true; const { error } = await sb.rpc('admin_wallet_reset_undo', { rid: +b.dataset.wru });
+    if (error) { b.disabled = false; const e = $('wrmsg'); if (e) e.innerHTML = `<p class='err' role='alert'>Hindi na-undo: ${E(error.message)}</p>`; return }
+    await loadTopups(); admWl(); $('wrmsg').innerHTML = `<p class='note wty' role='status'>Na-undo na ang reset. Naibalik ang pera sa wallet.</p>`; $('wbal').scrollIntoView({ block: 'start' });
+  });
+  bindUndo();
   $('wact').onclick = async () => {
     const v = !WREQ; busy('wact', true); const er = await saveSetting('wallet_required', v); busy('wact', false);
     if (er) return $('wae').textContent = 'Hindi na-save: ' + (er.message || er);
