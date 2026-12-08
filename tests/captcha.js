@@ -1,0 +1,61 @@
+// Test: CAPTCHA (Cloudflare Turnstile) sa log-in, sign-up at forgot password.
+// Patakbuhin: node tests/captcha.js
+const { chromium } = require("playwright");
+const http = require("http"), fs = require("fs"), path = require("path");
+const WWW = path.join(__dirname, "..", "www");
+const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
+const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(d) }) });
+const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -", m) };
+const FAKE_TS = `window.__tsn=0;window.turnstile={render(el,o){const n=++window.__tsn;el.textContent='widget';if(!window.__tsHold)setTimeout(()=>o.callback('tok-'+n),60);return 'w'+n},remove(){}};window.__ts&&window.__ts();`;
+async function run(b, url, key) {
+  const ctx = await b.newContext({ serviceWorkers: "block" }); const p = await ctx.newPage();
+  const errs = []; p.on("pageerror", e => errs.push(e.message));
+  let tsLoads = 0;
+  await ctx.addInitScript(() => { localStorage.setItem("cf_terms", "2026-11-27"); localStorage.setItem("cf_pwa_x", Date.now()); localStorage.setItem("cf_loc", "1") });
+  await p.route("**/vendor/supabase.js", r => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8") }));
+  await p.route("**/config.js*", r => r.fulfill({ contentType: "application/javascript", body: `window.COOLFIX_CONFIG={supabaseUrl:"x",supabaseAnonKey:"y",captchaKey:${JSON.stringify(key)}}` }));
+  await p.route("https://challenges.cloudflare.com/**", r => { tsLoads++; r.fulfill({ contentType: "application/javascript", body: FAKE_TS }) });
+  await p.goto(url); await p.waitForTimeout(300);
+  await p.evaluate(() => {
+    window.__calls = [];
+    ["signInWithPassword", "signUp", "resetPasswordForEmail"].forEach(k => { const o = sb.auth[k].bind(sb.auth); sb.auth[k] = (...a) => { __calls.push([k, JSON.parse(JSON.stringify(a))]); return o(...a) } });
+  });
+  return { p, ctx, errs, loads: () => tsLoads };
+}
+(async () => {
+  await new Promise(r => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`;
+  const b = await chromium.launch();
+
+  // 1) Walang captchaKey: walang Turnstile na nilo-load, walang token
+  let { p, ctx, errs, loads } = await run(b, url, "");
+  if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) }
+  await p.fill("#f_e", "nobody@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(500);
+  let c = await p.evaluate(() => __calls);
+  ok(c[0] && c[0][0] == "signInWithPassword" && !(c[0][1][0].options || {}).captchaToken, "CAPTCHA off: log-in sends no token");
+  ok(loads() == 0, "CAPTCHA off: Turnstile script is not loaded");
+  ok(!errs.length, "CAPTCHA off: no page errors " + errs.join(" | "));
+  await ctx.close();
+
+  // 2) May captchaKey: bawat log-in at forgot password ay may bagong token
+  ({ p, ctx, errs, loads } = await run(b, url, "1x00000000000000000000AA"));
+  if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) }
+  await p.fill("#f_e", "nobody@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800);
+  c = await p.evaluate(() => __calls);
+  ok(c[0] && c[0][0] == "signInWithPassword" && c[0][1][0].options.captchaToken == "tok-1", "CAPTCHA on: log-in sends the Turnstile token");
+  ok(!(await p.$(".tsbox")), "CAPTCHA on: security check box closes after it passes");
+  await p.click("#go"); await p.waitForTimeout(800);
+  c = await p.evaluate(() => __calls);
+  ok(c[1] && c[1][1][0].options.captchaToken == "tok-2", "CAPTCHA on: a second try gets a fresh token");
+  ok(loads() == 1, "CAPTCHA on: Turnstile script loads only once");
+
+  // 3) Kinansela ang security check: hindi tumuloy ang log-in, may malinaw na mensahe
+  await p.evaluate(() => { window.__tsHold = true; __calls.length = 0 });
+  await p.click("#go"); await p.waitForTimeout(300);
+  ok(await p.isVisible(".tsbox"), "CAPTCHA on: security check box shows while waiting");
+  await p.click(".tsx"); await p.waitForTimeout(300);
+  ok((await p.evaluate(() => __calls.length)) == 0, "cancelled CAPTCHA: no log-in request is sent");
+  ok((await p.textContent("#er")).includes("security check"), "cancelled CAPTCHA: shows a clear message");
+  const fg = await p.$("#fp"); ok(!!fg, "forgot password button exists"); { await p.evaluate(() => { window.__tsHold = false; __calls.length = 0 }); await fg.click(); await p.waitForTimeout(800); c = await p.evaluate(() => __calls); const r = c.find(x => x[0] == "resetPasswordForEmail"); ok(r && r[1][1].captchaToken == "tok-4", "CAPTCHA on: forgot password sends a token") }
+  ok(!errs.length, "CAPTCHA on: no page errors " + errs.join(" | "));
+  await b.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(1) });

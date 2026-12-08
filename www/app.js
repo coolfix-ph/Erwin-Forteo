@@ -760,9 +760,29 @@ function authErr(e) {
   if (/not confirmed/i.test(m)) return "Hindi pa na-confirm ang email mo. Tingnan ang inbox mo para sa confirmation link.";
   if (/already registered|already exists/i.test(m)) return "May account na gamit ang email na ito. Subukang mag-log in.";
   if (/rate limit|too many/i.test(m)) return "Masyadong maraming subok. Maghintay ng ilang minuto.";
+  if (/captcha/i.test(m)) return "Hindi natapos ang security check (CAPTCHA). Subukan ulit, at siguraduhing may internet.";
   if (/banned/i.test(m)) return "Naka-ban ang account mo. Para sa reactivation, mag-message sa Facebook page ng CoolFix.";
   return "May problema: " + m;
 }
+// CAPTCHA (Cloudflare Turnstile) laban sa bot at spam. Naka-off ito hangga't walang captchaKey sa config.js.
+// Kapag naka-on, kailangan ng bagong token sa bawat sign-up, log-in, reset at resend ng email.
+let TSP = null;
+function loadTS() { return TSP || (TSP = new Promise((ok, no) => { if (window.turnstile) return ok(); window.__ts = () => ok(); const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__ts'; s.async = true; s.onerror = () => { TSP = null; no(new Error('captcha')) }; document.head.appendChild(s) })) }
+async function captcha() {
+  if (!CFG.captchaKey) return undefined;
+  await loadTS();
+  return new Promise((ok, no) => {
+    const box = document.createElement('div'); box.className = 'tsbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Security check');
+    box.innerHTML = '<div class="tsin"><b>Sinisigurado lang na hindi ka robot…</b><div class="tsw"></div><button type="button" class="chip tsx">Kanselahin</button></div>';
+    document.body.appendChild(box);
+    let id = null; const done = (fn, v) => { try { if (id !== null) window.turnstile.remove(id) } catch (e) {} box.remove(); fn(v) };
+    box.querySelector('.tsx').onclick = () => done(no, new Error('captcha cancelled'));
+    id = window.turnstile.render(box.querySelector('.tsw'), { sitekey: CFG.captchaKey, language: 'auto', appearance: 'interaction-only',
+      callback: t => done(ok, t), 'error-callback': () => done(no, new Error('captcha failed')), 'expired-callback': () => done(no, new Error('captcha expired')) });
+  });
+}
+// Kinukuha ang captcha token at ibinabalik ang error na pang-Supabase kapag pumalya.
+async function withCaptcha(fn) { let t; try { t = await captcha() } catch (e) { return { data: {}, error: { message: 'captcha: ' + e.message } } } return fn(t) }
 async function doSignup() {
   const v = i => ($(i)?.value || "").trim(), n = v("f_n"), p = normPhone(v("f_p")), e = v("f_e").toLowerCase(), w = $("f_w").value, a = v("f_a");
   const bad = !n ? "Ilagay ang buong pangalan mo." : !/^09\d{9}$/.test(p) ? "Mali ang mobile number. 10 digit ito na nagsisimula sa 9, hal. 917 123 4567." : !/^\S+@\S+\.\S+$/.test(e) ? "Mali ang email address." : w.length < 8 ? "Masyadong maikli ang password. Gamitin ang hindi bababa sa 8 character." : role == "technician" && !sset.size ? "Pumili ng kahit isang serbisyo." : role == "technician" && UNDER && !COID ? "Piliin ang company mo, o piliin ang Wala sa listahan." : role == "technician" && UNDER && COID == "other" && v("f_cn").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "technician" && nameBad(n) ? "Ilagay ang buo at totoong pangalan mo (pangalan at apelyido), katulad ng nasa valid ID mo." : role == "technician" && !v("f_it") ? "Piliin ang uri ng valid ID mo." : role == "technician" && !FILES.vid ? "I-upload ang litrato ng valid ID mo." : role == "technician" && haBad(v("f_ha")) ? "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya." : role == "technician" ? docErr() : role == "company" && v("f_co").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "company" && a.length < 3 ? "Ilagay ang address ng negosyo mo." : role == "customer" ? custSignupErr() : "";
@@ -782,7 +802,7 @@ async function doSignup() {
   }
   // Customer: hindi pwedeng gumawa ng bagong account ang naka-ban (parehong email o cellphone).
   if (role == "customer") { const { data: cb } = await sb.rpc("cust_signup_check", { p_email: e, p_phone: p }); if (cb == 'banned') { busy("go", false); err = ''; $("er").innerHTML = `Naka-ban ang customer account na gamit ang email o cellphone na ito, kaya hindi ka makakagawa ng bagong account. Para sa reactivation, ${contactH()}.`; return } }
-  const { data, error } = await sb.auth.signUp({ email: e, password: w, options: { emailRedirectTo: redirect(), data: { ...tid, role, name: n, phone: p, addr: a, terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}) } } });
+  const { data, error } = await withCaptcha(captchaToken => sb.auth.signUp({ email: e, password: w, options: { captchaToken, emailRedirectTo: redirect(), data: { ...tid, role, name: n, phone: p, addr: a, terms_v: localStorage.getItem("cf_terms") || TERMS_V, services: role == "technician" ? [...sset] : [], cert_type: role == "technician" ? CT : null, ...(role == "technician" && UNDER ? (COID == "other" ? { company_name: v("f_cn") } : { company_id: COID }) : {}), ...(role == "company" ? { company: v("f_co"), reg_no: v("f_rg") } : {}) } } }));
   busy("go", false);
   if (error && role == "technician" && /COOLFIX_DUPID/.test(error.message || '')) { err = ''; $("er").innerHTML = `May technician account na gamit ang ID na ito. Kung sa iyo ito, mag-log in na lang, o ${contactH()}.`; return }
   if (error && role == "technician" && /COOLFIX_ADDR/.test(error.message || '')) { $("er").textContent = err = "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya."; return }
@@ -799,14 +819,14 @@ async function doLogin() {
   const e = $("f_e").value.trim().toLowerCase(), w = $("f_w").value;
   if (!e || !w) { $("er").textContent = err = "Ilagay ang email at password."; return }
   busy("go", true);
-  const { data, error } = await sb.auth.signInWithPassword({ email: e, password: w });
+  const { data, error } = await withCaptcha(captchaToken => sb.auth.signInWithPassword({ email: e, password: w, options: { captchaToken } }));
   busy("go", false);
   if (error) {
     $("er").textContent = err = authErr(error);
     // Hindi pa confirmed: pwedeng ipadala ulit ang confirmation email
     if (/not confirmed/i.test(error.message || '') && sb.auth.resend) {
       $("er").insertAdjacentHTML("beforeend", ` <button type="button" class="chip" id="rsnd">Ipadala ulit ang confirmation</button>`);
-      $("rsnd").onclick = async () => { const x = $("rsnd"); x.disabled = true; x.textContent = "Ipinapadala…"; const r = await sb.auth.resend({ type: "signup", email: e, options: { emailRedirectTo: location.origin + location.pathname } }); x.remove(); $("er").textContent = err = r.error ? authErr(r.error) : `Naipadala ulit sa ${e}. Tingnan ang inbox at ang Spam o Promotions folder.` };
+      $("rsnd").onclick = async () => { const x = $("rsnd"); x.disabled = true; x.textContent = "Ipinapadala…"; const r = await withCaptcha(captchaToken => sb.auth.resend({ type: "signup", email: e, options: { captchaToken, emailRedirectTo: location.origin + location.pathname } })); x.remove(); $("er").textContent = err = r.error ? authErr(r.error) : `Naipadala ulit sa ${e}. Tingnan ang inbox at ang Spam o Promotions folder.` };
     }
     return
   }
@@ -815,7 +835,7 @@ async function doLogin() {
 async function doForgot() {
   const e = $("f_e").value.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(e)) { $("er").textContent = "Ilagay muna ang email mo sa itaas."; return }
-  const { error } = await sb.auth.resetPasswordForEmail(e, { redirectTo: redirect() });
+  const { error } = await withCaptcha(captchaToken => sb.auth.resetPasswordForEmail(e, { captchaToken, redirectTo: redirect() }));
   if (error) { $("er").textContent = authErr(error); return }
   authView(`Nagpadala kami ng link sa <b>${esc(e)}</b> para makagawa ng bagong password.`);
 }
@@ -1906,7 +1926,7 @@ function acctBox() {
 // Sinusubukan muna ang kasalukuyang password, para hindi mapalitan ng iba kapag naiwang naka-login ang phone.
 async function acctCheck(pw) {
   const { data } = await sb.auth.getUser(), em = (data && data.user && data.user.email) || USER.email;
-  const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
+  const { error } = await withCaptcha(captchaToken => sb.auth.signInWithPassword({ email: em, password: pw, options: { captchaToken } }));
   return error ? 'Mali ang kasalukuyang password.' : '';
 }
 function bindAcct() {
@@ -2509,7 +2529,7 @@ function bindPw(u) {
   };
   $('pwl').onclick = async () => {
     const o = $('pwlo'); busy('pwl', true);
-    const { error } = await sb.auth.resetPasswordForEmail(u.email, { redirectTo: redirect() });
+    const { error } = await withCaptcha(captchaToken => sb.auth.resetPasswordForEmail(u.email, { captchaToken, redirectTo: redirect() }));
     busy('pwl', false);
     o.innerHTML = error ? `<p class='err'>Hindi naipadala: ${esc(authErr(error))}</p>` : `<p class='note wty'>Naipadala na ang reset link sa <b>${esc(u.email)}</b>. Sabihan siyang tingnan ang inbox at ang Spam folder.</p>`;
   };
