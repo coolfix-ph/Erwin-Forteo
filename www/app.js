@@ -927,9 +927,10 @@ function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) 
 $("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
-const rk = () => USER.role == 'customer' || USER.role == 'company' ? 'c' : 't';  // company = panig ng 'c' sa chat sa technician nila
-const myRead = c => new Date(rk() == 'c' ? c.read_c : c.read_t).getTime();
-const unreadOf = c => c.m.filter(m => m.f != rk() && m.ts > myRead(c)).length;
+// Panig ko sa usapan: 't' kapag ako ang tech_id (technician, o company na kinausap ng customer, 113), 'c' kapag customer_id.
+const rk = c => c && c.tech_id == USER.id ? 't' : c && c.customer_id == USER.id ? 'c' : USER.role == 'customer' || USER.role == 'company' ? 'c' : 't';
+const myRead = c => new Date(rk(c) == 'c' ? c.read_c : c.read_t).getTime();
+const unreadOf = c => c.m.filter(m => m.f != rk(c) && m.ts > myRead(c)).length;
 const unreadN = () => USER && USER.role != 'admin' ? CONVS.reduce((n, c) => n + unreadOf(c), 0) : 0;
 // ---------- Notifications ----------
 // Galing sa mga booking mismo ang listahan (walang hiwalay na table). Naka-save sa device kung hanggang kailan nabasa.
@@ -1295,6 +1296,7 @@ async function techSearch(q) {
 function coCard(c) {
   const T = ALLT.filter(t => TCI[t.id] == c.id), on = T.filter(t => t.online), pk = [...(on.length ? on : T)].sort((a, b) => dist(a) - dist(b))[0];
   return `<div class="tsr tsc"><div class="tph">${c.logo ? `<img class="av big" src="${esc(purl(c.logo))}" alt="Logo ng ${esc(c.name)}">` : '<div class="av big">🏢</div>'}<div><b class="tsn">${esc(c.name)}</b><br><span class="pill ok" style="display:inline-block;white-space:nowrap;margin:2px 0">✓ Verified ng CoolFix</span><small class="mute" style="display:block">🏢 Company${c.addr ? ' · ' + esc(c.addr) : ''}</small><small class="mute" style="display:block">${T.length} technician · ${on.length ? '🟢 ' + on.length + ' online ngayon' : '⚪ Walang online ngayon'}</small></div></div>
+  <button class="btn alt" data-cm="${esc(c.id)}" style="margin-bottom:6px">💬 Mag-message sa ${esc(c.name)}</button>
   ${pk ? `<button class="btn" data-rb="${esc(pk.id)}">I-book sa ${esc(c.name)}</button><small class="mute" style="display:block;margin:4px 0 6px">${on.length ? `Ibu-book sa pinakamalapit nilang online na technician (${esc(first(pk.n))}).` : 'Offline silang lahat ngayon: pumili ng schedule at aabisuhan sila.'}</small>` : ''}
   ${T.length ? `<details class="qf"><summary>Mga technician ng ${esc(c.name)} (${T.length})</summary>${T.map(tsrCard).join('')}</details>` : ''}</div>`;
 }
@@ -1310,6 +1312,7 @@ function bindFind(root) {
   f.onsubmit = async e => { e.preventDefault(); const q = $('tsq').value, bt = f.querySelector('[type=submit]'); bt.disabled = true; bt.textContent = 'Hinahanap…'; await techSearch(q); if (VIEW != 'home') return; home(); const x = $('tsb'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }) };
   if ($('tsx')) $('tsx').onclick = () => { TSQ = ''; TSR = null; TSC = null; TSE = ''; home(); const x = $('tsq'); if (x) x.focus() };
   root.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => { const t = ALLT.find(x => x.id == b.dataset.tm); if (t) openChat(t) });
+  root.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { const c = TCP[b.dataset.cm]; if (c) openChat({ id: c.id, n: c.name }) });
   root.querySelectorAll('.tsr details').forEach(d => d.addEventListener('toggle', () => { const id = d.querySelector(':scope > [id^=tsrv-]'); if (d.open && id && !id.dataset.l) { id.dataset.l = 1; reviewsInto(id, id.id.slice(5), first((ALLT.find(t => t.id == id.id.slice(5)) || {}).n)) } }));
 }
 
@@ -2101,7 +2104,7 @@ function stopWatch() { if (watchId != null) navigator.geolocation.clearWatch(wat
 function mine() { return CONVS.filter(c => c.m.length).sort((a, b) => (b.m.at(-1)?.ts || 0) - (a.m.at(-1)?.ts || 0)) }
 function inbox() {
   VIEW = "inbox"; const r = rk(), L = mine();
-  A.innerHTML = `<div class='panel au'><h2>Mensahe</h2>${L.length ? L.map(c => { const n = r == 'c' ? c.tech_name : c.cust_name, l = c.m.at(-1), u = unreadOf(c); return `<button class='t' data-k='${esc(c.id)}'>${avH(n, avId(r == 'c' ? c.tech_id : c.customer_id))}<div><b>${esc(n)}</b><small>${esc(l.t.slice(0, 44))}</small></div><div class='km'>${tm(l.ts)}${u ? `<small><span class='badge'>${u}</span></small>` : ''}</div></button>` }).join('') : `<p class='mute'>Wala ka pang mensahe. ${r == 'c' ? 'Pumili ng technician sa Hanapin at i-tap ang Mag-message.' : 'Lalabas dito ang mga mensahe ng customer.'}</p>`}</div>`;
+  A.innerHTML = `<div class='panel au'><h2>Mensahe</h2>${L.length ? L.map(c => { const r = rk(c), n = r == 'c' ? c.tech_name : c.cust_name, l = c.m.at(-1), u = unreadOf(c); return `<button class='t' data-k='${esc(c.id)}'>${avH(n, avId(r == 'c' ? c.tech_id : c.customer_id))}<div><b>${esc(n)}</b><small>${esc(l.t.slice(0, 44))}</small></div><div class='km'>${tm(l.ts)}${u ? `<small><span class='badge'>${u}</span></small>` : ''}</div></button>` }).join('') : `<p class='mute'>Wala ka pang mensahe. ${r == 'c' ? 'Pumili ng technician sa Hanapin at i-tap ang Mag-message.' : 'Lalabas dito ang mga mensahe ng customer.'}</p>`}</div>`;
   A.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { CUR = b.dataset.k; show() });
 }
 async function openChat(t) {
@@ -2125,7 +2128,7 @@ async function openChatWithCustomer(j) {
 }
 function alertNote(m) { const p = VIEW == "pick" || VIEW == "track" || VIEW == "home" ? $("panel") : A.firstElementChild || A; p.insertAdjacentHTML("afterbegin", `<p class="err">${esc(m)}</p>`) }
 function markRead(c) {
-  const col = rk() == 'c' ? 'read_c' : 'read_t', now = new Date().toISOString();
+  const col = rk(c) == 'c' ? 'read_c' : 'read_t', now = new Date().toISOString();
   if (unreadOf(c) == 0 && c[col]) return;
   c[col] = now; sb.from("conversations").update({ [col]: now }).eq("id", c.id).then(() => { }); tabsBar();
 }
@@ -2153,12 +2156,12 @@ function qBtn(t, r) {
   return `<button class='qcb' data-qopen='${m[1]}'>${l}</button>`;
 }
 function chatView(f) {
-  const c = CONVS.find(x => x.id == CUR), r = rk();
+  const c = CONVS.find(x => x.id == CUR), r = rk(c);
   if (!c) { CUR = null; return inbox() }
   VIEW = "chat"; markRead(c);
   const keep = $('mi') ? $('mi').value : '';
-  const n = r == 'c' ? c.tech_name : c.cust_name, qr = r == 't' ? ['Papunta na po ako.', 'Ilang unit po ang aircon?', 'Pwede po ba bukas ng umaga?'] : USER.role == 'company' ? ['Nasaan ka na?', 'Tapos na ba ang job?', 'Salamat!'] : ['Magkano po ang cleaning?', 'Pwede po ba ngayon?', 'Salamat po!'];
-  A.innerHTML = `<div class='panel au chat'><div class='ch-h'><button class='chip' id='cb'>‹ Bumalik</button>${avH(n, avId(r == 'c' ? c.tech_id : c.customer_id))}<b>${esc(n)}</b></div><div class='msgs' id='ms'>${c.m.map(m => `<div class='b ${m.f == r ? 'me' : 'them'}${m.file ? ' fb' : ''}'>${m.file ? fileBubble(m) : esc(m.t)}${qBtn(m.t, r)}<small>${tm(m.ts)}</small></div>`).join('') || '<p class="mute">Simulan ang usapan. Mag-hi!</p>'}</div><div class='chips' style='margin:8px 0'>${qr.map(q => `<button class='chip' data-q='${esc(q)}'>${esc(q)}</button>`).join('')}</div><div class='send'><label class='att' title='Mag-attach ng larawan o file' aria-label='Mag-attach ng larawan o file'><input type='file' id='mf' accept='image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,video/mp4,video/quicktime' hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></label><input id='mi' placeholder='Mag-type ng mensahe' maxlength='500' autocomplete='off'><button class='btn' id='sn' style='width:auto;margin:0;padding:10px 16px'>Ipadala</button></div><p class="err" id="ce" role="alert"></p></div>`;
+  const n = r == 'c' ? c.tech_name : c.cust_name, co = USER.role == 'company' && r == 't', qr = co ? ['Salamat sa pag-message! Saan po ang lugar ninyo?', 'Ilang unit po ang aircon?', 'Ipapasa po namin sa technician namin.'] : r == 't' ? ['Papunta na po ako.', 'Ilang unit po ang aircon?', 'Pwede po ba bukas ng umaga?'] : USER.role == 'company' ? ['Nasaan ka na?', 'Tapos na ba ang job?', 'Salamat!'] : ['Magkano po ang cleaning?', 'Pwede po ba ngayon?', 'Salamat po!'];
+  A.innerHTML = `<div class='panel au chat'><div class='ch-h'><button class='chip' id='cb'>‹ Bumalik</button>${avH(n, avId(r == 'c' ? c.tech_id : c.customer_id))}<b>${esc(n)}</b>${co ? `<button class='chip' id='cen' type='button' style='margin-left:auto'>📨 I-endorse sa technician</button>` : ''}</div><div class='msgs' id='ms'>${c.m.map(m => `<div class='b ${m.f == r ? 'me' : 'them'}${m.file ? ' fb' : ''}'>${m.file ? fileBubble(m) : esc(m.t)}${qBtn(m.t, r)}<small>${tm(m.ts)}</small></div>`).join('') || '<p class="mute">Simulan ang usapan. Mag-hi!</p>'}</div><div class='chips' style='margin:8px 0'>${qr.map(q => `<button class='chip' data-q='${esc(q)}'>${esc(q)}</button>`).join('')}</div><div class='send'><label class='att' title='Mag-attach ng larawan o file' aria-label='Mag-attach ng larawan o file'><input type='file' id='mf' accept='image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,video/mp4,video/quicktime' hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></label><input id='mi' placeholder='Mag-type ng mensahe' maxlength='500' autocomplete='off'><button class='btn' id='sn' style='width:auto;margin:0;padding:10px 16px'>Ipadala</button></div><p class="err" id="ce" role="alert"></p></div>`;
   const ms = $('ms'); ms.scrollTop = ms.scrollHeight;
   $('mi').value = keep;
   const go = async t => {
@@ -2170,9 +2173,11 @@ function chatView(f) {
     $('mi').value = ''; chatView(1);
   };
   $('cb').onclick = () => { CUR = null; show() };
+  // Company: ipasa sa technician ang customer na nag-message (napupunan ang pangalan; idagdag ang address at pin sa form).
+  if ($('cen')) $('cen').onclick = () => { ENF = { name: c.cust_name }; ENPIN = null; CUR = null; TAB = 'en'; tabsBar(); show() };
   $('sn').onclick = () => go($('mi').value); $('mi').onkeydown = e => { if (e.key == 'Enter') go($('mi').value) };
   A.querySelectorAll('[data-q]').forEach(b => b.onclick = () => go(b.dataset.q));
-  A.querySelectorAll('[data-qopen]').forEach(b => b.onclick = async () => { const id = +b.dataset.qopen; if (!QREQ.some(x => x.id == id)) await loadQ(); if (rk() == 't') qEdit(id); else { CUR = null; TAB = 'find'; TRACK = null; show(); const e = $('qc-' + id); if (e) { e.scrollIntoView({ behavior: 'smooth', block: 'center' }); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1500) } } });
+  A.querySelectorAll('[data-qopen]').forEach(b => b.onclick = async () => { const id = +b.dataset.qopen; if (!QREQ.some(x => x.id == id)) await loadQ(); if (r == 't' && USER.role == 'technician') qEdit(id); else { CUR = null; TAB = 'find'; TRACK = null; show(); const e = $('qc-' + id); if (e) { e.scrollIntoView({ behavior: 'smooth', block: 'center' }); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1500) } } });
   $('mf').onchange = async e => {
     const fl = e.target.files[0]; e.target.value = ''; if (!fl) return;
     if (fl.size > FMAX) { $('ce').textContent = `Masyadong malaki ang file (hanggang ${FMAX / 1048576} MB lang).`; return }

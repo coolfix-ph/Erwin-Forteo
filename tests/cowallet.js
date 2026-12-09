@@ -101,6 +101,22 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
   ok(pu[0].startsWith('data:image/png') && pu[1] == 'img/tech-pin.png', "company tech gets a logo pin, others keep the CoolFix pin");
   await shot("cw-5-custmap");
 
+  // 8) Customer → company na chat (113), at ipapasa ng company sa technician
+  await p.evaluate(async () => { TAB = 'find'; show(); await techSearch('lamig aircon'); home() }); await p.waitForTimeout(400);
+  ok(await p.isVisible("[data-cm=lamig]"), "company card has a message button");
+  await p.click("[data-cm=lamig]"); await p.waitForTimeout(400);
+  await p.fill("#mi", "Hello po, magkano ang cleaning ng 2 aircon?"); await p.click("#sn"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __DB.messages.some(m => m.sender == "c" && m.body.includes("magkano ang cleaning")) && __DB.conversations.some(c => c.customer_id == "maria" && c.tech_id == "lamig")), "customer messages the company itself");
+  await login("lamig"); await tab("chat");
+  ok((await p.textContent("#auth")).includes("Maria"), "company sees the customer's message in Mensahe");
+  await p.click("[data-k]:has-text('Maria')"); await p.waitForTimeout(300);
+  await p.fill("#mi", "Salamat po! Saan po ang lugar ninyo?"); await p.click("#sn"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __DB.messages.some(m => m.sender == "t" && m.body.includes("Saan po ang lugar"))), "company replies on the company side of the chat");
+  ok(!(await p.textContent(".msgs")).includes("Simulan"), "both messages show in the company chat");
+  await shot("cw-6-cochat");
+  await p.click("#cen"); await p.waitForTimeout(400);
+  ok(await p.inputValue("#en_n") == "Maria Reyes", "I-endorse from the chat opens the endorse form with the customer's name");
+
   ok(errs.length == 0, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });
