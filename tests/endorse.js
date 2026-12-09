@@ -37,6 +37,9 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   // 1) Company: bagong endorsement mula sa inquiry
   await login("lamig@test.com");
   ok(await p.isVisible("[data-t=en]"), "company has an Endorse tab");
+  ok(await p.isVisible("#coen"), "company dashboard has an I-endorse button");
+  await p.click("#coen"); await p.waitForTimeout(300);
+  ok(await p.isVisible("#en_t"), "dashboard button opens the endorse form");
   await tab("en");
   const opts = await p.$$eval("#en_t option", o => o.map(x => x.value));
   ok(opts.includes("ben") && opts.includes("ana") && !opts.includes("pend") && !opts.includes("solo"), "only confirmed technicians can be chosen");
@@ -45,8 +48,11 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   await p.fill("#en_n", "Juan Santos"); await p.fill("#en_p", "0917 555 1234"); await p.fill("#en_a", "5 Rizal Ave, Brgy Poblacion, Makati");
   await p.fill("#en_s", "Aircon repair: hindi lumalamig ang 1.5 HP split type");
   await p.fill("#en_o", "Nag-message sa Facebook page. Sa gate, hanapin si Aling Nena.");
+  ok(await p.isVisible("#enpb"), "inquiry form has a pin-on-map button");
+  await p.evaluate(() => { ENPIN = { lat: 14.556, lng: 121.023 } });  // ang addressPicker mismo ay sinubukan na sa sign-up
   await shot("en-1-company-form", false);
   await p.click("#en_go"); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => { const e = __DB.endorsements.find(x => x.cust_name == "Juan Santos"); return e.cust_lat == 14.556 && e.cust_lng == 121.023 }), "inquiry endorsement keeps the company's pin");
   ok((await p.textContent("#auth")).includes("Naipasa na kay Ben Cruz"), "company sees confirmation");
   ok(await p.evaluate(() => __DB.endorsements.length == 1 && __DB.endorsements[0].tech_id == "ben" && __DB.endorsements[0].source == "inquiry"), "endorsement saved for Ben");
   ok((await p.textContent("#enl")).includes("Juan Santos"), "endorsement listed for the company");
@@ -55,6 +61,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   await tab("jo");
   ok(await p.isVisible("[data-joen='601']"), "active job order has an I-endorse button");
   await p.click("[data-joen='601']"); await p.waitForTimeout(500);
+  ok(!(await p.isVisible("#enpin")), "pin button is hidden when the customer comes from a booking (booking pin is used)");
   ok(await p.inputValue("#en_n") == "Maria Reyes Santos" && await p.inputValue("#en_p") == "09171112222" && (await p.inputValue("#en_a")).includes("Mabini"), "booking details are filled in");
   await p.selectOption("#en_t", "ben"); await p.click("#en_go"); await p.waitForTimeout(400);
   ok(await p.evaluate(() => __DB.endorsements.some(e => e.booking_id == 601 && e.source == "booking")), "endorsement from a booking is linked to it");
@@ -109,6 +116,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   await p.evaluate(async id => { __DB.endorsements.find(e => e.id == id).status = "Papunta na"; Object.assign(__DB.profiles.find(x => x.id == "ben"), { lat: 14.6, lng: 121.0, loc_at: new Date(Date.now() - 120e3).toISOString() }); CM.at = 0; await loadEn(); enList() }, jid);
   await p.waitForTimeout(600);
   const lc = await p.textContent(`#en-${jid} [data-enloc]`);
+  ok(lc.includes("mula sa customer"), "company sees how far the technician is from the customer's pin");
   ok(lc.includes("Lokasyon ni") && lc.includes("2 min ang nakalipas") && await p.isVisible(`#en-${jid} .enlm .cmav`), "company sees the technician's live location on an on-the-way endorsement");
   ok(!(await p.isVisible(`#en-${mid} [data-enloc]`)), "no location box on a returned endorsement");
   if (process.env.SHOTS) await p.waitForTimeout(1500), await p.locator(`#en-${jid}`).screenshot({ path: require("path").join(process.env.SHOTS, "en-loc.png") });
