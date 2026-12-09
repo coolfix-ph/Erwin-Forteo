@@ -917,14 +917,14 @@ async function enter() {
     await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits(), loadTCO()]); const rn = await autoRef(), pn = await initPromo(); show(); initGM(); addrPin(); if (rn) alertNote2(rn); if (pn) alertNote2(pn);
     useRegion(); getLoc().then(p => { if (p) { C = p; CK = true; useRegion(); custPing(); TECHS.forEach(place); if (VIEW == "home") home(); if (GL) mapMe() } });
   } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts(), loadRFQ(), loadCB(), loadARemit()]); ARFAT = Date.now(); show(); admPins(); admAuto() }
-  else if (u.role == "company") { REMIT = null; await Promise.all([loadCo(), loadSR(), loadWallet(), loadRemit(), loadTP(), loadEn()]); show() }
-  else { REMIT = null; REMIT_AT = Date.now(); await loadPayer(); await Promise.all([loadWallet(), loadSR(), loadCerts(), loadReports(), loadEdits(), loadRemit(), loadTP(), loadEn()]); syncWatch(); { const k = techPending(); if (k) nag(k) } if (PMRET) TAB = 'wl'; show(); if (PMRET) { const r = PMRET; PMRET = ''; A.firstElementChild.insertAdjacentHTML('afterbegin', r == 'ok' ? `<p class="note">Salamat! Papasok ang credits sa wallet mo sa loob ng ilang segundo, kapag nakumpirma na ng PayMongo ang bayad.</p>` : `<p class="note">Hindi natuloy ang bayad. Walang nabawas sa iyo. Pwede mong subukan ulit.</p>`) } }
+  else if (u.role == "company") { REMIT = null; await Promise.all([loadCo(), loadSR(), loadWallet(), loadRemit(), loadTP(), loadEn(), loadNotes()]); show() }
+  else { REMIT = null; REMIT_AT = Date.now(); await loadPayer(); await Promise.all([loadWallet(), loadSR(), loadCerts(), loadReports(), loadEdits(), loadRemit(), loadTP(), loadEn(), loadNotes()]); syncWatch(); { const k = techPending(); if (k) nag(k) } if (PMRET) TAB = 'wl'; show(); if (PMRET) { const r = PMRET; PMRET = ''; A.firstElementChild.insertAdjacentHTML('afterbegin', r == 'ok' ? `<p class="note">Salamat! Papasok ang credits sa wallet mo sa loob ng ilang segundo, kapag nakumpirma na ng PayMongo ang bayad.</p>` : `<p class="note">Hindi natuloy ang bayad. Walang nabawas sa iyo. Pwede mong subukan ulit.</p>`) } }
   deepLink();
   if (u.role != 'admin') pushSub(false).then(r => { if (r == 'on' && (VIEW == 'dash' || VIEW == 'me' || VIEW == 'track')) document.querySelectorAll('.pushb').forEach(x => x.remove()) });
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; BCO = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); NOTES = []; NTE = null; NTSEEN = {}; if (NTT) { clearInterval(NTT); NTT = null } stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; BCO = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 // Panig ko sa usapan: 't' kapag ako ang tech_id (technician, o company na kinausap ng customer, 113), 'c' kapag customer_id.
@@ -947,6 +947,7 @@ function notifs() {
     }
   });
   enNotifs().forEach(n => L.push(n));
+  ntNotifs().forEach(n => L.push(n));
   REPS.filter(x => x.reporter_id == USER.id && x.status != 'bago').forEach(x => L.push({ rep: x.id, ts: tms(x.updated_at), k: x.status == 'naresolba' ? 'Natapos' : 'Tinanggap', t: `Report ${x.code}: ${RPS[x.status]}`, s: x.admin_note || RCAT[x.cat] }));
   return L.sort((a, b) => b.ts - a.ts).slice(0, 30);
 }
@@ -962,6 +963,7 @@ function bell() {
 }
 function openNotif(n) {
   if (n.rep) { TAB = 'cs'; CUR = null; show(); return }
+  if (n.nt) { TAB = 'nt'; CUR = null; show(); setTimeout(() => ntGo(n.nt), 50); return }
   if (n.en) { TAB = 'en'; CUR = null; show(); setTimeout(() => enGo(n.en), USER.role == 'company' ? 400 : 50); return }
   if (n.qr) { TAB = USER.role == 'customer' ? 'find' : 'dash'; CUR = null; TRACK = null; show(); return }
   const b = TX.find(x => x.id == n.id); if (!b) return;
@@ -1021,12 +1023,13 @@ function npop(L) {
 }
 function tabList() {
   const c = USER.role == 'customer', ad = USER.role == 'admin';
-  if (USER.role == 'company') return [['co', 'Dashboard'], ['en', 'Endorse'], ['chat', 'Mensahe'], ['jo', 'Job orders'], ['tr', 'Report'], ['wl', 'Wallet'], ['pm', 'Promo'], ['rt', 'Presyo'], ['me', 'Account']];
-  return ad ? [['ov', 'Overview'], ['bk', 'Bookings'], ['vq', 'VRV/VRF'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ...(enMine() ? [['en', 'Endorsement']] : []), ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
+  if (USER.role == 'company') return [['co', 'Dashboard'], ['en', 'Endorse'], ['nt', 'Notes'], ['chat', 'Mensahe'], ['jo', 'Job orders'], ['tr', 'Report'], ['wl', 'Wallet'], ['pm', 'Promo'], ['rt', 'Presyo'], ['me', 'Account']];
+  return ad ? [['ov', 'Overview'], ['bk', 'Bookings'], ['vq', 'VRV/VRF'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ...(enMine() ? [['en', 'Endorsement']] : []), ['nt', 'Notes'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
 }
 const ICON = { bk: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2 2 4-4"/>', vq: '<rect x="3" y="5" width="18" height="8" rx="2"/><path d="M7 17v3M12 17v3M17 17v3M7 9h10"/>', co: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', cp: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', pm: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01M15 9l-6 6M9.5 9.5h.01M14.5 14.5h.01"/>', cu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', cs: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6M12 16.5v.01"/>', rp: '<path d="M5 21V4h11l-1.5 4L16 12H5"/>', ov: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>', rq: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13l2 2 4-4"/>', tx: '<path d="M4 6h16M4 12h16M4 18h10"/>', tt: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/>', sv: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', pr: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/>', rg: '<path d="M4 4h12l4 4v12H4zM8 12h8M8 16h5"/>', wl: '<path d="M3 7h16v12H3zM3 7l12-4v4M15 13h2"/>' };
 // Sidebar icons ng company (iba ang 'me' ng customer/technician na walang icon).
 ICON.en = '<path d="M4 12h12M12 6l6 6-6 6"/><circle cx="20" cy="5" r="2"/>';
+ICON.nt = '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7M9 19h4"/>';
 const COIC = { en: '<path d="M4 12h12M12 6l6 6-6 6"/><circle cx="20" cy="5" r="2"/>', jo: '<path d="M9 3h6v3H9zM6 5H4v16h16V5h-2M8 11h8M8 15h6"/>', tr: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', rt: ICON.pr, me: ICON.cu, chat: '<path d="M4 5h16v11H8l-4 4z"/>' };
 const tic = k => (USER.role == 'company' && COIC[k]) || ICON[k];
 function tabsBar() {
@@ -1042,13 +1045,14 @@ function show() {
   $('app').hidden = !mapTab; A.hidden = mapTab;
   if (mapTab) return TRACK ? trackView() : home();
   if (TAB == 'rg') { VIEW = "rg"; rateGuide() }
-  else if (USER.role == 'company') TAB == 'me' ? coAccount() : TAB == 'rt' ? coRates() : TAB == 'jo' ? coJobs() : TAB == 'tr' ? coReport() : TAB == 'en' ? coEndorse() : TAB == 'wl' ? walletView() : TAB == 'pm' ? techPromo() : TAB == 'chat' ? (CUR ? chatView() : inbox()) : coDash();
+  else if (USER.role == 'company') TAB == 'me' ? coAccount() : TAB == 'rt' ? coRates() : TAB == 'jo' ? coJobs() : TAB == 'tr' ? coReport() : TAB == 'en' ? coEndorse() : TAB == 'nt' ? notesView() : TAB == 'wl' ? walletView() : TAB == 'pm' ? techPromo() : TAB == 'chat' ? (CUR ? chatView() : inbox()) : coDash();
   else if (ad) adminView();
   else if (TAB == 'chat') CUR ? chatView(1) : inbox();
   else if (TAB == 'me') profile();
   else if (TAB == 'cs') USER.role == 'technician' ? incidentView() : reportView();
   else if (TAB == 'wl') walletView();
   else if (TAB == 'en' && enMine()) techEn();
+  else if (TAB == 'nt') notesView();
   else techDash();
 }
 
@@ -3096,6 +3100,7 @@ function deepLink(h) {
   if ((m = h.match(/#b=(\d+)/))) { const b = TX.find(x => x.id == m[1]); if (b) openNotif({ id: b.id }) }
   else if ((m = h.match(/#c=([\w-]+)/))) { if (CONVS.some(x => x.id == m[1])) { CUR = m[1]; TAB = 'chat'; show() } }
   else if (h == '#me' && USER.role != 'admin') { TAB = 'me'; show() }
+  else if (h == '#nt' && ntOn()) { TAB = 'nt'; CUR = null; show() }
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.cf == 'open' && d.u) deepLink(d.u.slice(d.u.indexOf('#'))) });
 
@@ -4890,6 +4895,99 @@ function bindQrAdm(re) {
     say('Na-save na.');
   };
 }
+
+// ---------- Notes na may paalala (116_notes.sql): technician at company ----------
+// Naglalagay ng note para sa naka-schedule na gawa (petsa at oras). Dalawang paalala: 1 araw bago at 3 oras bago.
+// Kahit sarado ang app, ang server (cron) ang nagpapadala ng push. Habang bukas ang app, lumalabas din sa bell at pop-up.
+var NOTES = [], NTE = null, NTT = null, NTSEEN = {};
+const ntOn = () => !!(USER && (USER.role == 'technician' || USER.role == 'company'));
+const NT_D = 864e5, NT_3H = 3 * 3600e3;
+const ntMNL = { timeZone: 'Asia/Manila' };
+const ntWhen = x => new Date(x).toLocaleString('en-PH', { ...ntMNL, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const ntDay = x => new Date(tms(x) + 8 * 3600e3).toISOString().slice(0, 10);   // YYYY-MM-DD sa oras ng Pilipinas
+const ntHM = x => new Date(tms(x) + 8 * 3600e3).toISOString().slice(11, 16);
+const ntLeft = x => { const m = Math.round((tms(x) - Date.now()) / 6e4); if (m < 0) return 'nakalipas na'; if (m < 60) return `${m} minuto na lang`; if (m < 1440) return `${Math.floor(m / 60)} oras${m % 60 ? ' ' + (m % 60) + ' min' : ''} na lang`; const d = Math.round(m / 1440); return d == 1 ? 'bukas' : `${d} araw pa` };
+async function loadNotes() { if (!ntOn()) { NOTES = []; return } const { data, error } = await sb.from('notes').select('*').eq('user_id', USER.id).order('due_at', { ascending: true }).limit(500); if (error) console.error('notes', error); else NOTES = data || []; ntTimer() }
+// Mga paalalang dapat nang lumabas (pareho ang patakaran sa server: 1 araw kung nailagay nang mas maaga sa 20 oras; 3 oras kung mas maaga sa 2 oras).
+function ntNotifs() {
+  if (!ntOn()) return []; const now = Date.now(), L = [];
+  NOTES.filter(n => !n.done && tms(n.due_at) > now - NT_3H).forEach(n => {
+    const due = tms(n.due_at), set = tms(n.set_at || n.created_at), s = ntWhen(n.due_at) + (n.body ? ' · ' + n.body.slice(0, 80) : '');
+    if (now >= due - NT_D && set <= due - 20 * 3600e3 && now < due - NT_3H) L.push({ nt: n.id, ts: due - NT_D, k: 'Tinanggap', t: 'Paalala: bukas na · ' + n.title, s, key: 'nt1-' + n.id + '-' + due });
+    if (now >= due - NT_3H && set <= due - 2 * 3600e3) L.push({ nt: n.id, ts: due - NT_3H, k: 'Tinanggap', t: 'Paalala: 3 oras na lang · ' + n.title, s, key: 'nt2-' + n.id + '-' + due });
+  });
+  return L;
+}
+// Bawat 30 segundo habang bukas ang app: kapag may bagong paalala, pop-up at tunog.
+function ntTimer() {
+  if (NTT) { clearInterval(NTT); NTT = null } if (!ntOn()) return;
+  ntNotifs().forEach(n => NTSEEN[n.key] = 1);
+  NTT = setInterval(() => {
+    if (!ntOn()) { clearInterval(NTT); NTT = null; return }
+    const F = ntNotifs().filter(n => !NTSEEN[n.key]); if (!F.length) return;
+    F.forEach(n => NTSEEN[n.key] = 1); const n = F[F.length - 1];
+    toast(n); bell();
+    try { navigator.vibrate && navigator.vibrate([150, 80, 150]) } catch (e) { }
+    try { if (!PUSHED && "Notification" in window && Notification.permission == "granted" && document.hidden) new Notification(n.t, { body: n.s, icon: "img/logo.png", tag: "nt" + n.nt }) } catch (e) { }
+    if (VIEW == 'nt') notesView();
+  }, 30e3);
+}
+function ntCard(n) {
+  const due = tms(n.due_at), past = due < Date.now(), r1 = due - NT_D, r2 = due - NT_3H, set = tms(n.set_at || n.created_at);
+  const rem = n.done ? '' : `<small class='mute ntr'>🔔 Paalala: ${set <= due - 20 * 3600e3 ? `${Date.now() >= r1 ? '✓ ' : ''}1 araw bago (${ntWhen(r1)})` : '<s>1 araw bago</s> (wala na, malapit na)'} · ${set <= due - 2 * 3600e3 ? `${Date.now() >= r2 ? '✓ ' : ''}3 oras bago (${ntWhen(r2)})` : '<s>3 oras bago</s> (wala na, malapit na)'}</small>`;
+  return `<div class='jb nt${n.done ? ' ntdone' : ''}' id='nt-${n.id}'><div class='rph'><b>${esc(n.title)}</b><span class='pill ${n.done ? 'ok' : past ? 'no' : 'wt'}'>${n.done ? 'Tapos na' : past ? 'Nakalipas na' : esc(ntLeft(n.due_at))}</span></div>
+  <p class='when' style='margin:4px 0'>📅 ${esc(ntWhen(n.due_at))}</p>
+  ${n.body ? `<p style='margin:4px 0;white-space:pre-wrap'>${esc(n.body)}</p>` : ''}${rem}
+  <div class='cact'>${n.done ? `<button class='chip' data-ntu='${n.id}'>Ibalik</button>` : `<button class='chip' data-ntd='${n.id}'>✓ Tapos na</button><button class='chip' data-nte='${n.id}'>I-edit</button>`}<button class='chip' data-ntx='${n.id}'>Burahin</button></div></div>`;
+}
+function notesView() {
+  VIEW = 'nt'; const e = NTE ? NOTES.find(x => x.id == NTE) : null; if (NTE && !e) NTE = null;
+  const now = Date.now(), O = NOTES.filter(n => !n.done && tms(n.due_at) >= now - NT_3H).sort((a, b) => tms(a.due_at) - tms(b.due_at));
+  const D = NOTES.filter(n => n.done || tms(n.due_at) < now - NT_3H).sort((a, b) => tms(b.due_at) - tms(a.due_at)).slice(0, 30);
+  const d0 = e ? ntDay(e.due_at) : ntDay(now + NT_D), t0 = e ? ntHM(e.due_at) : '09:00';
+  A.innerHTML = `<div class='panel au${USER.role == 'company' ? ' wide' : ''}'><h2 style='margin:0 0 4px'>Notes</h2>
+  <p class='mute' style='margin:0 0 8px;font-size:14px'>Ilagay dito ang mga naka-schedule mong gawa. May notification ka nang dalawang beses: <b>1 araw bago</b> at <b>3 oras bago</b> ang oras na pinili mo.</p>
+  ${pushBox('Para tumunog ang phone mo sa paalala ng notes mo, kahit sarado ang app.')}
+  <div class='jb' id='ntfm'><b>${e ? 'I-edit ang note' : 'Bagong note'}</b>
+  <label>Ano ang gagawin<input id='nt_t' maxlength='120' value='${esc(e ? e.title : '')}' placeholder='hal. Cleaning sa bahay ni Aling Nena'></label>
+  <label>Detalye (opsyonal)<textarea id='nt_b' maxlength='1000' rows='3' placeholder='hal. 2 unit split type, 12 Mabini St, tawagan muna sa 0917…'>${esc(e ? e.body : '')}</textarea></label>
+  <div class='row2 ntdt'><label style='flex:1'>Petsa<span class='ntin'><input type='date' id='nt_d' value='${d0}' min='${ntDay(now)}'><button class='chip' type='button' id='nt_cal' aria-label='Buksan ang kalendaryo'>📅</button></span></label>
+  <label style='flex:1'>Oras<span class='ntin'><input type='time' id='nt_h' value='${t0}'><button class='chip' type='button' id='nt_clk' aria-label='Pumili ng oras'>🕒</button></span></label></div>
+  <p class='err' id='nte' role='alert'></p>
+  <button class='btn' id='nt_go'>${e ? 'I-save ang pagbabago' : 'I-save ang note'}</button>${e ? `<button class='chip' id='nt_cx' style='margin-top:8px'>Huwag na</button>` : ''}</div>
+  <h2 style='margin:18px 0 4px'>Mga paparating${O.length ? ` <i class='badge'>${O.length}</i>` : ''}</h2>
+  ${O.length ? O.map(ntCard).join('') : `<p class='mute'>Wala ka pang naka-schedule. Ilagay sa itaas ang susunod mong gawa.</p>`}
+  ${D.length ? `<details style='margin-top:12px'><summary class='mute' style='cursor:pointer;font-size:14px'>Tapos na at nakalipas (${D.length})</summary>${D.map(ntCard).join('')}</details>` : ''}</div>`;
+  bindPush();
+  const pick = i => { try { $(i).showPicker() } catch (x) { $(i).focus() } };
+  $('nt_cal').onclick = () => pick('nt_d'); $('nt_clk').onclick = () => pick('nt_h');
+  if ($('nt_cx')) $('nt_cx').onclick = () => { NTE = null; notesView() };
+  $('nt_go').onclick = async () => {
+    const t = $('nt_t').value.trim(), bd = $('nt_b').value.trim(), dd = $('nt_d').value, hh = $('nt_h').value, er = $('nte'); er.textContent = '';
+    if (!t) { er.textContent = 'Ilagay kung ano ang gagawin.'; return }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dd)) { er.textContent = 'Pumili ng petsa (pindutin ang 📅).'; return }
+    if (!/^\d{2}:\d{2}/.test(hh)) { er.textContent = 'Pumili ng oras (pindutin ang 🕒).'; return }
+    const due = new Date(`${dd}T${hh.slice(0, 5)}:00+08:00`);
+    if (isNaN(due) || due.getTime() < Date.now() + 6e4) { er.textContent = 'Nakalipas na ang petsa at oras na iyan. Pumili ng mas huli.'; return }
+    const b = $('nt_go'); b.disabled = true;
+    const row = { title: t, body: bd, due_at: due.toISOString() };
+    const { error } = e ? await sb.from('notes').update(row).eq('id', e.id) : await sb.from('notes').insert({ ...row, user_id: USER.id });
+    if (error) { b.disabled = false; er.textContent = 'Hindi na-save: ' + error.message; return }
+    NTE = null; await loadNotes(); notesView(); bell();
+    const n = tms(due) - Date.now();
+    alertNote2(`Na-save ang note para sa <b>${esc(ntWhen(due))}</b>. ${n > 20 * 3600e3 ? 'Ipapaalala namin 1 araw bago at 3 oras bago.' : n > 2 * 3600e3 ? 'Malapit na ito, kaya ang paalala 3 oras bago na lang ang matatanggap mo.' : 'Malapit na ito, kaya wala nang paalala.'}`);
+  };
+  const upd = async (id, o) => { const { error } = await sb.from('notes').update(o).eq('id', id); if (error) { $('nte').textContent = 'Hindi na-save: ' + error.message; return } await loadNotes(); const y = scrollY; notesView(); scrollTo(0, y); bell() };
+  A.querySelectorAll('[data-ntd]').forEach(b => b.onclick = () => { b.disabled = true; upd(+b.dataset.ntd, { done: true }) });
+  A.querySelectorAll('[data-ntu]').forEach(b => b.onclick = () => { b.disabled = true; upd(+b.dataset.ntu, { done: false }) });
+  A.querySelectorAll('[data-nte]').forEach(b => b.onclick = () => { NTE = +b.dataset.nte; notesView(); $('ntfm').scrollIntoView({ behavior: 'smooth', block: 'start' }) });
+  A.querySelectorAll('[data-ntx]').forEach(b => b.onclick = async () => {
+    const n = NOTES.find(x => x.id == +b.dataset.ntx); if (!n || !confirm(`Burahin ang note na "${n.title}"?`)) return;
+    b.disabled = true; const { error } = await sb.from('notes').delete().eq('id', n.id); if (error) { b.disabled = false; $('nte').textContent = 'Hindi nabura: ' + error.message; return }
+    if (NTE == n.id) NTE = null; await loadNotes(); const y = scrollY; notesView(); scrollTo(0, y); bell();
+  });
+}
+function ntGo(id) { const c = $('nt-' + id); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1500) } }
 
 (async () => {
   if (RECOVERY) return;
