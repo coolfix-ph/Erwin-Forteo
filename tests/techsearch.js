@@ -31,7 +31,8 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     __DB.bookings.push({ id: 900, code: "CF-0900", customer_id: "maria", tech_id: "pedro", cust_name: "Maria Reyes", tech_name: "Pedro Lim", svc: "Aircon Cleaning: " + s0[0], items: { cart: [{ c: "Aircon cleaning", n: s0[0], q: 1 }], extras: [] }, address: "12 Mabini St, Quezon City", status: "Natapos", amount: s0[1] + 49, fee: 49, created_at: d, updated_at: d, done_at: d });
   });
   const login = async who => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(250) } await p.fill("#f_e", who + "@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800) };
-  const names = () => p.$$eval(".tsr .tsn", r => r.map(x => x.textContent));
+  const names = () => p.$$eval("#tsb > .tsr:not(.tsc) .tsn", r => r.map(x => x.textContent));
+  const cos = () => p.$$eval("#tsb .tsc > .tph .tsn", r => r.map(x => x.textContent)), coTechs = () => p.$$eval("#tsb .tsc details .tsn", r => r.map(x => x.textContent));
   const find = async q => { await p.fill("#tsq", q); await p.click("#tsf [type=submit]"); await p.waitForTimeout(250) };
 
   await login("maria");
@@ -87,14 +88,16 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     TCO = null; CART = []; cat = null; WANT = null; TAB = "find"; show();
   }); await p.waitForTimeout(250);
   await find("malamig aircon");
-  ok((await names()).join() == "Pedro Lim", "company name finds the confirmed technician only");
-  ok((await p.textContent(".tsr")).includes("🏢 Malamig Aircon Services"), "result shows the company name");
+  ok((await cos()).join() == "Malamig Aircon Services" && !(await names()).length, "company name shows the company profile, not a technician");
+  ok((await coTechs()).join() == "Pedro Lim", "company profile lists only its confirmed technicians");
+  const cc = await p.textContent("#tsb .tsc");
+  ok(cc.includes("Verified ng CoolFix") && cc.includes("1 technician") && cc.includes("I-book sa Malamig Aircon Services"), "company card shows verified badge, technician count and a book button");
   await find("MALAMIG");
-  ok((await names()).join() == "Pedro Lim", "company search ignores case");
+  ok((await cos()).join() == "Malamig Aircon Services", "company search ignores case");
   await find("pedro malamig");
   ok((await names()).join() == "Pedro Lim", "name and company words can be mixed");
   await find("bagong lamig");
-  ok(!(await names()).length, "company not yet approved by CoolFix is not searchable");
+  ok(!(await names()).length && !(await cos()).length, "company not yet approved by CoolFix is not searchable");
   await find("malamig");
   await p.evaluate(() => { $("tsb").scrollIntoView({ block: "start" }); scrollBy(0, -200) }); await shot("ts-5-company", false);
   await find("walang ganitong company");
