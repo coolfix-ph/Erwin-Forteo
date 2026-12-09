@@ -71,7 +71,7 @@ select,input{font:inherit;padding:9px;border-radius:8px;border:1px solid var(--l
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @keyframes pulse{0%{r:8;opacity:.6}100%{r:26;opacity:0}}
 [hidden]{display:none!important}
-.tsbox{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(9,18,51,.45);padding:16px}.tsin{background:var(--panel);color:var(--ink);border-radius:14px;padding:16px;max-width:360px;width:100%;text-align:center;display:grid;gap:12px;justify-items:center}
+.tsm:empty{display:none}.tsbox{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(9,18,51,.45);padding:16px}.tsin{background:var(--panel);color:var(--ink);border-radius:14px;padding:16px;max-width:360px;width:100%;text-align:center;display:grid;gap:12px;justify-items:center}
 header{flex-wrap:wrap}
 #auth{padding:0 14px}
 .au{max-width:440px;margin:14px auto}
@@ -388,7 +388,7 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 <script src="config.js?v=20261208-tskey"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261209-notes"></script>
+<script src="app.js?v=20261209-captcha"></script>
 <script src="pwa.js?v=20261201-1"></script>
 </body>
 </html>
