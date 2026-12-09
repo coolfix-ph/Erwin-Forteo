@@ -3,7 +3,7 @@
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
-const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
+const TYPES = { ".js": "application/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(d) }) });
 const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -", m) };
 const MOCK = fs.readFileSync(path.join(__dirname, "mock-supabase.js"), "utf8");
@@ -16,7 +16,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
  ['ben','ana','solo'].forEach(id=>__DB.wallets.push({tech_id:id,balance:1000}));
  __DB.settings.push({key:'booking_fee',value:49});
  __DB.companies.push({id:'lamig',name:'Lamig Aircon Services',reg_no:'DTI 123',addr:'Quezon City',status:'aprubado',note:'',created_at:T,logo:null,socials:{},permits:[],join_code:'abcd1234',join_open:true,rates:{}});
- __DB.bookings.push({id:601,code:'CF-1601',customer_id:'maria',tech_id:'ana',cust_name:'Maria Reyes Santos',tech_name:'Ana Santos',svc:'Aircon Cleaning: Split 1.5 HP',address:'12 Mabini St, Brgy Malinis, Quezon City',amt:1500,booking_fee:49,discount:0,status:'Bago',cust_note:'Tumutulo ang tubig',sched_at:new Date(Date.now()+864e5).toISOString(),created_at:T,updated_at:T});
+ __DB.bookings.push({id:601,cust_lat:14.64,cust_lng:121.04,code:'CF-1601',customer_id:'maria',tech_id:'ana',cust_name:'Maria Reyes Santos',tech_name:'Ana Santos',svc:'Aircon Cleaning: Split 1.5 HP',address:'12 Mabini St, Brgy Malinis, Quezon City',amt:1500,booking_fee:49,discount:0,status:'Bago',cust_note:'Tumutulo ang tubig',sched_at:new Date(Date.now()+864e5).toISOString(),created_at:T,updated_at:T});
 })();`;
 
 (async () => {
@@ -70,6 +70,12 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   ok(d.includes("Endorsement") && d.includes("Lamig Aircon Services") && d.includes("Juan Santos") && d.includes("0917 555 1234") && d.includes("5 Rizal Ave"), "technician sees customer details from the company");
   ok(await p.isVisible("a[href='tel:09175551234']"), "customer phone is tappable");
   ok(await p.evaluate(() => notifs().some(n => n.en && /Endorsement mula sa Lamig/.test(n.t))), "endorsement shows in notifications");
+  const bid = await p.evaluate(() => __DB.endorsements.find(e => e.booking_id == 601).id), iid = await p.evaluate(() => __DB.endorsements.find(e => !e.booking_id).id);
+  ok(await p.evaluate(id => { const h = document.querySelector(`#en-${id} a[href*="maps/dir"]`); return !!h && h.href.includes("destination=14.64,121.04") }, bid), "booking endorsement gives directions to the customer's exact pin");
+  ok(await p.isVisible(`[data-enm='${bid}']`) && !(await p.isVisible(`[data-enm='${iid}']`)), "message button only on an endorsement from a CoolFix booking");
+  await p.click(`[data-enm='${bid}']`); await p.waitForTimeout(500);
+  ok(await p.isVisible("#mi") && await p.evaluate(() => __DB.conversations.some(c => c.tech_id == "ben" && c.customer_id == __DB.bookings.find(b => b.id == 601).customer_id)), "technician opens a chat with the booking's customer");
+  await p.click("[data-t=en]"); await p.waitForTimeout(300);
     await shot("en-3-tech-dashboard", false);
 
   // realtime: bagong endorsement habang bukas ang app → toast
@@ -99,6 +105,14 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   await tab("en");
   let l = await p.textContent("#enl");
   ok(l.includes("Natapos") && l.includes("Hindi kaya") && l.includes("May ibang job ako"), "company sees status and reason");
+  // Lokasyon ng technician sa card kapag papunta na
+  await p.evaluate(async id => { __DB.endorsements.find(e => e.id == id).status = "Papunta na"; Object.assign(__DB.profiles.find(x => x.id == "ben"), { lat: 14.6, lng: 121.0, loc_at: new Date(Date.now() - 120e3).toISOString() }); CM.at = 0; await loadEn(); enList() }, jid);
+  await p.waitForTimeout(600);
+  const lc = await p.textContent(`#en-${jid} [data-enloc]`);
+  ok(lc.includes("Lokasyon ni") && lc.includes("2 min ang nakalipas") && await p.isVisible(`#en-${jid} .enlm .cmav`), "company sees the technician's live location on an on-the-way endorsement");
+  ok(!(await p.isVisible(`#en-${mid} [data-enloc]`)), "no location box on a returned endorsement");
+  if (process.env.SHOTS) await p.waitForTimeout(1500), await p.locator(`#en-${jid}`).screenshot({ path: require("path").join(process.env.SHOTS, "en-loc.png") });
+  await p.evaluate(async id => { __DB.endorsements.find(e => e.id == id).status = "Natapos"; await loadEn(); enList() }, jid);
   await p.click(`[data-enr='${mid}']`); await p.waitForTimeout(400);
   ok(await p.inputValue("#en_n") == "Maria Reyes Santos", "re-endorse fills in the same customer");
   await p.selectOption("#en_t", "ana"); await p.click("#en_go"); await p.waitForTimeout(400);

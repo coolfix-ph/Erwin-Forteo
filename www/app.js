@@ -2056,9 +2056,10 @@ function walletView() {
 // Share the technician's live location while Online or while a job is in progress (tinanggap, papunta, nasa customer),
 // para makita ng customer at ng company nila. On the way: every 15 s. Otherwise: whenever they move 100 m or more (at most every 30 s).
 const WORKING = ['Tinanggap', 'Papunta na', 'Dumating na'];
+const enWork = s => ENS.some(e => e.tech_id == USER.id && (s ? [s] : ['Tinanggap', 'Papunta na']).includes(e.status));
 let lastPos = null;
 function syncWatch() {
-  const on = USER && USER.role == 'technician' && (USER.online || myJobs().some(x => WORKING.includes(x.st)));
+  const on = USER && USER.role == 'technician' && (USER.online || myJobs().some(x => WORKING.includes(x.st)) || enWork());
   if (on && watchId == null && navigator.geolocation) watchId = navigator.geolocation.watchPosition(sendLoc, () => { }, { enableHighAccuracy: true, maximumAge: 10000 });
   else if (!on) stopWatch();
 }
@@ -2066,7 +2067,7 @@ let locT = null;
 function sendLoc(p) {
   clearTimeout(locT); locT = null;
   if (!USER || USER.role != 'technician' || watchId == null) return;
-  const c = { lat: p.coords.latitude, lng: p.coords.longitude }, going = myJobs().some(x => x.st == 'Papunta na'), wait = (going ? 15000 : 30000) - (Date.now() - lastLoc);
+  const c = { lat: p.coords.latitude, lng: p.coords.longitude }, going = myJobs().some(x => x.st == 'Papunta na') || enWork('Papunta na'), wait = (going ? 15000 : 30000) - (Date.now() - lastLoc);
   if (lastPos && hv(lastPos, c) < (going ? 0.01 : 0.1)) return;
   // Too soon after the last save: save this spot once the wait is over, even if the phone stops moving.
   if (lastPos && wait > 0) { locT = setTimeout(() => sendLoc(p), wait); return }
@@ -3873,16 +3874,34 @@ function cmMount() {
   cmDraw(); if (Date.now() - CM.at > 20e3) cmLoad();
   clearInterval(CM.t); CM.t = setInterval(() => { if (VIEW == 'co' && CM.el.isConnected && !document.hidden) cmLoad() }, 30e3);
 }
-function cmKill() { clearInterval(CM.t); if (CM.map) CM.map.remove(); Object.assign(CM, { el: null, map: null, lay: [], d: null, at: 0, t: null, fit: false }) }
+const mago = x => { const m = x ? Math.max(0, Math.round((Date.now() - tms(x)) / 6e4)) : null; return m == null ? '' : m < 1 ? 'ngayon lang' : m < 60 ? m + ' min ang nakalipas' : m < 1440 ? Math.round(m / 60) + ' oras ang nakalipas' : Math.round(m / 1440) + ' araw ang nakalipas' };
+const cmIcon = (t, on) => window.L.divIcon({ className: 'cmav' + (on ? '' : ' off'), html: t.avatar ? `<img src="${esc(purl(t.avatar))}" alt="">` : `<b>${esc(ini(t.name))}</b>`, iconSize: [40, 40], iconAnchor: [20, 20] });
+// Lokasyon ng technician sa card ng endorsement na tinanggap o papunta na (company). Iisang maliit na mapa bawat card, ginagamit ulit sa bawat render.
+const ENLM = {}; let ENT = null;
+async function enLocs() {
+  const S = [...document.querySelectorAll('[data-enloc]')]; if (!S.length || !window.L) return;
+  if (Date.now() - CM.at > 20e3) { const { data } = await sb.rpc('company_map'); if (data) { CM.d = data; CM.at = Date.now() } }
+  const T = (CM.d && CM.d.techs) || [];
+  S.forEach(s => {
+    const e = ENS.find(x => x.id == +s.dataset.enloc), t = e && T.find(x => x.id == e.tech_id), tx = s.querySelector('small'); if (!e || !tx) return;
+    if (!t || t.lat == null) { tx.textContent = `Hindi pa alam ang lokasyon ni ${(t && t.name) || 'technician'}. Lalabas ito kapag bukas ang CoolFix app niya.`; return }
+    const cu = e.cust_lat != null ? { lat: e.cust_lat, lng: e.cust_lng } : null, km = cu ? hv(t, cu) : null;
+    tx.innerHTML = `📍 Lokasyon ni <b>${esc(t.name)}</b>${t.loc_at ? ': ' + mago(t.loc_at) : ''}${km != null ? ` · ${km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1) + ' km'} mula sa customer` : ''} · <a href='https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}' target='_blank' rel='noopener'>Buksan sa Google Maps</a>`;
+    let o = ENLM[e.id]; if (!o) { const el = document.createElement('div'); el.className = 'ncim enlm'; s.appendChild(el); o = ENLM[e.id] = { el, map: osm(el, 15) }; o.mk = window.L.marker([t.lat, t.lng], { icon: cmIcon(t, true), title: t.name }).addTo(o.map); if (cu) o.cm = window.L.marker([cu.lat, cu.lng], { icon: window.L.divIcon({ className: 'cmcu', iconSize: [18, 18] }), title: e.cust_name }).addTo(o.map).bindTooltip(esc(e.cust_name)) } else s.appendChild(o.el);
+    o.mk.setLatLng([t.lat, t.lng]); setTimeout(() => { o.map.invalidateSize(); if (cu) o.map.fitBounds([[t.lat, t.lng], [cu.lat, cu.lng]], { padding: [30, 30], maxZoom: 16 }); else o.map.setView([t.lat, t.lng], o.map.getZoom()) }, 50);  // pagkatapos ma-layout ang card
+  });
+  clearInterval(ENT); ENT = setInterval(() => { if (VIEW == 'en' && document.querySelector('[data-enloc]') && !document.hidden) { CM.at = 0; enLocs() } }, 30e3);
+}
+function cmKill() { clearInterval(ENT); Object.keys(ENLM).forEach(k => { ENLM[k].map.remove(); delete ENLM[k] }); clearInterval(CM.t); if (CM.map) CM.map.remove(); Object.assign(CM, { el: null, map: null, lay: [], d: null, at: 0, t: null, fit: false }) }
 function cmDraw() {
   const d = CM.d, m = CM.map, L = window.L; if (!d || !m) return;
   CM.lay.forEach(x => x.remove()); CM.lay = [];
   const add = x => { CM.lay.push(x.addTo(m)); return x }, pts = [], tk = {}, dot = c => L.divIcon({ className: c, iconSize: [18, 18] });
   d.near.forEach(p => add(L.circleMarker([p.lat, p.lng], { radius: Math.min(14, 5 + p.n), color: '#8DBBFF', weight: 1, fillOpacity: .3 })).bindTooltip(esc(ncLbl(p))));
   // Pin ng technician: profile picture niya (o initials), berde ang gilid kapag Online o may ginagawang job.
-  const busy = id => d.trips.some(b => b.tech_id == id && b.status != 'Bago'), mago = x => { const m = x ? Math.max(0, Math.round((Date.now() - tms(x)) / 6e4)) : null; return m == null ? '' : m < 1 ? 'ngayon lang' : m < 60 ? m + ' min ang nakalipas' : m < 1440 ? Math.round(m / 60) + ' oras ang nakalipas' : Math.round(m / 1440) + ' araw ang nakalipas' };
+  const busy = id => d.trips.some(b => b.tech_id == id && b.status != 'Bago') || ENS.some(e => e.tech_id == id && ['Tinanggap', 'Papunta na'].includes(e.status));
   d.techs.forEach(t => { if (t.lat == null) return; tk[t.id] = t; pts.push([t.lat, t.lng]); const on = t.online || busy(t.id);
-    add(L.marker([t.lat, t.lng], { icon: L.divIcon({ className: 'cmav' + (on ? '' : ' off'), html: t.avatar ? `<img src="${esc(purl(t.avatar))}" alt="">` : `<b>${esc(ini(t.name))}</b>`, iconSize: [40, 40], iconAnchor: [20, 20] }), title: t.name, zIndexOffset: 500 }))
+    add(L.marker([t.lat, t.lng], { icon: cmIcon(t, on), title: t.name, zIndexOffset: 500 }))
       .bindTooltip(`<b>${esc(t.name)}</b> · ${t.online ? 'Online' : 'Offline'}${busy(t.id) ? ' · may ginagawang job' : ''}${t.loc_at ? '<br>Lokasyon: ' + mago(t.loc_at) : ''}`) });
   d.trips.forEach(b => {
     if (b.lat == null) return; const t = tk[b.tech_id]; pts.push([b.lat, b.lng]);
@@ -4154,7 +4173,8 @@ var ENS = [], ENPRE = null, ENF = null;
 const ENST = { Bago: 'wt', Tinanggap: 'wt', 'Papunta na': 'wt', Natapos: 'ok', 'Hindi kaya': 'no', Binawi: 'no' };
 const enOpen = s => ['Bago', 'Tinanggap', 'Papunta na'].includes(s);
 const enWhen = x => new Date(x).toLocaleString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const enMap = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a || '');
+// May eksaktong pin (galing sa booking, 109): direksyon papunta roon. Inquiry: hanapin ang address.
+const enMap = e => e.cust_lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${e.cust_lat},${e.cust_lng}` : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e.address || '');
 const enTech = id => ((CO && CO.techs) || []).find(t => t.id == id) || {};
 async function loadEn() { if (!USER || !(USER.role == 'company' || (USER.role == 'technician' && USER.company_id))) { ENS = []; return } const { data, error } = await sb.from('endorsements').select('*').order('created_at', { ascending: false }).limit(200); if (error) console.error('endorsements', error); else ENS = data || [] }
 function enUpsert(r) { const i = ENS.findIndex(x => x.id == r.id), o = i >= 0 ? ENS[i] : null; if (i >= 0) ENS[i] = r; else ENS.unshift(r); return o }
@@ -4165,7 +4185,7 @@ function onEn(r) {
     if (!o && r.status == 'Bago') { toast({ t: 'Endorsement mula sa ' + (USER.company_name || 'company mo'), s: r.cust_name + ' · ' + r.svc, en: r.id }); nag('job') }
     else if (o && o.status != r.status && r.status == 'Binawi') toast({ t: 'Binawi ng company ang endorsement ' + r.code, s: r.cust_name + ' · hindi mo na kailangang puntahan', en: r.id });
   } else if (USER.role == 'company' && o && o.status != r.status && r.status != 'Binawi') toast({ t: enMsg(r), s: r.code + ' · ' + r.cust_name + (r.tech_note ? ' · ' + r.tech_note : ''), en: r.id });
-  bell(); tabsBar(); if (VIEW == 'dash') { const y = scrollY; techDash(); scrollTo(0, y) } else if (VIEW == 'ten') { const y = scrollY; techEn(); scrollTo(0, y) } else if (VIEW == 'en') enList();
+  if (USER.role == 'technician') syncWatch(); bell(); tabsBar(); if (VIEW == 'dash') { const y = scrollY; techDash(); scrollTo(0, y) } else if (VIEW == 'ten') { const y = scrollY; techEn(); scrollTo(0, y) } else if (VIEW == 'en') enList();
 }
 const enMsg = e => { const n = first(USER.role == 'company' ? enTech(e.tech_id).name || 'ang technician' : USER.name); return { Tinanggap: `Tinanggap ni ${n} ang endorsement`, 'Papunta na': `Papunta na si ${n} kay ${first(e.cust_name)}`, Natapos: `Tapos na ang trabaho ni ${n}`, 'Hindi kaya': `Hindi kaya ni ${n} ang endorsement` }[e.status] || '' };
 function enNotifs() {
@@ -4186,13 +4206,15 @@ function enCard(e, me) {
   ${e.sched_at ? `<p class='when'>${esc(enWhen(e.sched_at))}</p>` : `<p class='mute' style='margin:0 0 4px;font-size:13px'>Walang schedule: tawagan muna ang customer</p>`}
   <div class='row'><span class='mute'>Customer</span><span><b>${esc(e.cust_name)}</b></span></div>
   ${e.cust_phone ? `<div class='row'><span class='mute'>Cellphone</span><span><a href='tel:${esc(e.cust_phone.replace(/[^0-9+]/g, ''))}'>${esc(e.cust_phone)}</a></span></div>` : ''}
-  <div class='row'><span class='mute'>Address</span><span>${esc(e.address)}${me && enOpen(e.status) ? `<br><a href='${esc(enMap(e.address))}' target='_blank' rel='noopener'>Buksan sa mapa</a>` : ''}</span></div>
+  <div class='row'><span class='mute'>Address</span><span>${esc(e.address)}${me && enOpen(e.status) ? `<br><a href='${esc(enMap(e))}' target='_blank' rel='noopener'>${e.cust_lat != null ? 'Direksyon papunta sa customer' : 'Buksan sa mapa'}</a>` : ''}</span></div>
   ${e.note ? `<p class='note' style='margin:6px 0'>Note ng company: ${esc(e.note)}</p>` : ''}
   ${e.status == 'Hindi kaya' && e.tech_note ? `<p class='note' style='margin:6px 0'>Dahilan ng technician: ${esc(e.tech_note)}</p>` : ''}
+  ${me && e.booking_id && enOpen(e.status) ? `<button class='btn alt' data-enm='${e.id}'>💬 I-message ang customer sa CoolFix</button>` : ''}
   ${me && e.status == 'Bago' ? `<button class='btn' data-ens='Tinanggap' data-en='${e.id}'>Tanggapin</button>` : ''}
   ${me && ['Bago', 'Tinanggap'].includes(e.status) ? `<button class='btn${e.status == 'Bago' ? ' alt' : ''}' data-ens='Papunta na' data-en='${e.id}'>Papunta na ako</button>` : ''}
   ${me && e.status == 'Papunta na' ? `<button class='btn' data-ens='Natapos' data-en='${e.id}'>Tapos na ang trabaho</button>` : ''}
   ${me && enOpen(e.status) ? `<details class='qf'><summary>Hindi mo kaya? Ibalik sa company</summary><label>Dahilan (makikita ng company)<input id='enx-${e.id}' maxlength='300' placeholder='hal. May ibang job ako sa oras na iyan'></label><button class='btn alt' data-enx='${e.id}'>Ibalik sa company</button></details>` : ''}
+  ${co && ['Tinanggap', 'Papunta na'].includes(e.status) ? `<div class='enloc' data-enloc='${e.id}'><small class='mute'>Kinukuha ang lokasyon ng technician…</small></div>` : ''}
   ${co ? `<div class='cact'>${enOpen(e.status) ? `<button class='chip' data-enc='${e.id}'>Bawiin</button>` : ''}${['Hindi kaya', 'Binawi'].includes(e.status) ? `<button class='chip' data-enr='${e.id}'>I-endorse sa iba</button>` : ''}</div>` : ''}</div>`;
 }
 const enMine = () => !!(USER && USER.role == 'technician' && USER.company_id && USER.company_ok);
@@ -4211,8 +4233,10 @@ function enBox() {
   ${D.length ? `<details><summary class="mute" style="cursor:pointer;font-size:14px">Mga nakaraang endorsement (${D.length})</summary>${D.map(e => enCard(e, false)).join('')}</details>` : ''}`;
 }
 function bindEn() {
-  const go = async (b, st, note) => { b.disabled = true; const { error } = await sb.rpc('tech_endorse_set', { p_id: +b.dataset.en || +b.dataset.enx, p_status: st, p_note: note || '' }); if (error) { b.disabled = false; $('ene').textContent = 'Hindi na-save: ' + error.message; $('ene').scrollIntoView({ block: 'center' }); return } await loadEn(); const y = scrollY; techEn(); scrollTo(0, y) };
-  A.querySelectorAll('[data-ens]').forEach(b => b.onclick = () => { go(b, b.dataset.ens); if (b.dataset.ens == 'Papunta na') { const e = ENS.find(x => x.id == +b.dataset.en); if (e) window.open(enMap(e.address), '_blank', 'noopener') } });
+  const go = async (b, st, note) => { b.disabled = true; const { error } = await sb.rpc('tech_endorse_set', { p_id: +b.dataset.en || +b.dataset.enx, p_status: st, p_note: note || '' }); if (error) { b.disabled = false; $('ene').textContent = 'Hindi na-save: ' + error.message; $('ene').scrollIntoView({ block: 'center' }); return } await loadEn(); syncWatch(); const y = scrollY; techEn(); scrollTo(0, y) };
+  A.querySelectorAll('[data-ens]').forEach(b => b.onclick = () => { go(b, b.dataset.ens); if (b.dataset.ens == 'Papunta na') { const e = ENS.find(x => x.id == +b.dataset.en); if (e) window.open(enMap(e), '_blank', 'noopener') } });
+  // Chat sa customer ng booking (108_endorse_chat.sql)
+  A.querySelectorAll('[data-enm]').forEach(b => b.onclick = async () => { b.disabled = true; const { data, error } = await sb.rpc('endorse_chat', { p_id: +b.dataset.enm }); if (error || !data) { b.disabled = false; $('ene').textContent = 'Hindi mabuksan ang chat: ' + (error ? error.message : 'subukan ulit'); return } await loadConvs(); CUR = data; TAB = 'chat'; show() });
   A.querySelectorAll('[data-enx]').forEach(b => b.onclick = () => { const w = $('enx-' + b.dataset.enx).value.trim(); if (w.length < 3) { $('ene').textContent = 'Ilagay ang dahilan kung bakit hindi mo kaya.'; return } go(b, 'Hindi kaya', w) });
 }
 // Company: tab na "Endorse". Form para ipasa ang customer (inquiry o booking) sa technician, at listahan ng mga naipasa.
@@ -4255,7 +4279,7 @@ async function coEndorse() {
 function enList() {
   const l = $('enl'); if (!l) return; const L = ENS.filter(e => e.company_id == USER.id);
   $('enn').textContent = L.length ? `${L.filter(e => enOpen(e.status)).length} bukas · ${L.length} lahat` : '';
-  l.innerHTML = L.length ? L.map(e => enCard(e, false)).join('') : `<p class='mute'>Wala pang naipasang customer.</p>`;
+  l.innerHTML = L.length ? L.map(e => enCard(e, false)).join('') : `<p class='mute'>Wala pang naipasang customer.</p>`; enLocs();
   l.querySelectorAll('[data-enc]').forEach(b => b.onclick = async () => { const e = ENS.find(x => x.id == +b.dataset.enc); if (!confirm(`Bawiin ang ${e.code}? Sasabihan si ${enTech(e.tech_id).name || 'ang technician'} na hindi na niya kailangang puntahan si ${e.cust_name}.`)) return; b.disabled = true; const { error } = await sb.rpc('company_endorse_cancel', { p_id: e.id }); if (error) { b.disabled = false; $('enn').textContent = 'Hindi nabawi: ' + error.message; return } await loadEn(); enList() });
   l.querySelectorAll('[data-enr]').forEach(b => b.onclick = () => { const e = ENS.find(x => x.id == +b.dataset.enr); ENF = { bk: e.booking_id, name: e.cust_name, phone: e.cust_phone, addr: e.address, svc: e.svc, at: e.sched_at, note: e.note }; coEndorse(); scrollTo(0, 0) });
 }
