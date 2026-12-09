@@ -117,6 +117,28 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
   await p.click("#cen"); await p.waitForTimeout(400);
   ok(await p.inputValue("#en_n") == "Maria Reyes", "I-endorse from the chat opens the endorse form with the customer's name");
 
+  // 9) Booking sa company (114): sa company muna, hindi sa technician, hanggang ipasa nila
+  await login("maria"); await p.evaluate(async () => { CART = []; cat = null; TAB = 'find'; show(); await techSearch('lamig aircon'); home() }); await p.waitForTimeout(400);
+  await p.click("#tsb .tsc [data-rbco]"); await p.waitForTimeout(400);
+  if (!(await p.isVisible("#bk"))) { await p.click('.cat[data-c="0"]'); await p.waitForTimeout(200); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200); await p.click("#bkgo"); await p.waitForTimeout(500) }
+  await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(600);
+  const hb = await p.evaluate(() => __DB.bookings.at(-1));
+  ok(hb && hb.co_hold == "lamig" && hb.status == "Bago", "booking through the company card goes to the company first");
+  ok((await p.textContent("#panel")).includes("Natanggap ng Lamig Aircon Services ang booking mo"), "customer sees the company has the booking");
+  await shot("cw-7-held-cust");
+  await login("ben"); await p.waitForTimeout(300);
+  ok(await p.evaluate(id => !TX.some(b => b.id == id), hb.id), "technician does not see the booking before the company forwards it");
+  await login("lamig"); await p.waitForTimeout(600);
+  ok(await p.isVisible("#cohb") && (await p.textContent("#cohb")).includes("1 booking na naghihintay"), "company dashboard shows the waiting booking");
+  await p.click("#cohb"); await p.waitForTimeout(500);
+  ok(await p.isVisible(`[data-jofw="${hb.id}"]`) && !(await p.isVisible(`[data-joen="${hb.id}"]`)), "job orders show Ipasa sa technician for the held booking");
+  await shot("cw-8-held-co");
+  await p.click(`[data-jofw="${hb.id}"]`); await p.waitForTimeout(500);
+  ok(await p.evaluate(id => { const b = __DB.bookings.find(x => x.id == id); return !b.co_hold && b.tech_id == "ben" }, hb.id), "company forwards the booking to its technician");
+  ok(!(await p.isVisible(`[data-jofw="${hb.id}"]`)), "forward control is gone after forwarding");
+  await login("ben"); await p.waitForTimeout(300);
+  ok(await p.evaluate(id => TX.some(b => b.id == id && b.st == "Bago"), hb.id), "technician now sees the booking to accept");
+
   ok(errs.length == 0, "no page errors " + errs.join("; "));
   await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1) });

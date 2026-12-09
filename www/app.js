@@ -1517,7 +1517,7 @@ function pick(t, auto) {
     const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n), bp = BPK || homePin(ad) || (CK ? C : null);
     busy("bk", true);
     // Ang server ang nagkukuwenta ng presyo mula sa items; ang amt dito ay pantantiya lang.
-    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(bp ? { cust_lat: bp.lat, cust_lng: bp.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}), }).select().single();
+    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(bp ? { cust_lat: bp.lat, cust_lng: bp.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}), ...(coBk(t) ? { co_hold: coBk(t).id } : {}), }).select().single();
     busy("bk", false);
     if (error) { $("be").textContent = "Hindi na-book: " + error.message; return }
     if (!USER.addr) saveAddr(ad, bp ? { lat: bp.lat, lng: bp.lng } : null);
@@ -1540,18 +1540,20 @@ function trackView() {
   const big = b.st == "Bago" ? "Naghihintay…" : b.st == "Tinanggap" ? "Naka-schedule" : b.st == "Papunta na" ? `~${eta(t)} min` : b.st == "Dumating na" ? "Dumating na!" : b.st == "Natapos" ? "Tapos na!" : b.st;
   const sub = b.st == "Tinanggap" ? `Darating si ${esc(first(b.tech_name))} sa ${esc(bWhen(b))}` : b.st == "Papunta na" ? `${dist(t).toFixed(1)} km ang layo` : b.st == "Tinanggihan" ? (b.tech_cancel_note ? `Kinansela ng technician: “${esc(b.tech_cancel_note)}”. I-book ulit at hahanap ang app ng ibang malapit.` : "Hindi available ang technician. I-book ulit at hahanap ang app ng ibang malapit.") : b.st == "Kinansela" ? "Kinansela ang booking na ito." : "";
   setTimeout(() => { bindSaved($("panel")); fillCerts(); fillSigs($("panel"), b) }, 0);
-  $("panel").innerHTML = `<h2>Booking ${esc(b.code || '')} · ${['Bago', 'Tinanggihan'].includes(b.st) ? 'Pinakamalapit na technician' : esc(first(b.tech_name))}</h2>
+  // Booking sa company (114): hawak pa ng company hanggang ipasa nila sa technician.
+  const hco = b.co_hold && b.st == 'Bago' ? TCP[b.co_hold] || { id: b.co_hold, name: 'ang company' } : null;
+  $("panel").innerHTML = `<h2>Booking ${esc(b.code || '')} · ${hco ? esc(hco.name) : ['Bago', 'Tinanggihan'].includes(b.st) ? 'Pinakamalapit na technician' : esc(first(b.tech_name))}</h2>
  <p class="mute" style="margin:0 0 12px">${esc(b.svc)} · ${esc(b.address)}</p>${['Tinanggap', 'Papunta na', 'Dumating na', 'Natapos'].includes(b.st) ? heartBtn(t) + profBox(b) : ''}
- <div class="eta">${big}</div><div class="mute">${sub}</div>
- ${stage != null ? `<ul class="steps">${STEPS.map((s, i) => `<li class="${i <= stage ? 'on' : ''}">${s}</li>`).join('')}</ul>` : ''}
+ <div class="eta">${big}</div><div class="mute">${hco ? `Natanggap ng <b>${esc(hco.name)}</b> ang booking mo. Pipili sila ng technician at aabisuhan ka kapag naipasa na.` : sub}</div>
+ ${stage != null ? `<ul class="steps">${STEPS.map((s, i) => `<li class="${i <= stage ? 'on' : ''}">${hco && !i ? 'Pumipili ng technician ang ' + esc(hco.name) : s}</li>`).join('')}</ul>` : ''}
  ${quoteCard(b)}${editBox(b)}${ACTIVE.includes(b.st) && b.st != 'Bago' && b.q_status != 'hinihintay' ? `<p class="mute" style="font-size:13px;margin:8px 0">Gusto mong tumawad o humingi muna ng quotation? <button class="chip" id="tw">I-message si ${esc(first(b.tech_name))}</button></p>` : ''}${ACTIVE.includes(b.st) ? pushBox() : ''}${b.cust_note ? `<p class="note">Problema: ${esc(b.cust_note)}</p>` : ''}
  ${bWhen(b) ? `<div class="row"><span class="mute">Schedule</span><b>${esc(bWhen(b))}</b></div>` : ''}${reschedBox(b)}${SRS[b.id] ? `<div class="note wty srn"><b>Service report mula kay ${esc(first(b.tech_name))}</b><span>Nakita, ginawa, parts at mga litrato ng trabaho.</span><button class="btn" id="srv">Tingnan ang service report</button></div>` : ''}${bill(b)}${siteInfo(b)}
  ${b.st == 'Natapos' ? doneBox(b) : `<p class="mute" style="font-size:13px;margin:4px 0 0">Bayad: <b>cash o GCash sa technician</b> pagkatapos ng trabaho. Ang halagang nasa app lang ang babayaran mo.</p>`}
  ${sigOpen(b) ? sigBox(b) : ''}
- <button class="btn${b.q_status == 'hinihintay' ? ' alt' : ''}" id="tc">Mag-message sa technician</button>
+ <button class="btn${b.q_status == 'hinihintay' ? ' alt' : ''}" id="tc">Mag-message sa ${hco ? esc(hco.name) : 'technician'}</button>
  ${cxBox(b)}
  <button class="btn alt" id="bh">Bumalik</button><p class="err" id="te" role="alert"></p><p class="mute" style="font-size:13px;text-align:center">May problema sa booking na ito? <button class="chip" id="trp">I-report sa CoolFix</button></p>`;
-  $("tc").onclick = () => openChat(t);
+  $("tc").onclick = () => hco ? openChat({ id: hco.id, n: hco.name }) : openChat(t);
   if ($("tw")) $("tw").onclick = () => openChat(t);
   $("bh").onclick = () => { TRACK = null; home() };
   if ($("trp")) $("trp").onclick = () => { RF = { ...RF, b: String(b.id) }; TAB = 'cs'; show() };
@@ -3866,7 +3868,7 @@ function coDash() {
   ${c.status == 'sinusuri' ? `<p class='note'>Sinusuri pa ng CoolFix ang company mo. Kapag naaprubahan, makikita na ng mga technician ang <b>${esc(c.name)}</b> sa sign-up at maidadagdag ka nila bilang company nila.</p>` : c.status == 'tinanggihan' ? `<p class='note'>Hindi naaprubahan ang company mo${c.note ? ': ' + esc(c.note) : ''}. Mag-message sa CoolFix para maayos ito.</p>` : `<p class='note wty'>Sabihan ang mga technician mo na mag-sign up bilang <b>Technician</b> sa CoolFix at piliin ang <b>${esc(c.name)}</b> sa "Under ka ba ng isang company?". Kung may account na sila, sa <b>Account</b> nila ito mapipili.</p>${coJoinBox(c)}`}
   ${exp.length ? `<p class='note'>${exp.map(x => `<b>${esc(PMK[x.k] || x.name)}</b>: ${pmDays(x) < 0 ? 'expired na' : pmDays(x) ? 'mag-e-expire sa ' + pmDays(x) + ' araw' : 'mag-e-expire ngayon'}`).join(' · ')}. I-upload ang bago sa <b>Account</b>.</p>` : ''}
   <div class='stats' style='grid-template-columns:repeat(auto-fit,minmax(140px,1fr))'><div><b>${T.length}</b><small>Technician</small></div><div><b>${T.filter(t => t.online).length}</b><small>Online ngayon</small></div><div><b>${jm.length}</b><small>Natapos ngayong buwan</small></div><div><b>${CO.jobs.length}</b><small>Lahat ng natapos</small></div></div>
-  ${T.length ? `<button class='btn' id='coen' type='button'>📨 May nag-inquire? I-endorse ang customer sa technician</button>` : ''}
+  <div id='cohold'></div>${T.length ? `<button class='btn' id='coen' type='button'>📨 May nag-inquire? I-endorse ang customer sa technician</button>` : ''}
   ${c.status == 'aprubado' ? `<button type="button" class="olbar${c.off ? '' : ' on'}" id="coon" role="switch" aria-checked="${!c.off}"><span class="old"></span><span class="nt"><b>${c.off ? 'Offline ang company' : 'Online ang company'}</b><small>${c.off ? 'Naka-offline ang lahat ng technician mo at hindi sila ma-book. I-tap para i-Online ang company, tapos sila na ang mag-o-online sa sarili nilang app.' : 'Puwedeng mag-online at ma-book ang mga technician mo. I-tap para i-Offline ang company at lahat ng technician mo.'}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>` : ''}
   ${cmBox()}
   ${remitBox()}${WREQ && WAL && WAL.balance < WMIN ? `<p class='note'>Kulang ang wallet ng company (${fmt(WAL.balance)}). Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job ang mga technician mo. Mag-top up sa <b>Wallet</b>.</p>` : ''}${P.length ? `<h3 style='margin:16px 0 4px'>Gustong sumali (${P.length})</h3><p class='mute' style='margin:0 0 4px;font-size:13px'>Kumpirmahin lang kung technician mo talaga sila.</p>${P.map(t => `<div class='jb'><b>${esc(t.name)}</b><small class='mute' style='display:block'>${esc((t.services || []).join(', '))} · nag-sign up ${dstr(tms(t.created_at))}</small><div class='cact'><button class='chip' data-coa='${esc(t.id)}' data-ok='1'>Kumpirmahin</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0'>Hindi ko technician</button></div></div>`).join('')}` : ''}
@@ -3879,6 +3881,10 @@ function coDash() {
   A.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => { const t = T.find(x => x.id == b.dataset.cor), el = $('corv'); el.innerHTML = '<p class="mute">Naglo-load ng reviews…</p>'; reviewsInto(el, t.id, t.name).then(() => { if (el.textContent.includes('Naglo-load')) el.innerHTML = '' }); el.scrollIntoView({ block: 'nearest' }) });
   A.querySelectorAll('[data-coc]').forEach(b => b.onclick = () => { const t = T.find(x => x.id == b.dataset.coc); openChat({ id: t.id, n: t.name }) });
   if ($('coen')) $('coen').onclick = () => { TAB = 'en'; tabsBar(); show() };
+  // Booking na dumating sa company (114) at hindi pa naipapasa sa technician.
+  loadJobs(true).then(() => { const H = (JOBS || []).filter(j => j.co_hold && j.status == 'Bago'), el = $('cohold'); if (!el || VIEW != 'co' || !H.length) return;
+    el.innerHTML = `<button class='btn' id='cohb' type='button' style='margin-bottom:8px'>📥 May ${H.length} booking na naghihintay. Ipasa sa technician</button>`;
+    $('cohb').onclick = () => { JOF.st = ''; JOF.tech = ''; TAB = 'jo'; tabsBar(); show() } });
   if ($('coon')) $('coon').onclick = async () => {
     const on = !!c.off; if (!on && !confirm(`I-offline ang ${c.name}? Maa-offline ang lahat ng technician mo at hindi sila ma-book hanggang i-Online mo ulit. Tuloy pa rin ang mga booking na tinanggap na.`)) return;
     $('coon').classList.add('wait'); const { error } = await sb.rpc('company_set_online', { p_on: on });
@@ -4177,13 +4183,19 @@ async function coJobs() {
   ${L.map(j => `<div class='jb jo'><div class='rph'><b>${esc(j.code)}</b><span class='pill ${JOST[j.status] || ''}'>${esc(j.status)}</span></div>
    <small class='mute'>${dstr(tms(j.created_at))}${j.sched_at ? ' · schedule ' + dabs(j.sched_at) : ''}${j.warranty ? ' · Warranty' : ''}</small>
    <p style='margin:4px 0'>${esc(j.svc)}</p>
-   <div class='row'><span class='mute'>Technician</span><span>${esc(j.tech_name || '')}</span></div>
+   ${j.co_hold && j.status == 'Bago' ? `<div class='note' style='margin:6px 0'><b>📥 Sa company dumating ang booking na ito.</b> Hindi pa ito nakikita ng technician. Piliin kung sino ang pupunta, tapos ipasa.<div class='row2' style='margin-top:6px'><select id='jft-${esc(j.id)}' aria-label='Technician na pupunta'>${(CO.techs || []).filter(t => t.ok).map(t => `<option value='${esc(t.id)}' ${t.id == j.tech_id ? 'selected' : ''}>${esc(t.name)}${t.online ? ' · online' : ''}</option>`).join('')}</select><button class='btn' data-jofw='${esc(j.id)}' type='button'>Ipasa sa technician</button></div></div>` : `<div class='row'><span class='mute'>Technician</span><span>${esc(j.tech_name || '')}</span></div>`}
    <div class='row'><span class='mute'>Customer</span><span>${esc(j.cust_name || '')}${j.cust_phone ? ` · <a href='tel:${esc(j.cust_phone)}'>${esc(j.cust_phone)}</a>` : ''}</span></div>
    <div class='row'><span class='mute'>Address</span><span>${esc(j.address || '')}</span></div>
    <div class='row'><span class='mute'>Total</span><b>${fmt(joTot(j))}</b></div>
-   <div class='cact'><button class='chip' data-jopdf='${esc(j.id)}'>Job order (PDF)</button>${joAct(j.status) ? `<button class='chip' data-joen='${esc(j.id)}'>I-endorse sa technician</button>` : ''}</div></div>`).join('') || `<p class='mute'>Walang job order sa panahong ito.</p>`}<p class='err' id='joe' role='alert'></p></div>`;
+   <div class='cact'><button class='chip' data-jopdf='${esc(j.id)}'>Job order (PDF)</button>${joAct(j.status) && !j.co_hold ? `<button class='chip' data-joen='${esc(j.id)}'>I-endorse sa technician</button>` : ''}</div></div>`).join('') || `<p class='mute'>Walang job order sa panahong ito.</p>`}<p class='err' id='joe' role='alert'></p></div>`;
   bindJoBar(coJobs);
   A.querySelectorAll('[data-joen]').forEach(b => b.onclick = () => { ENPRE = +b.dataset.joen; TAB = 'en'; show(); scrollTo(0, 0) });
+  A.querySelectorAll('[data-jofw]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.jofw, t = $('jft-' + id).value; b.disabled = true; b.textContent = 'Ipinapasa…';
+    const { error } = await sb.rpc('company_forward', { p_id: +id, p_tech: t });
+    if (error) { b.disabled = false; b.textContent = 'Ipasa sa technician'; $('joe').textContent = 'Hindi naipasa: ' + error.message; $('joe').scrollIntoView({ block: 'center' }); return }
+    await loadJobs(true); const y = scrollY; coJobs(); scrollTo(0, y);
+  });
   A.querySelectorAll('[data-jopdf]').forEach(b => b.onclick = async () => { b.disabled = true; const e = await joPdf(JOBS.find(j => String(j.id) == b.dataset.jopdf)); b.disabled = false; if (e) $('joe').textContent = e });
 }
 async function joPdf(j) {
