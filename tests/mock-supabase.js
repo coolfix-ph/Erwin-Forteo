@@ -14,7 +14,7 @@ Q.prototype.update=function(o){this.op='update';this.o=o;return this};
 Q.prototype.delete=function(){this.op='delete';return this};
 Q.prototype.upsert=function(o,opt){this.op='upsert';this.o=o;this.opt=opt;return this};
 Q.prototype.then=function(res,rej){try{res(this.run())}catch(e){rej(e)}};
-function defaults(t,o){o={...o};if(t=='bookings'){o.id=seq++;o.code='CF-'+(1000+o.id);o.status=o.status||'Bago';o.created_at=o.updated_at=now();Object.assign(o,{discount:o.discount||0,promo:o.promo||'',warranty_of:o.warranty_of||null,cust_note:o.cust_note||'',plan_id:null,cust_phone:'',rate:o.warranty_of?0:20,extra_amt:0,extra_note:'',q_status:'wala',q_amt:null,q_note:'',final_amt:null,commission:null,rating:null,review:''})}
+function defaults(t,o){o={...o};if(t=='bookings'){if(!o.co_hold&&!o.warranty_of&&!o.quote_id){const tp=DB.profiles.find(p=>p.id==o.tech_id);const c=tp&&tp.company_ok&&DB.companies.find(c=>c.id==tp.company_id&&c.status=='aprubado');if(c)o.co_hold=c.id}o.id=seq++;o.code='CF-'+(1000+o.id);o.status=o.status||'Bago';o.created_at=o.updated_at=now();Object.assign(o,{discount:o.discount||0,promo:o.promo||'',warranty_of:o.warranty_of||null,cust_note:o.cust_note||'',plan_id:null,cust_phone:'',rate:o.warranty_of?0:20,extra_amt:0,extra_note:'',q_status:'wala',q_amt:null,q_note:'',final_amt:null,commission:null,rating:null,review:''})}
  if(t=='tech_certs'){o.id=seq++;o.status=['brgy','nbi','coe'].includes(o.kind)?'aprubado':'sinusuri';o.note='';o.created_at=now();o.issuer=o.issuer||'';o.issued_year=o.issued_year??null}
  if(t=='promo_codes'){o.active=o.active??true;o.created_at=now()}
  if(t=='topups'){o.id=seq++;o.status='sinusuri';o.note='';o.created_at=now()}

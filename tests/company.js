@@ -107,6 +107,8 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent("#panel")).includes("Kasama ang PMO permit"), "tracking shows the PMO fee in the bill");
 
   // 7) Technician: nakikita ang condo/PMO, tinatapos ang job
+  ok(bk.co_hold && await p.evaluate(c => __DB.companies.some(x => x.id == c), bk.co_hold), "booking a company technician directly still goes to the company first (115)");
+  await p.evaluate(() => { __DB.bookings.at(-1).co_hold = null });   // naipasa na ng company (company_forward, sinusubok sa cowallet.js)
   await login("ben@test.com"); await p.waitForTimeout(300);
   ok((await p.textContent("#auth")).includes("ikaw ang kukuha"), "technician sees he must get the PMO permit");
   await shot("co-10-tech-job");
@@ -119,6 +121,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 8) Repair: 45 araw
   await login("maria@test.com"); await p.click('.cat[data-c="1"]'); await p.click('.sv[data-g="1"][data-x="0"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
+  await p.evaluate(() => { __DB.bookings.at(-1).co_hold = null });   // naipasa na ng company
   await login("ben@test.com");
   for (const s of ["Papunta na", "Dumating na", "Natapos"]) { await p.click(`[data-s="${s}"]`); await p.waitForTimeout(300); if (await p.isVisible("#tmx")) { await p.click("#tmx"); await p.waitForTimeout(200) } }
   const rp = await p.evaluate(() => __DB.bookings.at(-1)); ok(Math.round((new Date(rp.warranty_until) - new Date(rp.done_at)) / 864e5) == 45 && rp.site == "bahay" && rp.pmo_fee == 0, "repair gets a 45-day warranty");
