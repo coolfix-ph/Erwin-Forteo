@@ -3858,17 +3858,28 @@ const CST = { sinusuri: ['Sinusuri', 'wt'], aprubado: ['Aprubado', 'ok'], tinang
 const cpill = s => { const d = CST[s] || CST.sinusuri; return `<span class='pill ${d[1]}'>${d[0]}</span>` };
 async function loadCo() { const { data, error } = await sb.rpc("company_dash"); if (error) console.error(error); CO = data || { company: { name: USER.name, status: 'sinusuri' }, techs: [], jobs: [] } }
 async function loadComps() { const { data } = await sb.from("companies").select("*").order("created_at", { ascending: false }); COMPS = data || [] }
+// Booking na dumating sa company (114) at hindi pa naipapasa: paalala sa itaas ng Dashboard, sinusuri tuwing 30 segundo.
+let COHT = null;
+function coHold() {
+  loadJobs(true).then(() => { const H = (JOBS || []).filter(j => j.co_hold && j.status == 'Bago'), el = $('cohold'); if (!el || VIEW != 'co') return;
+    const k = String(H.length); if (el.dataset.n == k) return; el.dataset.n = k;
+    if (H.length && el.dataset.n0 != null && +k > +el.dataset.n0) toast({ t: 'Bagong booking para sa company', s: 'Ipasa sa technician mo sa Job orders' });
+    el.dataset.n0 = k;
+    el.innerHTML = H.length ? `<button class='btn' id='cohb' type='button' style='margin-bottom:10px'>📥 May ${H.length} booking na naghihintay. Ipasa sa technician</button>` : '';
+    if ($('cohb')) $('cohb').onclick = () => { JOF.st = ''; JOF.tech = ''; TAB = 'jo'; tabsBar(); show() } });
+  clearInterval(COHT); COHT = setInterval(() => { if (USER && USER.role == 'company' && VIEW == 'co' && !document.hidden) coHold() }, 30e3);
+}
 function coDash() {
   VIEW = "co"; const c = CO.company, T = CO.techs.filter(t => t.ok), P = CO.techs.filter(t => !t.ok), tn = id => (T.find(t => t.id == id) || {}).name;
   const J = CO.jobs.filter(j => !COF || j.tech_id == COF), gsum = J.reduce((n, j) => n + (j.amt || 0), 0);
   const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const jm = CO.jobs.filter(j => tms(j.done_at) >= m0.getTime());
   const exp = (c.permits || []).filter(x => pmDays(x) != null && pmDays(x) <= 30);
   A.innerHTML = `<div class='panel au wide'><div class='rph'><span class='coh'>${c.logo ? `<img class='colg' src='${esc(purl(c.logo))}' alt='Logo ng ${esc(c.name)}'>` : ''}<h2 style='margin:0'>${esc(c.name)}</h2></span>${c.status == 'aprubado' ? `<span class='pill ok'>✓ Verified ng CoolFix</span>` : cpill(c.status)}</div>
-  <p class='mute' style='margin:2px 0 10px;font-size:14px'>${c.reg_no ? 'Reg. no. ' + esc(c.reg_no) + ' · ' : ''}${esc(c.addr || '')}</p>
+  <p class='mute' style='margin:2px 0 10px;font-size:14px'>${c.reg_no ? 'Reg. no. ' + esc(c.reg_no) + ' · ' : ''}${esc(c.addr || '')}</p><div id='cohold'></div>
   ${c.status == 'sinusuri' ? `<p class='note'>Sinusuri pa ng CoolFix ang company mo. Kapag naaprubahan, makikita na ng mga technician ang <b>${esc(c.name)}</b> sa sign-up at maidadagdag ka nila bilang company nila.</p>` : c.status == 'tinanggihan' ? `<p class='note'>Hindi naaprubahan ang company mo${c.note ? ': ' + esc(c.note) : ''}. Mag-message sa CoolFix para maayos ito.</p>` : `<p class='note wty'>Sabihan ang mga technician mo na mag-sign up bilang <b>Technician</b> sa CoolFix at piliin ang <b>${esc(c.name)}</b> sa "Under ka ba ng isang company?". Kung may account na sila, sa <b>Account</b> nila ito mapipili.</p>${coJoinBox(c)}`}
   ${exp.length ? `<p class='note'>${exp.map(x => `<b>${esc(PMK[x.k] || x.name)}</b>: ${pmDays(x) < 0 ? 'expired na' : pmDays(x) ? 'mag-e-expire sa ' + pmDays(x) + ' araw' : 'mag-e-expire ngayon'}`).join(' · ')}. I-upload ang bago sa <b>Account</b>.</p>` : ''}
   <div class='stats' style='grid-template-columns:repeat(auto-fit,minmax(140px,1fr))'><div><b>${T.length}</b><small>Technician</small></div><div><b>${T.filter(t => t.online).length}</b><small>Online ngayon</small></div><div><b>${jm.length}</b><small>Natapos ngayong buwan</small></div><div><b>${CO.jobs.length}</b><small>Lahat ng natapos</small></div></div>
-  <div id='cohold'></div>${T.length ? `<button class='btn' id='coen' type='button'>📨 May nag-inquire? I-endorse ang customer sa technician</button>` : ''}
+  ${T.length ? `<button class='btn' id='coen' type='button'>📨 May nag-inquire? I-endorse ang customer sa technician</button>` : ''}
   ${c.status == 'aprubado' ? `<button type="button" class="olbar${c.off ? '' : ' on'}" id="coon" role="switch" aria-checked="${!c.off}"><span class="old"></span><span class="nt"><b>${c.off ? 'Offline ang company' : 'Online ang company'}</b><small>${c.off ? 'Naka-offline ang lahat ng technician mo at hindi sila ma-book. I-tap para i-Online ang company, tapos sila na ang mag-o-online sa sarili nilang app.' : 'Puwedeng mag-online at ma-book ang mga technician mo. I-tap para i-Offline ang company at lahat ng technician mo.'}</small></span><span class="sw" aria-hidden="true"><i></i></span></button>` : ''}
   ${cmBox()}
   ${remitBox()}${WREQ && WAL && WAL.balance < WMIN ? `<p class='note'>Kulang ang wallet ng company (${fmt(WAL.balance)}). Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job ang mga technician mo. Mag-top up sa <b>Wallet</b>.</p>` : ''}${P.length ? `<h3 style='margin:16px 0 4px'>Gustong sumali (${P.length})</h3><p class='mute' style='margin:0 0 4px;font-size:13px'>Kumpirmahin lang kung technician mo talaga sila.</p>${P.map(t => `<div class='jb'><b>${esc(t.name)}</b><small class='mute' style='display:block'>${esc((t.services || []).join(', '))} · nag-sign up ${dstr(tms(t.created_at))}</small><div class='cact'><button class='chip' data-coa='${esc(t.id)}' data-ok='1'>Kumpirmahin</button><button class='chip' data-coa='${esc(t.id)}' data-ok='0'>Hindi ko technician</button></div></div>`).join('')}` : ''}
@@ -3882,9 +3893,7 @@ function coDash() {
   A.querySelectorAll('[data-coc]').forEach(b => b.onclick = () => { const t = T.find(x => x.id == b.dataset.coc); openChat({ id: t.id, n: t.name }) });
   if ($('coen')) $('coen').onclick = () => { TAB = 'en'; tabsBar(); show() };
   // Booking na dumating sa company (114) at hindi pa naipapasa sa technician.
-  loadJobs(true).then(() => { const H = (JOBS || []).filter(j => j.co_hold && j.status == 'Bago'), el = $('cohold'); if (!el || VIEW != 'co' || !H.length) return;
-    el.innerHTML = `<button class='btn' id='cohb' type='button' style='margin-bottom:8px'>📥 May ${H.length} booking na naghihintay. Ipasa sa technician</button>`;
-    $('cohb').onclick = () => { JOF.st = ''; JOF.tech = ''; TAB = 'jo'; tabsBar(); show() } });
+  coHold();
   if ($('coon')) $('coon').onclick = async () => {
     const on = !!c.off; if (!on && !confirm(`I-offline ang ${c.name}? Maa-offline ang lahat ng technician mo at hindi sila ma-book hanggang i-Online mo ulit. Tuloy pa rin ang mga booking na tinanggap na.`)) return;
     $('coon').classList.add('wait'); const { error } = await sb.rpc('company_set_online', { p_on: on });
