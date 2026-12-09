@@ -92,6 +92,23 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await coTechs()).join() == "Pedro Lim", "company profile lists only its confirmed technicians");
   const cc = await p.textContent("#tsb .tsc");
   ok(cc.includes("Verified ng CoolFix") && cc.includes("1 technician") && cc.includes("I-book sa Malamig Aircon Services"), "company card shows verified badge, technician count and a book button");
+  // I-book sa company: company ang nakikita sa booking, hindi ang technician
+  await p.evaluate(() => { CART = []; cat = null }); await p.click("#tsb .tsc [data-rbco]"); await p.waitForTimeout(250);
+  // May dating booking si Pedro kaya diretso sa booking page (napuno ang cart mula sa huling booking)
+  const pk = await p.textContent("#panel");
+  ok(pk.includes("Malamig Aircon Services") && pk.includes("Verified ng CoolFix") && pk.includes("ang magpapadala ng technician"), "booking page shows the company profile");
+  ok(await p.textContent("#bk") == "I-book sa Malamig Aircon Services" && (await p.textContent("#mg")).includes("Mag-message sa Malamig Aircon Services"), "book and message buttons name the company");
+  ok(await p.evaluate(() => sel && sel.id == "pedro"), "the booking still goes to the company's technician");
+  await p.evaluate(() => $("panel").scrollIntoView()); await shot("ts-6-cobook", false); await p.evaluate(() => $("bk").scrollIntoView({ block: "center" })); await shot("ts-7-cobk", false);
+  await p.evaluate(() => { WANT = sel; CART = []; cat = null; home() }); await p.waitForTimeout(200);
+  ok((await p.textContent(".note.want")).includes("Ibu-book mo ang Malamig Aircon Services"), "with an empty cart, the reminder names the company, not the technician");
+  await p.click(".cat:not(.soon)"); await p.waitForTimeout(150); await p.click(".sv"); await p.waitForTimeout(150);
+  ok((await p.textContent("#gocart")).includes("I-book sa Malamig Aircon Services"), "cart button books the company");
+  await p.evaluate(() => { CART = []; cat = null; WANT = null; BCO = null; TAB = "find"; show() }); await p.waitForTimeout(200);
+  await find("pedro"); await p.click(".tsr:not(.tsc) [data-rb]"); await p.waitForTimeout(250);
+  ok(await p.textContent("#bk") == "I-book si Pedro" && !(await p.textContent("#panel")).includes("ang magpapadala ng technician"), "booking the technician card still shows the technician");
+  await p.evaluate(() => { CART = []; cat = null; WANT = null; TAB = "find"; show() }); await p.waitForTimeout(200);
+  await find("malamig aircon");
   await find("MALAMIG");
   ok((await cos()).join() == "Malamig Aircon Services", "company search ignores case");
   await find("pedro malamig");

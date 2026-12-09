@@ -924,7 +924,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; BCO = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 // Panig ko sa usapan: 't' kapag ako ang tech_id (technician, o company na kinausap ng customer, 113), 'c' kapag customer_id.
@@ -1149,7 +1149,7 @@ function home() {
   pins();
   const L = list(), act = myBookings().filter(x => ACTIVE.includes(x.st)), unr = myBookings().find(x => x.st == 'Natapos' && !x.rating && Date.now() - tms(x.done_at || x.updated_at) < 7 * 864e5), inCart = (c, x) => CART.find(y => y.c == c.k && y.n == x[0]);
   QBK = null; if (isSoon(cat)) cat = null;
-  const hd = `${pinBanner(act)}${promoBanner('customer')}${promoNote()}<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox(true)}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${WANT ? `<div class="note want" role="status">${avH(WANT.n, WANT.av)}<span><b>Ibu-book mo si ${esc(WANT.n)}.</b> ${CART.length ? 'Pindutin ang I-book kapag kumpleto na ang cart.' : 'Pumili muna ng serbisyo sa ibaba.'}</span><button class="chip" id="wantx" type="button">Huwag na</button></div>` : ''}${!cat ? savedBox() + findBox() : ''}${CART.length ? radBox() : ''}`;
+  const hd = `${pinBanner(act)}${promoBanner('customer')}${promoNote()}<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox(true)}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${WANT ? `<div class="note want" role="status">${coBk(WANT) ? (coBk(WANT).logo ? `<img class="av" src="${esc(purl(coBk(WANT).logo))}" alt="">` : '<div class="av">🏢</div>') : avH(WANT.n, WANT.av)}<span><b>Ibu-book mo ${coBk(WANT) ? 'ang ' + esc(coBk(WANT).name) : 'si ' + esc(WANT.n)}.</b> ${CART.length ? 'Pindutin ang I-book kapag kumpleto na ang cart.' : 'Pumili muna ng serbisyo sa ibaba.'}</span><button class="chip" id="wantx" type="button">Huwag na</button></div>` : ''}${!cat ? savedBox() + findBox() : ''}${CART.length ? radBox() : ''}`;
   let body;
   if (!cat) body = `<h2>${CART.length ? 'Magdagdag pa ng serbisyo' : 'Anong serbisyo ang kailangan mo?'}</h2><div class="cats">${CAT.map((c, i) => isSoon(c) ? `<button class="cat soon" type="button" disabled aria-disabled="true"><span class="sbadge">Soon to open</span><b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>` : `<button class="cat${hasImg(c) ? ' wimg' : ''}" data-c="${i}">${hasImg(c) ? `<span class="cim">${applSvg(applKey(c.k, c.t, ''))}</span>` : ''}<b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>`).join("")}<button class="cat rfqc" type="button" id="rfqb"><b>VRV/VRF at commercial aircon</b><small>Request for quotation · CoolFix ang sasagot</small></button></div>${rgLine()}<p class="mute" style="font-size:13px">Pwedeng magdagdag ng ilang serbisyo sa iisang booking.</p><button type="button" class="chip gorg" data-gorg>📋 Tingnan ang presyo ng lahat ng serbisyo sa Rate guide</button>`;
   else body = `<button class="selsvc" id="cb"><span class="hand" aria-hidden="true">👉</span>Select service</button><h2 style="margin:10px 0 2px">${esc(cat.t)}</h2><p class="mute" style="margin:0 0 4px;font-size:13px">${esc(cat.n)} I-tap ang Add to cart.</p>
@@ -1157,14 +1157,14 @@ function home() {
   // Wala nang listahan ng technician: ang app mismo ang pipili ng pinakamalapit.
   const AL = autoList(), tech = CART.length ? `${cartNC2() ? `<p class="note">Para sa kaligtasan, <b>NC II certified</b> na technician lang ang pwede sa ${esc(CART.filter(isNC2).map(x => x.n).join(', '))}.</p>` : ''}${AL.length ? `<p class="mute" style="font-size:13px;margin:6px 0 0">📍 Ang app ang pipili ng <b>pinakamalapit na technician</b> sa lugar mo na kaya ang lahat ng nasa cart.</p>` : ''}`
     : cat ? `<h3 style="margin:16px 0 4px">Pumili muna ng serbisyo sa itaas</h3>` : '';
-  const bar = cat && CART.length && !bookLock() ? `<div class="cartbar" role="status"><span>${cartN()} sa cart · ${fmt(cartSum() + FEE)}</span><button id="gocart">${WANT ? 'I-book kay ' + esc(first(WANT.n)) : AL.length ? 'I-book' : 'Tingnan ang cart'}</button></div>` : '';
+  const bar = cat && CART.length && !bookLock() ? `<div class="cartbar" role="status"><span>${cartN()} sa cart · ${fmt(cartSum() + FEE)}</span><button id="gocart">${WANT ? (coBk(WANT) ? 'I-book sa ' + esc(coBk(WANT).name) : 'I-book kay ' + esc(first(WANT.n))) : AL.length ? 'I-book' : 'Tingnan ang cart'}</button></div>` : '';
   const LK = bookLock();
-  const bkb = CART.length && LK ? lockNote(LK) : CART.length ? (WANT ? `<button class="btn" id="bkgo">I-book kay ${esc(first(WANT.n))}</button>` : AL.length ? `<button class="btn" id="bkgo">I-book ngayon</button>` : `<button class="btn" disabled>Walang available na technician ngayon</button><p class="mute" style="font-size:13px;margin:6px 0 0">Nasa cart pa rin ang mga serbisyo mo. Subukan ulit mamaya kapag may naka-online na technician.</p>`) : '';
+  const bkb = CART.length && LK ? lockNote(LK) : CART.length ? (WANT ? `<button class="btn" id="bkgo">${coBk(WANT) ? 'I-book sa ' + esc(coBk(WANT).name) : 'I-book kay ' + esc(first(WANT.n))}</button>` : AL.length ? `<button class="btn" id="bkgo">I-book ngayon</button>` : `<button class="btn" disabled>Walang available na technician ngayon</button><p class="mute" style="font-size:13px;margin:6px 0 0">Nasa cart pa rin ang mga serbisyo mo. Subukan ulit mamaya kapag may naka-online na technician.</p>`) : '';
   $("panel").innerHTML = hd + body + bar + cartBox(true) + bkb + (LK ? '' : tech);
   const goT = () => { if (WANT) return rebook(WANT); const t = AL[0]; if (t) pick(t, true) };
   if ($("bkgo")) $("bkgo").onclick = goT;
   if ($("gocart")) $("gocart").onclick = () => WANT || AL.length ? goT() : $("cart").scrollIntoView({ behavior: "smooth", block: "start" });
-  if ($("wantx")) $("wantx").onclick = () => { WANT = null; home() };
+  if ($("wantx")) $("wantx").onclick = () => { WANT = null; BCO = null; home() };
   if ($("rfqb")) $("rfqb").onclick = () => rfqView();
   if ($("ab")) $("ab").onclick = () => { TRACK = act[0]; trackView() };
   $("hav").onclick = () => { TAB = 'me'; show() };
@@ -1183,7 +1183,10 @@ function home() {
   bindQC();
 }
 // ---------- Naka-save na technician (para ma-book ulit) ----------
-let SAVED = [], ALLT = [], AUTO = null, WANT = null;
+let SAVED = [], ALLT = [], AUTO = null, WANT = null, BCO = null;
+// Company na pinili ng customer sa search: company ang ipinapakita sa booking, hindi ang technician na ibu-book nito.
+const coBk = t => t && BCO && TCI[t.id] == BCO.id ? BCO : null;
+const coHead = (c, sub) => `<div class="tph">${c.logo ? `<img class="av big" src="${esc(purl(c.logo))}" alt="Logo ng ${esc(c.name)}">` : '<div class="av big">🏢</div>'}<div><h2 style="margin:0">${esc(c.name)}</h2><span class="pill ok" style="display:inline-block;white-space:nowrap;margin:2px 0">✓ Verified ng CoolFix</span><p class="mute" style="margin:0">${sub}</p></div></div>`;
 // Pinakamalapit muna (sa loob ng 10 km). Hindi na isasama ang technician na tumanggi sa customer sa nakaraang 3 oras.
 function autoList() {
   const no = new Set(myBookings().filter(b => b.st == 'Tinanggihan' && Date.now() - tms(b.updated_at) < 3 * 3600e3).map(b => b.tech_id));
@@ -1230,7 +1233,7 @@ function bindSaved(root) {
     b.setAttribute('aria-pressed', !on); b.textContent = !on ? '❤️ Naka-save' : '🤍 I-save ang technician';
     if (VIEW == 'me') profile();
   });
-  root.querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { const t = TECHS.find(x => x.id == b.dataset.rb) || ALLT.find(x => x.id == b.dataset.rb); TAB = 'find'; if (VIEW != 'home') { TRACK = null; show() } rebook(t) });
+  root.querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { BCO = b.dataset.rbco && TCP[b.dataset.rbco] || null; const t = TECHS.find(x => x.id == b.dataset.rb) || ALLT.find(x => x.id == b.dataset.rb); TAB = 'find'; if (VIEW != 'home') { TRACK = null; show() } rebook(t) });
 }
 
 // ---------- Hanapin ang technician (pangalan, company, cellphone o email) para ma-book o ma-message ulit ----------
@@ -1297,7 +1300,7 @@ function coCard(c) {
   const T = ALLT.filter(t => TCI[t.id] == c.id), on = T.filter(t => t.online), pk = [...(on.length ? on : T)].sort((a, b) => dist(a) - dist(b))[0];
   return `<div class="tsr tsc"><div class="tph">${c.logo ? `<img class="av big" src="${esc(purl(c.logo))}" alt="Logo ng ${esc(c.name)}">` : '<div class="av big">🏢</div>'}<div><b class="tsn">${esc(c.name)}</b><br><span class="pill ok" style="display:inline-block;white-space:nowrap;margin:2px 0">✓ Verified ng CoolFix</span><small class="mute" style="display:block">🏢 Company${c.addr ? ' · ' + esc(c.addr) : ''}</small><small class="mute" style="display:block">${T.length} technician · ${on.length ? '🟢 ' + on.length + ' online ngayon' : '⚪ Walang online ngayon'}</small></div></div>
   <button class="btn alt" data-cm="${esc(c.id)}" style="margin-bottom:6px">💬 Mag-message sa ${esc(c.name)}</button>
-  ${pk ? `<button class="btn" data-rb="${esc(pk.id)}">I-book sa ${esc(c.name)}</button><small class="mute" style="display:block;margin:4px 0 6px">${on.length ? `Ibu-book sa pinakamalapit nilang online na technician (${esc(first(pk.n))}).` : 'Offline silang lahat ngayon: pumili ng schedule at aabisuhan sila.'}</small>` : ''}
+  ${pk ? `<button class="btn" data-rb="${esc(pk.id)}" data-rbco="${esc(c.id)}">I-book sa ${esc(c.name)}</button><small class="mute" style="display:block;margin:4px 0 6px">${on.length ? `Ibu-book sa pinakamalapit nilang online na technician (${esc(first(pk.n))}).` : 'Offline silang lahat ngayon: pumili ng schedule at aabisuhan sila.'}</small>` : ''}
   ${T.length ? `<details class="qf"><summary>Mga technician ng ${esc(c.name)} (${T.length})</summary>${T.map(tsrCard).join('')}</details>` : ''}</div>`;
 }
 const tsrCard = t => { const b = lastWith(t.id), did = b || myBookings().some(x => x.tech_id == t.id && x.st == 'Natapos'); return `<div class="tsr"><div class="tph">${avH(t.n, t.av, 'big')}<div><b class="tsn">${esc(t.n)}</b>${verified(t) ? CERT : ''}${stars(t.id)}${coOfT(t.id) ? `<small class="tsco" style="display:block">🏢 ${esc(coOfT(t.id))}</small>` : ''}<small class="mute" style="display:block">${t.online ? '🟢 Online ngayon' : '⚪ Offline ngayon'}${did ? ' · ✔ Nagawa na sa iyo' + (b ? ': ' + esc(b.svc.split('; ')[0].slice(0, 40)) : '') : ''}</small></div></div><div class="row2"><button class="btn" data-rb="${esc(t.id)}">I-book</button><button class="btn alt" data-tm="${esc(t.id)}">💬 Mag-message</button></div>${heartBtn(t)}<details class="qf"><summary>Tingnan ang profile ni ${esc(first(t.n))}</summary>${techAbout(t) || '<p class="mute" style="font-size:14px">Wala pang nakalagay na detalye sa profile.</p>'}<div id="tsrv-${esc(t.id)}"></div></details></div>` };
@@ -1440,7 +1443,7 @@ function pinBanner(act) {
 const siteBox = hl => `<div class="note park sitebox${hl ? ' attn' : ''}" id="${hl ? 'sitebx' : ''}"><b>${hl ? '📌 ' : ''}Nasa condo, subdivision o commercial na lugar ka ba?</b><ul><li><b>Parking fee:</b> sagot ng customer ang parking ng technician kung may bayad ang parking sa condo o establishment.</li><li><b>PMO permit:</b> may mga condo at subdivision na kailangang kumuha ng work permit sa PMO (Property Management Office) bago makapasok ang technician. Ang customer ang kukuha nito. Kung ipapakuha mo sa technician, may dagdag na <b>${fmt(PMOFEE)}</b>.</li></ul></div>`;
 const ocs = o => o.k == 'pct' ? '+' + o.p + '%' : o.k == 'custom' ? 'Custom quotation' : fmt(o.p);
 function pick(t, auto) {
-  setTimeout(() => { if (AUTO != t.id) reviewsInto($("rvw"), t.id, first(t.n)) }, 0);
+  setTimeout(() => { if (AUTO != t.id) reviewsInto($("rvw"), t.id, coBk(t) ? first(t.n) + ' (technician ng ' + coBk(t).name + ')' : first(t.n)) }, 0);
   if (!t) return;
   if (!CART.length) { sel = t; pins(); $("panel").insertAdjacentHTML("afterbegin", `<p class="note">Magdagdag muna ng serbisyo sa cart bago mag-book kay ${esc(first(t.n))}.</p>`); return }
   { const LK = bookLock(); if (LK) { VIEW = "pick"; $("panel").innerHTML = lockNote(LK) + `<button class="btn alt" id="bc">Bumalik</button>`; bindLock($("panel"), LK); $("bc").onclick = home; return } }
@@ -1448,9 +1451,9 @@ function pick(t, auto) {
   const QQ = QBK && QBK.tech_id == t.id ? QBK : null;
   const au = OC.filter(o => o.a), opt = OC.map((o, i) => o.a ? '' : `<label class="ck"><input type="checkbox" data-oc="${i}"> ${esc(o.n)} <small>${ocs(o)}</small></label>`).join("");
   if (auto) AUTO = t.id; else if (AUTO != t.id) AUTO = null; auto = AUTO == t.id;
-  const nm = auto ? 'technician' : first(t.n);
-  $("panel").innerHTML = (auto ? `<div class="tph"><div class="av big">🔧</div><div><h2 style="margin:0">Pinakamalapit na technician</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${hasLoc(t) ? dist(t).toFixed(1) + ' km mula sa lokasyon mo · ~' + eta(t) + ' min' : 'malapit sa lugar mo'}</p></div></div><p class="note">Ang app ang pumili ng pinakamalapit na technician na kaya ang serbisyo mo. Makikita mo ang pangalan at profile niya kapag tinanggap na niya ang booking.</p>` : `<div class="tph">${avH(t.n, t.av, 'big')}<div><h2 style="margin:0">${esc(t.n)}</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${esc(t.s.map(svl).join(', '))} · ${hasLoc(t) ? dist(t).toFixed(1) + ' km ang layo' : 'hindi pa alam ang eksaktong lokasyon'}</p>${heartBtn(t)}</div></div>${t.online ? '' : `<p class="note">Offline ngayon si ${esc(first(t.n))}. Pumili ng schedule sa ibang oras o araw, at aabisuhan siya.</p>`}${techAbout(t)}`) + `
- ${QQ ? '' : cartBox(false)}${!QQ && COR[t.id] ? `<p class='note wty'>Presyo ng <b>${esc(COR[t.id].company)}</b> ang nakalagay, ang company ni ${esc(first(t.n))}.</p>` : ''}
+  const nm = auto ? 'technician' : first(t.n), co = auto ? null : coBk(t), CT = co ? ALLT.filter(x => TCI[x.id] == co.id) : [];
+  $("panel").innerHTML = (co ? coHead(co, `🏢 Company · ${CT.length} technician · ${CT.some(x => x.online) ? '🟢 ' + CT.filter(x => x.online).length + ' online ngayon' : '⚪ Walang online ngayon'}`) + `<p class="note">Ang <b>${esc(co.name)}</b> ang magpapadala ng technician. Ibu-book ito kay ${esc(first(t.n))}, ang pinakamalapit nilang ${t.online ? 'online na ' : ''}technician${hasLoc(t) ? ' (' + dist(t).toFixed(1) + ' km ang layo)' : ''}.${t.online ? '' : ' Offline sila ngayon, kaya pumili ng schedule sa ibang oras o araw at aabisuhan sila.'}</p>` : auto ? `<div class="tph"><div class="av big">🔧</div><div><h2 style="margin:0">Pinakamalapit na technician</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${hasLoc(t) ? dist(t).toFixed(1) + ' km mula sa lokasyon mo · ~' + eta(t) + ' min' : 'malapit sa lugar mo'}</p></div></div><p class="note">Ang app ang pumili ng pinakamalapit na technician na kaya ang serbisyo mo. Makikita mo ang pangalan at profile niya kapag tinanggap na niya ang booking.</p>` : `<div class="tph">${avH(t.n, t.av, 'big')}<div><h2 style="margin:0">${esc(t.n)}</h2>${verified(t) ? CERT : ''}${stars(t.id)}<p class="mute" style="margin:0">${esc(t.s.map(svl).join(', '))} · ${hasLoc(t) ? dist(t).toFixed(1) + ' km ang layo' : 'hindi pa alam ang eksaktong lokasyon'}</p>${heartBtn(t)}</div></div>${t.online ? '' : `<p class="note">Offline ngayon si ${esc(first(t.n))}. Pumili ng schedule sa ibang oras o araw, at aabisuhan siya.</p>`}${techAbout(t)}`) + `
+ ${QQ ? '' : cartBox(false)}${!QQ && COR[t.id] ? `<p class='note wty'>Presyo ng <b>${esc(COR[t.id].company)}</b> ang nakalagay${co ? '' : ', ang company ni ' + esc(first(t.n))}.</p>` : ''}
  ${QQ ? `<div class="note wty"><b>Inaprubahang quotation ni ${esc(first(t.n))}</b>${QQ.lines && QQ.lines.length ? qLinesHtml(QQ.lines, true) : `<p style="margin:4px 0">${esc(QQ.svc)}</p>`}<span style="font-size:13px">Ito ang opisyal na presyo ng serbisyo sa booking na ito.</span></div>` : opt ? `<p class="gh">Dagdag na singil (kung kailangan)</p>${opt}` : ''}${ladNote()}
  <label class="mute" style="display:block;margin-top:10px">Address<input id="ad" value="${esc(USER.addr || '')}" placeholder="Bahay/Unit, Kalye, Brgy., Lungsod"></label>${LF || GM ? `<button class="chip adb" id="adm" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg>Piliin sa mapa ang eksaktong lugar</button>` : ''}
  <p class="gh">Saan gagawin ang serbisyo?</p><div class="chips" id="site">${SITES.map(([k, l]) => `<button type="button" class="chip" data-site="${k}" aria-pressed="${k == 'bahay'}">${l}</button>`).join('')}</div><div id="sitex"></div>
@@ -1465,8 +1468,8 @@ function pick(t, auto) {
  ${CART.some(x => /FRP/i.test(x.n)) ? `<div class="note park"><b>Proof of ownership (FRP / Google account bypass)</b><br>Gagawin lang ito kung ikaw ang may-ari ng cellphone. Ipakita sa technician ang resibo o box na tugma ang IMEI, at valid ID.<label class="ck" style="border:0"><input type="checkbox" id="own"> Ako ang may-ari ng cellphone at ipapakita ko ang proof of ownership.</label></div>` : ''}
  <p class="note wty">May warranty ang trabahong naka-book at nabayaran ayon sa app: <b>${WCLEAN} araw sa cleaning</b> at <b>${WREPAIR} araw sa repair</b>. Huwag makipag-deal sa labas ng app para protektado ka.</p>
  <p class="err" id="be" role="alert"></p>
- <button class="btn" id="bk">${QQ ? `I-book sa napagkasunduang ${fmt(QQ.price)}` : auto ? 'I-book ngayon' : `I-book si ${esc(first(t.n))}`}</button><div id="rvw"></div>
- ${auto ? '' : `<button class="btn alt" id="mg">Mag-message kay ${esc(first(t.n))}</button>`}
+ <button class="btn" id="bk">${QQ ? `I-book sa napagkasunduang ${fmt(QQ.price)}` : auto ? 'I-book ngayon' : co ? `I-book sa ${esc(co.name)}` : `I-book si ${esc(first(t.n))}`}</button><div id="rvw"></div>
+ ${auto ? '' : `<button class="btn alt" id="mg">Mag-message ${co ? 'sa ' + esc(co.name) : 'kay ' + esc(first(t.n))}</button>`}
  <button class="btn alt" id="bc">Bumalik at baguhin ang cart</button>`;
   const on = i => OC[i].a || !!document.querySelector(`[data-oc="${i}"]:checked`);
   // Bayad sa serbisyo = subtotal ng cart + fixed na singil, tapos dagdag ang porsyento. Hiwalay ang booking fee.
@@ -1501,7 +1504,7 @@ function pick(t, auto) {
   };
   drawSched();
   if (sb.rpc) sb.rpc("tech_busy", { t: t.id }).then(({ data }) => { BUSY = (data || []).map(x => new Date(typeof x == 'object' && x ? x.tech_busy : x).getTime()).filter(x => x); if (ST != 'now' && ST && !slotOk(ST, BUSY)) ST = null; drawSched() });
-  $("bc").onclick = home; if ($("mg")) $("mg").onclick = () => openChat(t); bindSaved($("panel"));
+  $("bc").onclick = home; if ($("mg")) $("mg").onclick = () => co ? openChat({ id: co.id, n: co.name }) : openChat(t); bindSaved($("panel"));
   let BPK = null;
   if ($("ad")) $("ad").oninput = () => { BPK = null };
   if ($("adm")) $("adm").onclick = () => addressPicker(homePin($("ad").value) || C, v => { if (!v) return; $("ad").value = v.text; C = { lat: v.lat, lng: v.lng }; CK = true; BPK = { ...C }; { const r0 = RG; useRegion(); if (r0 != RG) $("be").textContent = `Nagbago ang presyo: ${RGN[RG]} na ang lokasyon mo. Tingnan ulit ang cart.` } TECHS.forEach(place); if (GL) mapMe() });
@@ -1518,7 +1521,7 @@ function pick(t, auto) {
     busy("bk", false);
     if (error) { $("be").textContent = "Hindi na-book: " + error.message; return }
     if (!USER.addr) saveAddr(ad, bp ? { lat: bp.lat, lng: bp.lng } : null);
-    CART = []; cat = null; if (QQ) { QBK = null; loadQ() }
+    CART = []; cat = null; BCO = null; if (QQ) { QBK = null; loadQ() }
     if (data.promo == 'CREDIT') { const c = credNext(); if (c) c.booking_id = data.id } else if (data.promo) promoDone(data.promo);
     TRACK = upsertTx(data); trackView(); loadMine();
   };
