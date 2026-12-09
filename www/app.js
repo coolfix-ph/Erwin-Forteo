@@ -16,7 +16,7 @@ const gross = x => x.final_amt ?? ((x.amt || 0) + (x.extra_amt || 0) + (x.parts_
 const comm = x => x.commission ?? Math.max(0, Math.round((gross(x) - (x.pmo_fee || 0) - (x.parts_amt || 0) - (x.promo_tech ? x.discount || 0 : 0)) * (x.rate ?? RATE * 100) / 100));
 // Tech Wallet (prepaid credits) at iba pang setting ng bayad.
 let WMIN = 500, TMIN = 200, WREQ = false, PMON = false, PMT = [], OPROV = 'xendit', PMRET = '', WDAYS = 30, WCLEAN = 7, WREPAIR = 45, PMOFEE = 150, TOPUP = { gcash: { name: '', number: '' }, maya: { name: '', number: '' } };
-let WAL = null, WTX = [], TOPS = [], STATS = {};
+let WAL = null, WTX = [], TOPS = [], TOPOK = [], STATS = {};
 const wLow = () => !PAYER && WREQ && (WAL ? WAL.balance : 0) < WMIN;
 // Technician na ang company ang nagbabayad ng commission (097_company_wallet.sql): {id, name} ng company, o null.
 var PAYER = null;
@@ -600,8 +600,8 @@ async function loadSettings() {
 // Wallet ng technician: balance, mga galaw, at mga top-up request.
 async function loadWallet() {
   const id = USER.id;
-  const [w, t, p] = await Promise.all([sb.from("wallets").select("*").eq("tech_id", id), sb.from("wallet_tx").select("*").eq("tech_id", id).order("created_at", { ascending: false }).limit(50), sb.from("topups").select("*").eq("tech_id", id).order("created_at", { ascending: false }).limit(20)]);
-  WAL = (w.data && w.data[0]) || { tech_id: id, balance: 0 }; WTX = t.data || []; TOPS = p.data || [];
+  const [w, t, p, k] = await Promise.all([sb.from("wallets").select("*").eq("tech_id", id), sb.from("wallet_tx").select("*").eq("tech_id", id).order("created_at", { ascending: false }).limit(50), sb.from("topups").select("*").eq("tech_id", id).order("created_at", { ascending: false }).limit(20), sb.from("topups").select("id,amt,method,created_at").eq("tech_id", id).eq("status", "aprubado").order("created_at", { ascending: false }).limit(1000)]);
+  WAL = (w.data && w.data[0]) || { tech_id: id, balance: 0 }; WTX = t.data || []; TOPS = p.data || []; TOPOK = k.data || [];
 }
 // Rating at bilang ng natapos na job ng mga technician.
 async function loadStats() {
@@ -924,7 +924,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 const rk = () => USER.role == 'customer' || USER.role == 'company' ? 'c' : 't';  // company = panig ng 'c' sa chat sa technician nila
@@ -2015,11 +2015,19 @@ function walletMini() {
   const b = WAL ? WAL.balance : 0, low = wLow(), pend = TOPS.filter(x => x.status == 'sinusuri').length;
   return `<button type="button" class="wmini${low ? ' low' : ''}" data-gowl><span><small>Wallet credits</small><b>${fmt(b)}</b></span><span class="mute">${low ? `Kulang. Minimum ${fmt(WMIN)} para makatanggap ng job.` : pend ? `${pend} top-up na sinusuri` : WREQ ? `Minimum ${fmt(WMIN)}` : 'Dito ibinabawas ang commission'}</span><span class="chip">${low ? 'Mag-top up' : 'Buksan'}</span></button>`;
 }
+// Kabuuan ng na-top up ng technician (aprubado lang = pumasok talaga sa wallet)
+function topSum() {
+  if (PAYER) return '';
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const m0 = +new Date(d0.getFullYear(), d0.getMonth(), 1), sum = L => L.reduce((n, x) => n + (+x.amt || 0), 0);
+  const M = TOPOK.filter(x => new Date(x.created_at).getTime() >= m0), last = TOPOK[0];
+  return `<section class="tsum" id="tsum" aria-label="Mga na-top up mo"><div><small>Kabuuang na-top up mo</small><b>${fmt(sum(TOPOK))}</b><span class="mute">${TOPOK.length} top-up</span></div><div><small>Ngayong ${d0.toLocaleDateString('fil-PH', { month: 'long' })}</small><b>${fmt(sum(M))}</b><span class="mute">${M.length} top-up</span></div><div><small>Huling top-up</small><b>${last ? fmt(last.amt) : '—'}</b><span class="mute">${last ? dstr(last.created_at) : 'Wala pa'}</span></div></section>`;
+}
 function walletView() {
   VIEW = "wallet"; const b = WAL ? WAL.balance : 0, low = wLow(), acct = m => TOPUP[m] && TOPUP[m].number ? `${esc(TOPUP[m].number)}${TOPUP[m].name ? ' · ' + esc(TOPUP[m].name) : ''}` : '';
   const ways = PAYM.filter(m => acct(m) || qrOf(m));
   A.innerHTML = `<div class="panel au"><h2>Wallet</h2>${PAYER ? `<p class="note wty">Ang <b>${esc(PAYER.name)}</b> ang nagbabayad ng commission at booking fee ng CoolFix para sa mga job mo. Hindi mo na kailangang mag-top up. Kapag kulang ang wallet nila, hindi ka makakapag-online; sabihan sila.</p>` : ''}${USER.role == 'company' ? remitBox() : ''}
   <div class="wbig${low ? ' low' : ''}"><small>Balance (credits)</small><b>${fmt(b)}</b><span>${low ? `Kulang ang balance mo. Kailangan ng hindi bababa sa ${fmt(WMIN)} para makapag-online at makatanggap ng job.` : WREQ ? `Minimum na balance: ${fmt(WMIN)}` : 'Hindi pa required ang minimum balance.'}</span></div>
+  ${topSum()}
   <p class="mute" style="font-size:13px">${USER.role == 'company' ? `Sa bawat <b>cash</b> na job na natapos ng mga technician mo, awtomatikong ibinabawas dito ang ${PCT} commission ng CoolFix at ang ${fmt(FEE)} booking fee. Kapag kulang ang wallet, hindi makakapag-online at makakatanggap ng job ang mga technician mo.` : `Sa bawat <b>cash</b> na job na natapos, awtomatikong ibinabawas dito ang ${PCT} commission ng CoolFix at ang ${fmt(FEE)} booking fee na sinisingil mo sa customer.`} Credits ito para sa app at hindi ma-withdraw.</p>
   ${PAYER ? '' : TOPON ? '' : topOffNote()}<div${TOPON && !PAYER ? '' : ' hidden'}><h3 style="margin:16px 0 4px">Mag-top up</h3><p class="mute" style="margin:0 0 8px;font-size:13px">Pinakamababang top-up: <b>${fmt(TMIN)}</b>.${WREQ ? ` Kapag bumaba sa ${fmt(WMIN)} ang wallet mo, hindi ka makakatanggap ng booking hanggang mag-top up ka.` : ''}</p>
   ${pmOn() && USER.role == 'technician' ? `<div class="pmbox"><b>Bayad online</b><p class="mute" style="margin:2px 0 8px;font-size:13px">GCash, Maya, QR Ph o card. Awtomatikong papasok ang credits pagkabayad, hindi na kailangang hintayin ang admin.</p>

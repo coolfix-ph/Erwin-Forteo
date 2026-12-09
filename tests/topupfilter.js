@@ -1,4 +1,4 @@
-// Test: filter ng technician na nakapag top up (Admin → Technician tab).
+// Test: filter ng technician na nakapag top up (Admin → Technician tab), at kabuuang na-top up sa wallet ng tech.
 
 // Patakbuhin: node tests/topupfilter.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
@@ -19,7 +19,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => {
     const T = new Date().toISOString(), P = (id, role, name, x = {}) => ({ id, role, name, email: id + "@test.com", phone: "09171234567", addr: "Quezon City", services: role == "technician" ? ["Aircon cleaning"] : [], cert_type: role == "technician" ? "nc2" : null, docs: {}, doc_status: role == "technician" ? "aprubado" : "kulang", doc_note: "", online: false, lat: 14.681, lng: 121.052, google: false, created_at: T, company_id: null, company_name: "", company_ok: false, ...x });
     __DB.profiles.push(P("admin", "admin", "CoolFix Admin"), P("jun", "technician", "Jun Bautista"), P("ana", "technician", "Ana Cruz"), P("ben", "technician", "Ben Santos"));
-    __users.push({ id: "admin", email: "admin@test.com", password: "password123" });
+    __users.push({ id: "admin", email: "admin@test.com", password: "password123" }, { id: "jun", email: "jun@test.com", password: "password123" }); __DB.wallets.push({ tech_id: "jun", balance: 1500 });
     const ago = d => new Date(Date.now() - d * 864e5).toISOString();
     __DB.topups.push(
       { id: 501, tech_id: "jun", amt: 500, method: "xendit", status: "aprubado", created_at: ago(0) },
@@ -52,6 +52,14 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click("[data-tt=may]"); await p.waitForTimeout(150); await p.fill("#tcq", "walangganito"); await p.waitForTimeout(150);
   await p.click(".note [data-tall]"); await p.waitForTimeout(150);
   ok(await p.evaluate(() => TCF.t == "" && !TCF.q) && (await rows()).length == 3, "Ipakita lahat clears the top-up filter");
+  // Technician: nakikita kung magkano ang na-top up niya
+  await p.click("#lo"); await p.waitForTimeout(300);
+  await p.fill("#f_e", "jun@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(900);
+  await p.click("[data-gowl]"); await p.waitForTimeout(400);
+  const ts = await p.textContent("#tsum");
+  ok(ts.includes("Kabuuang na-top up mo") && ts.includes("₱1,500") && ts.includes("2 top-up"), "tech sees total topped up ₱1,500 in 2 top-ups");
+  ok(ts.includes("Huling top-up") && ts.includes("₱500"), "tech sees last top-up ₱500");
+  await p.evaluate(() => $("tsum").scrollIntoView({ block: "center" })); await shot("tf-4-tech-wallet");
   ok(!errs.length, "no page errors " + errs.join("; "));
   await b.close(); srv.close(); console.log("PASS");
 })().catch(e => { console.error(e); process.exit(1) });
