@@ -19,7 +19,10 @@ async function run(b, url, key) {
   await p.goto(url); await p.waitForTimeout(300);
   await p.evaluate(() => {
     window.__calls = [];
-    ["signInWithPassword", "signUp", "resetPasswordForEmail"].forEach(k => { const o = sb.auth[k].bind(sb.auth); sb.auth[k] = (...a) => { __calls.push([k, JSON.parse(JSON.stringify(a))]); return o(...a) } });
+    // __needCaptcha = naka-on ang Captcha sa Supabase: tinatanggihan ang request na walang token (nasa __rejected).
+    window.__rejected = 0;
+    window.__wrap = k => { const o = sb.auth[k].bind(sb.auth); sb.auth[k] = (...a) => { const opt = k == "resetPasswordForEmail" ? a[1] : a[0].options; if (window.__needCaptcha && !(opt || {}).captchaToken) { __rejected++; return Promise.resolve({ data: {}, error: { message: "captcha protection: request disallowed (no captcha_token found)" } }) } __calls.push([k, JSON.parse(JSON.stringify(a))]); return o(...a) } };
+    ["signInWithPassword", "signUp", "resetPasswordForEmail"].forEach(__wrap);
   });
   return { p, ctx, errs, loads: () => tsLoads };
 }
@@ -38,7 +41,18 @@ async function run(b, url, key) {
   await ctx.close();
 
   // 2) May captchaKey: bawat log-in at forgot password ay may bagong token
+  // 2a) May captchaKey pero naka-off ang Captcha sa Supabase: walang security check, tuloy ang log-in
   ({ p, ctx, errs, loads } = await run(b, url, "1x00000000000000000000AA"));
+  if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) }
+  await p.fill("#f_e", "nobody@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800);
+  c = await p.evaluate(() => __calls);
+  ok(c[0] && c[0][0] == "signInWithPassword" && !c[0][1][0].options.captchaToken, "Supabase CAPTCHA off: log-in goes through without a security check");
+  ok(loads() == 0 && !(await p.$(".tsbox")), "Supabase CAPTCHA off: Turnstile is never loaded or shown");
+  await ctx.close();
+
+  // 2b) Naka-on ang Captcha sa Supabase: lalabas ang security check at may token ang log-in
+  ({ p, ctx, errs, loads } = await run(b, url, "1x00000000000000000000AA"));
+  await p.evaluate(() => { window.__needCaptcha = true });
   if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) }
   await p.fill("#f_e", "nobody@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800);
   c = await p.evaluate(() => __calls);
@@ -58,18 +72,19 @@ async function run(b, url, key) {
   ok((await p.textContent("#er")).includes("security check"), "cancelled CAPTCHA: shows a clear message");
   const fg = await p.$("#fp"); ok(!!fg, "forgot password button exists"); { await p.evaluate(() => { window.__tsHold = false; __calls.length = 0 }); await fg.click(); await p.waitForTimeout(800); c = await p.evaluate(() => __calls); const r = c.find(x => x[0] == "resetPasswordForEmail"); ok(r && /^tok-/.test(r[1][1].captchaToken || ""), "CAPTCHA on: forgot password sends a token") }
   // 4) Pumalya ang Turnstile widget (hal. maling key): tuloy pa rin ang log-in nang walang token, Supabase ang magpapasya
-  await p.evaluate(() => { window.__tsErr = true; __calls.length = 0 });
+  await p.evaluate(() => { window.__tsErr = true; __rejected = 0; __calls.length = 0 });
   if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) }
-  if (!(await p.isVisible("#go"))) { await p.goto(url); await p.waitForTimeout(300); await p.evaluate(() => { window.__tsErr = true; window.__calls = []; const o = sb.auth.signInWithPassword.bind(sb.auth); sb.auth.signInWithPassword = (...a) => { __calls.push(["signInWithPassword", JSON.parse(JSON.stringify(a))]); return o(...a) } }); if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) } }
+  if (!(await p.isVisible("#go"))) { await p.goto(url); await p.waitForTimeout(300); await p.evaluate(() => { window.__tsErr = true; window.__needCaptcha = true; window.__calls = []; __wrap("signInWithPassword") }); if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) } }
   await p.fill("#f_e", "nobody@test.com"); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800);
   c = await p.evaluate(() => __calls);
   await p.waitForTimeout(3500); c = await p.evaluate(() => __calls);
-  ok(c[0] && c[0][0] == "signInWithPassword" && !c[0][1][0].options.captchaToken, "widget error: after 3 tries, log-in still goes through, without a token");
+  ok(!c.length && (await p.evaluate(() => __rejected)) == 2, "widget error: after 3 tries, log-in is tried once more without a token");
+  ok((await p.textContent("#er")).includes("code 600010"), "widget error: message shows the Turnstile code");
   ok((await p.evaluate(() => __tsResets)) == 2, "widget error: the security check is retried twice before giving up");
   ok(!(await p.$(".tsbox")), "widget error: security check box closes after giving up");
   // 5) Pumalya isang beses tapos pumasa sa ulit: may token ang log-in
   await p.evaluate(() => { window.__tsErr = 1; window.__tsResets = 0; __calls.length = 0 });
-  if (!(await p.isVisible("#go"))) { await p.goto(url); await p.waitForTimeout(300); await p.evaluate(() => { window.__tsErr = 1; window.__tsResets = 0; window.__calls = []; const o = sb.auth.signInWithPassword.bind(sb.auth); sb.auth.signInWithPassword = (...a) => { __calls.push(["signInWithPassword", JSON.parse(JSON.stringify(a))]); return o(...a) } }); if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) } await p.fill("#f_e", "nobody@test.com"); await p.fill("#f_w", "password123") }
+  if (!(await p.isVisible("#go"))) { await p.goto(url); await p.waitForTimeout(300); await p.evaluate(() => { window.__tsErr = 1; window.__needCaptcha = true; window.__tsResets = 0; window.__calls = []; __wrap("signInWithPassword") }); if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(200) } await p.fill("#f_e", "nobody@test.com"); await p.fill("#f_w", "password123") }
   await p.click("#go"); await p.waitForTimeout(2500); c = await p.evaluate(() => __calls);
   ok(c[0] && /^tok-/.test(c[0][1][0].options.captchaToken || "") && (await p.evaluate(() => __tsResets)) == 1, "widget error once: retry passes and log-in sends a token");
   // 6) Error message mula sa Supabase ay may code ng Turnstile
