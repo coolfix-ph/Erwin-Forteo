@@ -803,8 +803,15 @@ async function captcha() {
       'expired-callback': () => done(no, new Error('captcha expired')) });
   });
 }
-// Kinukuha ang captcha token at ibinabalik ang error na pang-Supabase kapag pumalya.
-async function withCaptcha(fn) { let t; try { t = await captcha() } catch (e) { return { data: {}, error: { message: 'captcha: ' + e.message } } } return fn(t) }
+// Sinusubukan muna nang walang CAPTCHA. Lalabas lang ang security check kapag hiningi ito ng Supabase
+// (naka-on ang Captcha sa Authentication → Attack Protection). Kapag naka-off doon, walang CAPTCHA na makikita.
+async function withCaptcha(fn) {
+  TSERR = '';
+  const r = await fn(undefined);
+  if (!CFG.captchaKey || !/captcha/i.test(String(r?.error?.message || ''))) return r;
+  let t; try { t = await captcha() } catch (e) { return { data: {}, error: { message: 'captcha: ' + e.message } } }
+  return fn(t);
+}
 async function doSignup() {
   const v = i => ($(i)?.value || "").trim(), n = v("f_n"), p = normPhone(v("f_p")), e = v("f_e").toLowerCase(), w = $("f_w").value, a = v("f_a");
   const bad = !n ? "Ilagay ang buong pangalan mo." : !/^09\d{9}$/.test(p) ? "Mali ang mobile number. 10 digit ito na nagsisimula sa 9, hal. 917 123 4567." : !/^\S+@\S+\.\S+$/.test(e) ? "Mali ang email address." : w.length < 8 ? "Masyadong maikli ang password. Gamitin ang hindi bababa sa 8 character." : role == "technician" && !sset.size ? "Pumili ng kahit isang serbisyo." : role == "technician" && UNDER && !COID ? "Piliin ang company mo, o piliin ang Wala sa listahan." : role == "technician" && UNDER && COID == "other" && v("f_cn").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "technician" && nameBad(n) ? "Ilagay ang buo at totoong pangalan mo (pangalan at apelyido), katulad ng nasa valid ID mo." : role == "technician" && !v("f_it") ? "Piliin ang uri ng valid ID mo." : role == "technician" && !FILES.vid ? "I-upload ang litrato ng valid ID mo." : role == "technician" && haBad(v("f_ha")) ? "Ilagay ang buong address mo: Bahay/Street, Barangay, Lungsod at Probinsya." : role == "technician" && pinMissing() ? PIN_REQ : role == "technician" ? docErr() : role == "company" && v("f_co").length < 2 ? "Ilagay ang pangalan ng company mo." : role == "company" && a.length < 3 ? "Ilagay ang address ng negosyo mo." : role == "company" && pinMissing() ? PIN_REQ : role == "customer" ? custSignupErr() : "";
