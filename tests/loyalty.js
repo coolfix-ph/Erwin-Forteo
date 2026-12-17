@@ -65,35 +65,56 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   // 5) Ika-20: kumpleto, may reward na pagpipilian
   await finish(602); await p.waitForTimeout(500);
   ok((await p.textContent("#lyn")) == "20/20" && (await p.$$(".lyg .lys.on")).length == 20, "20th stamp completes the card");
-  ok(await p.isVisible(".lyrw"), "reward choice shows");
-  ok(await p.isVisible("[data-t=ly] .dot"), "tab has a dot while the reward is unclaimed");
-  ok(await p.isDisabled("[data-lyc]"), "claim needs a choice first");
-  await shot("ly-3-complete-choose", false);
-  await p.click("[data-lyk$=':repair']"); await p.waitForTimeout(200);
-  ok(!(await p.isDisabled("[data-lyc]")), "choice enables the claim button");
-  await shot("ly-4-picked", false);
-  await p.click("[data-lyc]"); await p.waitForTimeout(500);
-  const cr = await p.evaluate(() => __DB.credits.find(c => c.user_id == 'maria'));
-  ok(cr && cr.amt == 1100 && !cr.booking_id, "minor repair reward became a ₱1,100 credit for the next booking");
-  ok((await p.textContent("#auth")).includes("Na-claim mo ang libreng minor repair"), "confirms the claim");
+  ok(await p.isVisible("#lyrw") && (await p.textContent("#lyrw")).includes("regular na cleaning") && (await p.textContent("#lyrw")).includes("50% off"), "reward box explains free regular/minor and 50% off for heavy jobs");
+  ok(await p.isVisible("[data-t=ly] .dot"), "tab has a dot while the reward is unused");
+  await shot("ly-3-complete-reward", false);
+
+  // 6) Mabigat (Floor Standing cleaning ₱3,000): 50% off
+  await p.click("#lygo"); await p.waitForTimeout(400);
+  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="3"][data-x="0"]'); await p.waitForTimeout(100);
+  await p.click("#bkgo"); await p.waitForTimeout(500);
+  ok(await p.isChecked("#lyu"), "booking has 'Gamitin ang loyalty reward' checked");
+  ok((await p.textContent("#lyb")).includes("50% off sa mabigat na cleaning") && (await p.textContent("#lyb")).includes("−₱1,500"), "heavy cleaning shows 50% off (₱1,500)");
+  ok((await p.textContent("#sum")).includes("Loyalty reward"), "bill shows the loyalty discount");
+  await p.evaluate(() => $("lyb").scrollIntoView()); await shot("ly-4-booking-heavy-50", false);
+  await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(600);
+  let bk = await p.evaluate(() => __DB.bookings.at(-1)), rw = await p.evaluate(() => __DB.loyalty_rewards[0]);
+  ok(bk.promo == "LOYALTY" && bk.discount == 1500 && bk.loyalty_id == rw.id, "booking saved with ₱1,500 loyalty discount");
+  ok(rw.status == "ginamit" && rw.heavy && rw.booking_id == bk.id, "reward is marked used (heavy)");
+  const twice = await p.evaluate(async id => (await sb.from('bookings').insert({ customer_id: 'maria', tech_id: 'ben', amt: 900, items: { cart: [{ c: 'Aircon cleaning', n: 'Window Non-Inverter 0.5 HP', q: 1 }] }, loyalty_id: id })).error, rw.id);
+  ok(twice && twice.message.includes("Nagamit mo na"), "a used reward cannot be used again");
+
+  // 7) Kinansela: babalik ang reward. Regular cleaning (Window ₱900): libre
+  await p.evaluate(id => sb.from('bookings').update({ status: 'Kinansela' }).eq('id', id), bk.id); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => __DB.loyalty_rewards[0].status) == "handa", "cancelled booking gives the reward back");
+  await tab("find"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(100);
+  await p.click("#bkgo"); await p.waitForTimeout(500);
+  ok((await p.textContent("#lyb")).includes("Libreng regular cleaning") && (await p.textContent("#lyb")).includes("−₱900"), "regular cleaning is free (₱900)");
+  await p.evaluate(() => $("lyb").scrollIntoView()); await shot("ly-5-booking-regular-free", false);
+  await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(600);
+  bk = await p.evaluate(() => __DB.bookings.at(-1));
+  ok(bk.promo == "LOYALTY" && bk.discount == 900, "regular cleaning booked for free: " + JSON.stringify([bk.promo, bk.discount, bk.amt]));
+  await finish(bk.id); await p.waitForTimeout(400);
+  ok(await p.evaluate(id => !__DB.loyalty_stamps.some(x => x.booking_id == id), bk.id), "the free booking gets no stamp");
+  await tab("ly");
   ok((await p.textContent("#lyn")) == "0/20" && (await p.textContent(".lyno")) == "Card #2", "a new card #2 starts");
-  ok((await p.textContent("#auth")).includes("Para sa susunod mong booking"), "claimed reward listed");
-  ok(!(await p.isVisible("[data-t=ly] .dot")), "dot is gone after claiming");
-  await shot("ly-5-claimed-new-card", true);
-  const again = await p.evaluate(async () => (await sb.rpc('loyalty_claim', { p_id: __DB.loyalty_rewards[0].id, p_kind: 'cleaning' })).error);
-  ok(again && again.message.includes("Na-claim"), "cannot claim the same reward twice");
+  ok((await p.textContent("#auth")).includes("Libreng regular cleaning · −₱900"), "used reward listed");
+  ok(!(await p.isVisible("[data-t=ly] .dot")), "dot is gone after using the reward");
+  await shot("ly-6-used-new-card", true);
 
-  // 6) Ibang customer: hindi makaka-claim ng reward ni Maria
+  // 8) Hindi sakop (installation) at ibang customer
+  const inst = await p.evaluate(async () => { __DB.loyalty_rewards.push({ id: 9901, customer_id: 'maria', card_no: 9, status: 'handa', kind: null, amt: null, created_at: new Date().toISOString() }); return (await sb.from('bookings').insert({ customer_id: 'maria', tech_id: 'ben', amt: 5000, items: { cart: [{ c: 'Aircon install', n: 'x', q: 1 }] }, loyalty_id: 9901 })).error });
+  ok(inst && inst.message.includes("cleaning o repair lang"), "reward cannot be used on a non-cleaning, non-repair job");
   await login("pedro@test.com");
-  const other = await p.evaluate(async () => (await sb.rpc('loyalty_claim', { p_id: __DB.loyalty_rewards[0].id, p_kind: 'cleaning' })).error);
-  ok(other && other.message.includes("Walang ganitong reward"), "another customer cannot claim it");
+  const other = await p.evaluate(async () => (await sb.from('bookings').insert({ customer_id: 'pedro', tech_id: 'ben', amt: 900, items: { cart: [{ c: 'Aircon cleaning', n: 'Window Non-Inverter 0.5 HP', q: 1 }] }, loyalty_id: 9901 })).error);
+  ok(other && other.message.includes("Walang ganitong"), "another customer cannot use it");
 
-  // 7) Admin: halaga ng reward sa Promo
+  // 9) Admin: halaga ng reward sa Promo
   await login("boss@test.com");
   await tab("pm");
-  ok(await p.isVisible("#lyca") && await p.isVisible("#lyra"), "admin can set the reward values");
-  await p.fill("#lyca", "1500"); await p.click("#lys"); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => __DB.settings.find(x => x.key == 'loyalty_clean_amt').value) == 1500, "admin saved the cleaning value");
+  ok(await p.isVisible("#lyca") && await p.isVisible("#lyra") && await p.isVisible("#lyp") && await p.isVisible("#lyw"), "admin can set the limits, the heavy-job discount and the heavy words");
+  await p.fill("#lyca", "2500"); await p.fill("#lyp", "40"); await p.click("#lys"); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __DB.settings.find(x => x.key == 'loyalty_clean_max').value == 2500 && __DB.settings.find(x => x.key == 'loyalty_heavy_pct').value == 40 && Array.isArray(__DB.settings.find(x => x.key == 'loyalty_heavy_words').value)), "admin saved the loyalty rules");
   if (SHOTS) { const el = await p.$("#lyca"); await el.scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(SHOTS, "ly-6-admin.png") }) }
 
   ok(!errs.length, "no page errors " + errs.join(" | "));

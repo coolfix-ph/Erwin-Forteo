@@ -584,8 +584,10 @@ async function loadSettings() {
   if (typeof m.push_public == "string") PUSHK = m.push_public;
   if (typeof m.ref_new == "number") REFN = m.ref_new;
   if (typeof m.ref_inv == "number") REFI = m.ref_inv;
-  if (typeof m.loyalty_clean_amt == "number" && m.loyalty_clean_amt > 0) LYCLEAN = Math.round(m.loyalty_clean_amt);
-  if (typeof m.loyalty_repair_amt == "number" && m.loyalty_repair_amt > 0) LYREPAIR = Math.round(m.loyalty_repair_amt);
+  if (typeof m.loyalty_clean_max == "number" && m.loyalty_clean_max > 0) LYCMAX = Math.round(m.loyalty_clean_max);
+  if (typeof m.loyalty_repair_max == "number" && m.loyalty_repair_max > 0) LYRMAX = Math.round(m.loyalty_repair_max);
+  if (typeof m.loyalty_heavy_pct == "number" && m.loyalty_heavy_pct >= 0 && m.loyalty_heavy_pct <= 100) LYPCT = m.loyalty_heavy_pct;
+  if (Array.isArray(m.loyalty_heavy_words)) LYWORDS = m.loyalty_heavy_words.map(String);
   if (typeof m.fb_gc == "string") GC_LINK = m.fb_gc;
   if (typeof m.support_fb == "string") FBPAGE = m.support_fb; if (typeof m.support_email == "string") SUPMAIL = m.support_email;
   if (typeof m.community_link == "string") COMM_LINK = m.community_link;
@@ -1492,7 +1494,7 @@ function pick(t, auto) {
  <label class="mute" style="display:block;margin-top:10px">Address<input id="ad" value="${esc(USER.addr || '')}" placeholder="Bahay/Unit, Kalye, Brgy., Lungsod"></label>${LF || GM ? `<button class="chip adb" id="adm" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 22c-5-6.5-8-10.5-8-14a8 8 0 0 1 16 0c0 3.5-3 7.5-8 14z" fill="currentColor"/><circle cx="12" cy="8" r="3" fill="var(--panel)"/></svg>Piliin sa mapa ang eksaktong lugar</button>` : ''}
  <p class="gh">Saan gagawin ang serbisyo?</p><div class="chips" id="site">${SITES.map(([k, l]) => `<button type="button" class="chip" data-site="${k}" aria-pressed="${k == 'bahay'}">${l}</button>`).join('')}</div><div id="sitex"></div>
  <p class="gh">Kailan mo kailangan?</p><div id="sc"></div>
- <div class="sum" id="sum"></div>
+ <div id="lyb"></div><div class="sum" id="sum"></div>
  <details class="qf pcode"><summary>May promo code ka?</summary><div class="row2"><input id="pc" maxlength="20" placeholder="hal. LINIS100" autocapitalize="characters"><button class="btn alt" id="pca" type="button">I-apply</button></div><p class="mute" id="pcm" role="status" style="font-size:13px;margin:4px 0 0"></p></details>
  <p class="mute" style="font-size:13px;margin:4px 0 0">Suggested starting rates ito. Kung may kailangang parts o dagdag na gawa, magpapadala ang technician ng <b>quote sa app</b>, at ikaw ang mag-aapruba bago ito ituloy.</p>
  <p class="gh">Paano ka magbabayad?</p>
@@ -1509,10 +1511,16 @@ function pick(t, auto) {
   // Bayad sa serbisyo = subtotal ng cart + fixed na singil, tapos dagdag ang porsyento. Hiwalay ang booking fee.
   const est = () => { if (QQ) return [QQ.price, false, []]; const base = cartSum(), sel = OC.filter((o, i) => on(i)), fx = sel.filter(o => o.k == 'fixed').reduce((n, o) => n + o.p, 0), p = sel.filter(o => o.k == 'pct').reduce((n, o) => n + o.p / 100, 0), cu = sel.some(o => o.k == 'custom');
     const lines = sel.map(o => o.k == 'fixed' ? [o.n, fmt(o.p)] : o.k == 'pct' ? [o.n + ' (+' + o.p + '%)', fmt(Math.round((base + fx) * o.p / 100))] : [o.n, 'Custom quotation']); return [Math.round((base + fx) * (1 + p)), cu, lines] },
-    disc = v => { if (PROMO) return [Math.min(PROMO.d, v), 'Promo code ' + PROMO.code]; const c = credNext(); return c ? [Math.min(c.amt, v), 'Credit mo (awtomatiko)'] : [0, ''] },
+    lyq = () => !QQ && lyReady().length ? lyQuote(CART, cpOf) : { d: 0 },
+    disc = v => { if (LYUSE && lyq().d > 0) { const q = lyq(); return [Math.min(q.d, v), 'Loyalty reward: ' + lyName(q.k, q.hv)] } if (PROMO) return [Math.min(PROMO.d, v), 'Promo code ' + PROMO.code]; const c = credNext(); return c ? [Math.min(c.amt, v), 'Credit mo (awtomatiko)'] : [0, ''] },
     pmoF = () => SITE != 'bahay' && PMO == 'tech' ? PMOFEE : 0,
-    up = () => { const [v0, cu, lines] = est(), [dc, dl] = disc(v0), pf = pmoF(), v = v0 + pf, cxd = cxDue(); $("sum").innerHTML = `${QQ ? `<div class="ci tot"><span>Napagkasunduang presyo <small class="mute">(quotation)</small></span><b>${fmt(QQ.price)}</b></div>` : `<div class="ci tot"><span>Subtotal ng serbisyo</span><b>${fmt(cartSum())}</b></div>`}${lines.map(l => `<div class="ci tot"><span>${esc(l[0])}</span><b>${l[1]}</b></div>`).join('')}${pf ? `<div class="ci tot"><span>PMO permit <small class="mute">(technician ang kukuha)</small></span><b>${fmt(pf)}</b></div>` : ''}${FEE ? `<div class="ci tot"><span>Booking fee <small class="mute">(para sa CoolFix app)</small></span><b>${fmt(FEE)}</b></div>` : ''}${dc ? `<div class="ci tot disc"><span>${esc(dl)}</span><b>−${fmt(dc)}</b></div>` : ''}${cxd ? `<div class="ci tot"><span>Cancellation fee <small class="mute">(mula sa kinansela mong booking)</small></span><b>${fmt(cxd)}</b></div>` : ''}<div class="ci tot big"><span>Tinatayang total</span><b id="pr">${fmt(v + FEE - dc + cxd)}${cu ? ' + custom' : ''}</b></div>` };
-  let PROMO = null, SITE = 'bahay', PMO = 'customer';
+    up = () => { lyBox(); const [v0, cu, lines] = est(), [dc, dl] = disc(v0), pf = pmoF(), v = v0 + pf, cxd = cxDue(); $("sum").innerHTML = `${QQ ? `<div class="ci tot"><span>Napagkasunduang presyo <small class="mute">(quotation)</small></span><b>${fmt(QQ.price)}</b></div>` : `<div class="ci tot"><span>Subtotal ng serbisyo</span><b>${fmt(cartSum())}</b></div>`}${lines.map(l => `<div class="ci tot"><span>${esc(l[0])}</span><b>${l[1]}</b></div>`).join('')}${pf ? `<div class="ci tot"><span>PMO permit <small class="mute">(technician ang kukuha)</small></span><b>${fmt(pf)}</b></div>` : ''}${FEE ? `<div class="ci tot"><span>Booking fee <small class="mute">(para sa CoolFix app)</small></span><b>${fmt(FEE)}</b></div>` : ''}${dc ? `<div class="ci tot disc"><span>${esc(dl)}</span><b>−${fmt(dc)}</b></div>` : ''}${cxd ? `<div class="ci tot"><span>Cancellation fee <small class="mute">(mula sa kinansela mong booking)</small></span><b>${fmt(cxd)}</b></div>` : ''}<div class="ci tot big"><span>Tinatayang total</span><b id="pr">${fmt(v + FEE - dc + cxd)}${cu ? ' + custom' : ''}</b></div>` };
+  let PROMO = null, SITE = 'bahay', PMO = 'customer', LYUSE = true;
+  // Loyalty reward (118): checkbox sa booking. Libre ang regular cleaning o minor repair; 50% off kapag mabigat.
+  const lyBox = () => { const b = $("lyb"); if (!b) return; const q = lyq();
+    if (QQ || !lyReady().length) { b.innerHTML = ''; return }
+    b.innerHTML = q.d > 0 ? `<label class="ck lyck"><input type="checkbox" id="lyu" ${LYUSE ? 'checked' : ''}> <span><b>🎁 Gamitin ang loyalty reward</b><small>${lyName(q.k, q.hv)}: ${esc(q.n)} · −${fmt(q.d)}${PROMO && LYUSE ? '. Hindi gagamitin ang promo code.' : ''}</small></span></label>` : `<p class="note lyck">🎁 May loyalty reward ka. Para ito sa cleaning o repair lang, kaya hindi ito magagamit sa booking na ito. Maiiwan ito para sa susunod.</p>`;
+    if ($("lyu")) $("lyu").onchange = () => { LYUSE = $("lyu").checked; up() } };
   const drawSite = () => {
     $("site").querySelectorAll("[data-site]").forEach(b => b.setAttribute("aria-pressed", b.dataset.site == SITE));
     $("sitex").innerHTML = SITE == 'bahay' ? '' : parkNote(SITE) + `<p class="gh">PMO permit</p><p class="mute" style="margin:0 0 4px;font-size:13px">May mga condo at subdivision na kailangang kumuha ng work permit sa PMO bago makapasok ang technician.</p>${[['customer', 'Ako ang kukuha sa PMO', 'Libre'], ['tech', 'Ipakuha sa technician', '+' + fmt(PMOFEE)], ['wala', 'Hindi kailangan ng permit dito', '']].map(([k, l, x]) => `<label class="ck"><input type="radio" name="pmo" value="${k}" ${PMO == k ? 'checked' : ''}> ${l} <small>${x}</small></label>`).join('')}`;
@@ -1520,7 +1528,7 @@ function pick(t, auto) {
     up();
   };
   $("site").querySelectorAll("[data-site]").forEach(b => b.onclick = () => { SITE = b.dataset.site; drawSite() });
-  const chkPromo = async () => { const c = $("pc").value.trim().toUpperCase(); if (!c) { PROMO = null; $("pcm").textContent = ''; return up() } busy("pca", true); let { data, error } = await sb.rpc("check_promo", { p_code: c, p_amt: est()[0], p_tech: t.id }); if (error && /function|schema cache/i.test(error.message || '')) ({ data, error } = await sb.rpc("check_promo", { p_code: c, p_amt: est()[0] })); busy("pca", false); if (error) { PROMO = null; $("pcm").className = 'err'; $("pcm").textContent = error.message } else { PROMO = { code: c, d: data }; $("pcm").className = 'mute'; $("pcm").textContent = `Na-apply: −${fmt(data)}.` + (credNext() ? ' Hindi muna gagamitin ang credit mo; maiiwan ito para sa susunod.' : '') } up() };
+  const chkPromo = async () => { const c = $("pc").value.trim().toUpperCase(); if (!c) { PROMO = null; $("pcm").textContent = ''; return up() } busy("pca", true); let { data, error } = await sb.rpc("check_promo", { p_code: c, p_amt: est()[0], p_tech: t.id }); if (error && /function|schema cache/i.test(error.message || '')) ({ data, error } = await sb.rpc("check_promo", { p_code: c, p_amt: est()[0] })); busy("pca", false); if (error) { PROMO = null; $("pcm").className = 'err'; $("pcm").textContent = error.message } else { PROMO = { code: c, d: data }; LYUSE = false; $("pcm").className = 'mute'; $("pcm").textContent = `Na-apply: −${fmt(data)}.` + (credNext() ? ' Hindi muna gagamitin ang credit mo; maiiwan ito para sa susunod.' : '') } up() };
   $("pca").onclick = chkPromo; $("pc").onkeydown = e => { if (e.key == "Enter") { e.preventDefault(); chkPromo() } };
   // Promo code mula sa link o banner (075): ilagay at i-apply agad.
   if (PPROMO && !QQ && (!PPROMO.tech_id || PPROMO.tech_id == t.id)) { $("pc").value = PPROMO.code; $("pc").closest("details").open = true; chkPromo() }
@@ -1549,14 +1557,15 @@ function pick(t, auto) {
     if ($("own") && !$("own").checked) { $("be").textContent = "Kumpirmahin muna na ikaw ang may-ari ng cellphone (para sa FRP bypass)."; return }
     if (ST != 'now' && !slotOk(ST, BUSY)) { $("be").textContent = "Hindi na pwede ang oras na iyon. Pumili ng ibang oras."; drawSched(); return }
     const extras = OC.filter((o, i) => !o.a && on(i)).map(o => o.n), bp = BPK || homePin(ad) || (CK ? C : null);
+    const useLy = LYUSE && lyq().d > 0;
     busy("bk", true);
     // Ang server ang nagkukuwenta ng presyo mula sa items; ang amt dito ay pantantiya lang.
-    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(bp ? { cust_lat: bp.lat, cust_lng: bp.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: PROMO ? PROMO.code : '', site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}), ...(coBk(t) ? { co_hold: coBk(t).id } : {}), }).select().single();
+    const { data, error } = await sb.from("bookings").insert({ customer_id: USER.id, tech_id: t.id, cust_name: USER.name, tech_name: t.n, svc: CART.map(cartLine).join('; ') + (extras.length ? ' + ' + extras.join(', ') : ''), items: { cart: CART.map(x => ({ c: x.c, n: x.n, q: x.q })), extras }, address: ad, ...(bp ? { cust_lat: bp.lat, cust_lng: bp.lng } : {}), sched: ST == 'now' ? `Ngayon (~${eta(t)} min)` : `${dabs(ST)} · ${tlabel(ST)}`, sched_at: ST == 'now' ? null : new Date(ST).toISOString(), amt: est()[0], booking_fee: FEE, pay_method: 'cash', promo: useLy ? '' : PROMO ? PROMO.code : '', ...(useLy ? { loyalty_id: lyReady()[0].id } : {}), site: SITE, pmo: SITE == 'bahay' ? 'wala' : PMO, ...($("own") ? { own_proof: $("own").checked } : {}), ...(QQ ? { quote_id: QQ.id } : {}), ...(coBk(t) ? { co_hold: coBk(t).id } : {}), }).select().single();
     busy("bk", false);
     if (error) { $("be").textContent = "Hindi na-book: " + error.message; return }
     if (!USER.addr) saveAddr(ad, bp ? { lat: bp.lat, lng: bp.lng } : null);
     CART = []; cat = null; BCO = null; if (QQ) { QBK = null; loadQ() }
-    if (data.promo == 'CREDIT') { const c = credNext(); if (c) c.booking_id = data.id } else if (data.promo) promoDone(data.promo);
+    if (data.promo == 'CREDIT') { const c = credNext(); if (c) c.booking_id = data.id } else if (data.promo == 'LOYALTY') loadLoy().then(tabsBar); else if (data.promo) promoDone(data.promo);
     TRACK = upsertTx(data); trackView(); loadMine();
   };
 }
@@ -3148,60 +3157,63 @@ async function loadMine() {
 // ---------- Digital loyalty card ng customer (117_loyalty_card.sql) ----------
 // Bawat natapos na booking = 1 stamp (trigger sa database). Sa ika-20: libreng aircon cleaning o minor repair.
 const LYGOAL = 20;
-let LYS = [], LYR = [], LYCLEAN = 1300, LYREPAIR = 1100, LYPICK = {};
+// Rules (118_loyalty_rules.sql): libre ang isang regular na cleaning o minor na repair; 50% off kapag mabigat.
+let LYS = [], LYR = [], LYCMAX = 2200, LYRMAX = 1500, LYPCT = 50, LYWORDS = ['pull down', 'pull-down', 'deep cleaning', 're-process', 'reprocess', 'compressor'];
 async function loadLoy() {
   if (!USER || USER.role != 'customer') return;
   const [s, r] = await Promise.all([sb.from('loyalty_stamps').select('*').eq('customer_id', USER.id), sb.from('loyalty_rewards').select('*').eq('customer_id', USER.id)]);
   LYS = (s.data || []).sort((a, b) => tms(a.created_at) - tms(b.created_at) || a.id - b.id); LYR = (r.data || []).sort((a, b) => a.card_no - b.card_no);
 }
 const lyReady = () => LYR.filter(x => x.status == 'handa');
-const lyKind = k => k == 'cleaning' ? 'Libreng aircon cleaning' : 'Libreng minor repair';
-// Kasalukuyang card: kapag kumpleto at hindi pa na-claim, ipinapakita pa rin ang punong card.
+// Kapareho ng loyalty_kind() at loyalty_quote() sa database (pantantiya lang; ang server ang masusunod).
+const lyKindOf = (c, n) => /(ladder|hazz?ard|pull-out \/ home service|service fee)/i.test(n || '') ? null : /cleaning/i.test(c || '') || /cleaning/i.test(n || '') ? 'cleaning' : /repair/i.test(c || '') || /(repair|replacement|check-up|diagnos|troubleshoot)/i.test(n || '') ? 'repair' : null;
+function lyQuote(cart, price) {
+  let b = { d: 0, k: null, hv: false, n: '' };
+  for (const x of cart) {
+    const k = lyKindOf(x.c, x.n), p = k ? price(x) : 0; if (!k || !(p > 0)) continue;
+    const t = (x.c + ' ' + x.n).toLowerCase(), hv = p > (k == 'cleaning' ? LYCMAX : LYRMAX) || LYWORDS.some(w => w.trim().length > 1 && t.includes(w.trim().toLowerCase()));
+    const v = Math.round(hv ? p * LYPCT / 100 : p); if (v > b.d) b = { d: v, k, hv, n: x.n };
+  }
+  return b;
+}
+const lyName = (k, hv) => hv ? `${LYPCT}% off sa mabigat na ${k == 'cleaning' ? 'cleaning' : 'repair'}` : k == 'cleaning' ? 'Libreng regular cleaning' : 'Libreng minor repair';
+const lyRules = () => `Libre ang isang <b>regular na cleaning</b> (hanggang ${fmt(LYCMAX)} ang isang unit) o isang <b>minor na repair</b> (hanggang ${fmt(LYRMAX)}). Kung mabigat ang ipapagawa (hal. pull down o deep cleaning, re-process, compressor, o lampas sa presyong iyon), <b>${LYPCT}% off</b> ang isang unit.`;
+// Kasalukuyang card: kapag kumpleto at hindi pa nagagamit ang reward, ipinapakita pa rin ang punong card.
 function lyCard() {
   const n = LYS.length, full = n && n % LYGOAL == 0 && LYR.some(r => r.card_no == n / LYGOAL && r.status == 'handa');
   const no = full ? n / LYGOAL : Math.floor(n / LYGOAL) + 1, got = full ? LYGOAL : n % LYGOAL;
   return { no, got, list: LYS.slice((no - 1) * LYGOAL, no * LYGOAL) };
 }
-function loyaltyView(note) {
-  VIEW = 'ly'; const c = lyCard(), left = LYGOAL - c.got, rdy = lyReady(), done = LYR.filter(x => x.status == 'nakuha').reverse();
+function loyaltyView() {
+  VIEW = 'ly'; const c = lyCard(), left = LYGOAL - c.got, rdy = lyReady(), done = LYR.filter(x => x.status != 'handa').reverse();
   const slot = i => { const st = c.list[i]; return st ? `<span class="lys on${i == c.list.length - 1 && Date.now() - tms(st.created_at) < 864e5 ? ' nw' : ''}" title="${esc(st.code)} · ${dstr(st.created_at)}" style="--r:${(st.id * 37) % 24 - 12}deg"><img src="img/logo.png" alt="Stamp ${i + 1}"></span>` : i == LYGOAL - 1 ? `<span class="lys gift" aria-label="Ika-20: libre"><b>🎁</b><small>LIBRE</small></span>` : `<span class="lys" aria-label="Walang stamp pa">${i + 1}</span>` };
-  A.innerHTML = `<div class="panel au ly"><h2>Loyalty card</h2><p class="mute" style="margin:0 0 12px">Bawat natapos na booking ay may stamp. Kapag nakumpleto mo ang ${LYGOAL} stamps, may <b>libreng aircon cleaning</b> o <b>libreng minor repair</b> ka!</p>
-  ${note ? `<p class="note wty">${note}</p>` : ''}
-  ${rdy.map(r => `<section class="lyrw" id="lyr-${r.id}"><b>🎉 Kumpleto ang Card #${r.card_no}! Pumili ng libreng serbisyo:</b>
-   <div class="lyopt">${[['cleaning', LYCLEAN, 'Aircon cleaning'], ['repair', LYREPAIR, 'Minor repair (labor)']].map(([k, a, d]) => `<button type="button" class="sv" aria-pressed="${LYPICK[r.id] == k}" data-lyk="${r.id}:${k}"><span>${lyKind(k)}<small class="mute" style="display:block;font-size:12px">${d}, hanggang ${fmt(a)}</small></span></button>`).join('')}</div>
-   <p class="err" id="lye-${r.id}" role="alert"></p><button class="btn" data-lyc="${r.id}" ${LYPICK[r.id] ? '' : 'disabled'}>I-claim ang reward</button></section>`).join('')}
+  A.innerHTML = `<div class="panel au ly"><h2>Loyalty card</h2><p class="mute" style="margin:0 0 12px">Bawat natapos na booking ay may stamp. Kapag nakumpleto mo ang ${LYGOAL} stamps, may <b>libreng regular cleaning</b> o <b>libreng minor repair</b> ka!</p>
+  ${rdy.length ? `<section class="lyrw" id="lyrw"><b>🎉 May reward ka${rdy.length > 1 ? ` (${rdy.length})` : ''}! Gamitin sa susunod mong booking.</b><p style="margin:6px 0 10px;font-size:14px">${lyRules()}</p><p class="mute" style="margin:0 0 10px;font-size:13px">Pumili ng cleaning o repair sa Hanapin. Sa booking, naka-check na ang "Gamitin ang loyalty reward".</p><button class="btn" id="lygo" type="button">Mag-book na</button></section>` : ''}
   <div class="lycard" aria-label="Loyalty card #${c.no}: ${c.got} sa ${LYGOAL} stamps">
    <div class="lyh"><img src="img/logo.png" alt="CoolFix" class="lylogo"><div><b><i class="c">Cool</i><i class="f">Fix</i></b><small>LOYALTY CARD</small></div><span class="lyno">Card #${c.no}</span></div>
    <div class="lyg">${Array.from({ length: LYGOAL }, (_, i) => slot(i)).join('')}</div>
    <div class="lyft"><span>${esc(USER.name || '')}</span><b id="lyn">${c.got}/${LYGOAL}</b></div>
   </div>
   <div class="lybar" role="progressbar" aria-valuemin="0" aria-valuemax="${LYGOAL}" aria-valuenow="${c.got}"><i style="width:${c.got / LYGOAL * 100}%"></i></div>
-  <p class="lymsg"><b>${c.got == LYGOAL ? 'Kumpleto na! Pumili ng reward sa itaas.' : left == 1 ? 'Isang booking na lang para sa libreng serbisyo mo!' : `${left} booking na lang para sa libreng cleaning o minor repair.`}</b></p>
+  <p class="lymsg"><b>${c.got == LYGOAL ? 'Kumpleto na! Gamitin ang reward sa susunod mong booking.' : left == 1 ? 'Isang booking na lang para sa libreng serbisyo mo!' : `${left} booking na lang para sa libreng cleaning o minor repair.`}</b></p>
   ${c.list.length ? `<p class="gh">Mga stamp sa card na ito</p>${c.list.slice().reverse().map((s, i) => `<div class="li"><div><b>Stamp ${c.list.length - i}</b><small>${esc(s.code)} · ${dstr(s.created_at)}</small></div></div>`).join('')}` : `<p class="mute" style="font-size:14px">Wala pang stamp. Mag-book sa Hanapin at makukuha mo ang unang stamp mo pagkatapos ng trabaho.</p>`}
-  ${done.length ? `<p class="gh">Mga na-claim na reward</p>${done.map(r => { const cr = CREDITS.find(x => x.id == r.credit_id); return `<div class="li"><div><b>${lyKind(r.kind)} · ${fmt(r.amt)}</b><small>Card #${r.card_no} · ${dstr(r.claimed_at)} · ${cr && cr.booking_id ? 'Nagamit na' : 'Para sa susunod mong booking'}</small></div></div>` }).join('')}` : ''}
+  ${done.length ? `<p class="gh">Mga nagamit na reward</p>${done.map(r => { const b = TX.find(x => x.id == r.booking_id); return `<div class="li"><div><b>${r.kind ? lyName(r.kind, r.heavy) : 'Reward'} · −${fmt(r.amt)}</b><small>Card #${r.card_no}${r.line ? ' · ' + esc(r.line) : ''}${b ? ' · ' + esc(b.code || '') : ''} · ${dstr(r.claimed_at || r.created_at)}</small></div></div>` }).join('')}` : ''}
   <details class="qf"><summary>Paano ito gumagana?</summary><ul class="mute" style="font-size:14px;padding-left:18px">
    <li>Awtomatikong may stamp kapag "Natapos" na ang booking mo. Isang stamp bawat booking.</li>
-   <li>Walang stamp ang warranty na pagbalik at ang libreng booking mula sa reward.</li>
-   <li>Sa ika-${LYGOAL} stamp, pumili ng libreng aircon cleaning (hanggang ${fmt(LYCLEAN)}) o minor repair (hanggang ${fmt(LYREPAIR)}).</li>
-   <li>Awtomatiko itong ibabawas sa susunod mong booking na walang promo code. Kung mas mataas ang presyo, ang sobra lang ang babayaran mo.</li>
-   <li>Pagkatapos, bagong card ulit para sa susunod mong libreng serbisyo.</li></ul></details></div>`;
-  A.querySelectorAll('[data-lyk]').forEach(b => b.onclick = () => { const [id, k] = b.dataset.lyk.split(':'); LYPICK[id] = k; loyaltyView(note) });
-  A.querySelectorAll('[data-lyc]').forEach(b => b.onclick = async () => {
-    const id = +b.dataset.lyc, k = LYPICK[id]; if (!k) return; b.disabled = true; b.textContent = 'Sandali…';
-    const { data, error } = await sb.rpc('loyalty_claim', { p_id: id, p_kind: k });
-    if (error) { b.disabled = false; b.textContent = 'I-claim ang reward'; $('lye-' + id).textContent = error.message; return }
-    delete LYPICK[id]; await Promise.all([loadLoy(), loadMine()]); tabsBar();
-    loyaltyView(`Na-claim mo ang <b>${lyKind(k).toLowerCase()}</b>! May ${fmt(data)} discount ka na awtomatikong ibabawas sa susunod mong booking.`);
-  });
+   <li>Walang stamp ang warranty na pagbalik at ang booking na ginamitan ng reward.</li>
+   <li>Sa ika-${LYGOAL} stamp: ${lyRules()}</li>
+   <li>Ginagamit ito sa booking: i-check ang "Gamitin ang loyalty reward". Hindi ito puwedeng isabay sa promo code.</li>
+   <li>Kung kinansela o tinanggihan ang booking, babalik ang reward mo.</li>
+   <li>Pagkatapos ng ika-${LYGOAL}, bagong card ulit.</li></ul></details></div>`;
+  if ($('lygo')) $('lygo').onclick = () => { TAB = 'find'; CUR = null; TRACK = null; show() };
 }
 function onLoy(r, t) {
   if (!r || !USER || USER.role != 'customer' || r.customer_id != USER.id) return;
   const had = t == 's' ? LYS.some(x => x.id == r.id) : LYR.some(x => x.id == r.id);
   loadLoy().then(() => {
-    tabsBar(); if (had) return;
-    if (VIEW == 'ly' && !document.querySelector('.lyrw [aria-pressed=true]')) loyaltyView();
+    tabsBar(); if (VIEW == 'ly') loyaltyView(); if (had) return;
     // Kung may ibang toast (hal. "Tapos na ang trabaho"), ipakita ito pagkatapos para hindi matabunan.
-    const n = t == 'r' ? { t: 'Kumpleto na ang loyalty card mo! 🎉', s: 'Pumili ng libreng aircon cleaning o minor repair.', ly: 1 }
+    const n = t == 'r' ? { t: 'Kumpleto na ang loyalty card mo! 🎉', s: 'Libreng regular cleaning o minor repair sa susunod mong booking.', ly: 1 }
       : LYS.length % LYGOAL ? { t: `May bagong stamp ka: ${LYS.length % LYGOAL}/${LYGOAL}`, s: `${LYGOAL - LYS.length % LYGOAL} na lang para sa libreng serbisyo. I-tap para makita.`, ly: 1 } : null;
     const go = k => $('toast') && k ? setTimeout(() => go(0), 5000) : toast(n);
     if (n) setTimeout(() => go(1), 1200);
@@ -3524,14 +3536,16 @@ function admPm() {
    <label>Note (para sa admin)<input id='pmn' maxlength='100' placeholder='hal. Promo sa Facebook, Disyembre'></label>
    <p class='err' id='pmerr' role='alert'></p><button class='btn' id='pms'>Gumawa</button></section></div>
   <section class='card'><div class='ch'><h3>Loyalty card ng customer</h3><span class='mute'>${LYGOAL} stamps = 1 libreng serbisyo</span></div>
-   <p class='mute' style='margin:0 0 6px;font-size:14px'>Bawat natapos na booking ng customer ay may stamp. Sa ika-${LYGOAL}, pipili siya ng libreng aircon cleaning o minor repair, na nagiging credit sa susunod niyang booking. Sagot ng CoolFix ang discount.</p>
-   <label class='prow'><span>Halaga ng libreng aircon cleaning</span><span>₱ <input type='number' id='lyca' min='100' max='10000' step='50' value='${LYCLEAN}'></span></label>
-   <label class='prow'><span>Halaga ng libreng minor repair</span><span>₱ <input type='number' id='lyra' min='100' max='10000' step='50' value='${LYREPAIR}'></span></label>
+   <p class='mute' style='margin:0 0 6px;font-size:14px'>Bawat natapos na booking ng customer ay may stamp. Sa ika-${LYGOAL}, libre ang isang regular na cleaning o minor na repair sa susunod niyang booking; kung mabigat ang ipapagawa, may porsyentong discount. Sagot ng CoolFix ang discount.</p>
+   <label class='prow'><span>Regular cleaning: libre kung hanggang (isang unit)</span><span>₱ <input type='number' id='lyca' min='100' max='20000' step='50' value='${LYCMAX}'></span></label>
+   <label class='prow'><span>Minor repair: libre kung hanggang (isang unit)</span><span>₱ <input type='number' id='lyra' min='100' max='20000' step='50' value='${LYRMAX}'></span></label>
+   <label class='prow'><span>Discount kapag mabigat ang ipapagawa</span><span><input type='number' id='lyp' min='0' max='100' step='5' value='${LYPCT}'> %</span></label>
+   <label>Salitang nagpapabigat (kahit mura, hiwalay ng kuwit)<input id='lyw' maxlength='400' value='${esc(LYWORDS.join(', '))}'></label>
    <p class='mute' id='lye' role='status'></p><button class='btn' id='lys'>I-save</button></section>
   <section class='card'><div class='ch'><h3>Mga promo code</h3><span class='mute'>${PROMOS.length}</span></div>
   ${PROMOS.length ? `<div class='tw'><table><thead><tr><th>Code</th><th>Gawa ni</th><th>Discount</th><th>Nagamit</th><th>Simula</th><th>Expiry</th><th>Para kanino</th><th>Note</th><th>Status</th></tr></thead><tbody>${PROMOS.map(p => `<tr><td><b>${E(p.code)}</b></td><td>${p.owner ? E(nm(p.owner)) + ' <small class="mute">(technician)</small>' : 'CoolFix'}</td><td>${p.kind == 'pct' ? p.value + '%' : fmt(p.value)}</td><td>${used(p.code)}${p.max_uses ? ' / ' + p.max_uses : ''}</td><td>${p.starts_at ? dstr(p.starts_at) : '—'}</td><td>${p.expires_at ? dstr(p.expires_at) : '—'}</td><td>${p.first_only ? 'Unang booking' : 'Lahat'}</td><td>${E(p.note)}</td><td><button class='chip' data-pmt='${E(p.code)}'>${p.active ? 'Naka-on · patayin' : 'Naka-off · buksan'}</button></td></tr>`).join('')}</tbody></table></div>` : `<p class='mute'>Wala pang promo code.</p>`}</section></div>`;
   $('rfs').onclick = async () => { const a = Math.round(+$('rfn').value), b = Math.round(+$('rfi').value), e = $('rfe'); if (!(a >= 0 && a <= 1000 && b >= 0 && b <= 1000)) { e.className = 'err'; e.textContent = '0 hanggang 1000 lang.'; return } const er = await saveSetting('ref_new', a) || await saveSetting('ref_inv', b); if (er) { e.className = 'err'; e.textContent = 'Hindi na-save: ' + er.message; return } REFN = a; REFI = b; admPm(); $('rfe').textContent = 'Na-save na.' };
-  $('lys').onclick = async () => { const a = Math.round(+$('lyca').value), b = Math.round(+$('lyra').value), e = $('lye'); if (!(a >= 100 && a <= 10000 && b >= 100 && b <= 10000)) { e.className = 'err'; e.textContent = '₱100 hanggang ₱10,000 lang.'; return } const er = await saveSetting('loyalty_clean_amt', a) || await saveSetting('loyalty_repair_amt', b); if (er) { e.className = 'err'; e.textContent = 'Hindi na-save: ' + er.message; return } LYCLEAN = a; LYREPAIR = b; admPm(); $('lye').textContent = 'Na-save na.' };
+  $('lys').onclick = async () => { const a = Math.round(+$('lyca').value), b = Math.round(+$('lyra').value), c = Math.round(+$('lyp').value), w = $('lyw').value.split(',').map(x => x.trim()).filter(x => x.length > 1).slice(0, 30), e = $('lye'); if (!(a >= 100 && a <= 20000 && b >= 100 && b <= 20000 && c >= 0 && c <= 100)) { e.className = 'err'; e.textContent = 'Presyo: ₱100 hanggang ₱20,000. Discount: 0 hanggang 100%.'; return } const er = await saveSetting('loyalty_clean_max', a) || await saveSetting('loyalty_repair_max', b) || await saveSetting('loyalty_heavy_pct', c) || await saveSetting('loyalty_heavy_words', w); if (er) { e.className = 'err'; e.textContent = 'Hindi na-save: ' + er.message; return } LYCMAX = a; LYRMAX = b; LYPCT = c; LYWORDS = w; admPm(); $('lye').textContent = 'Na-save na.' };
   $('pms').onclick = async () => {
     const c = $('pmc').value.trim().toUpperCase(), k = $('pmk').value, v = Math.round(+$('pmv').value), m = $('pmm').value ? Math.round(+$('pmm').value) : null, ex = $('pme').value, e = $('pmerr');
     if (!/^[A-Z0-9]{3,20}$/.test(c)) { e.textContent = 'Code: 3 hanggang 20 letra o numero, walang espasyo.'; return }
