@@ -584,6 +584,8 @@ async function loadSettings() {
   if (typeof m.push_public == "string") PUSHK = m.push_public;
   if (typeof m.ref_new == "number") REFN = m.ref_new;
   if (typeof m.ref_inv == "number") REFI = m.ref_inv;
+  if (typeof m.loyalty_clean_amt == "number" && m.loyalty_clean_amt > 0) LYCLEAN = Math.round(m.loyalty_clean_amt);
+  if (typeof m.loyalty_repair_amt == "number" && m.loyalty_repair_amt > 0) LYREPAIR = Math.round(m.loyalty_repair_amt);
   if (typeof m.fb_gc == "string") GC_LINK = m.fb_gc;
   if (typeof m.support_fb == "string") FBPAGE = m.support_fb; if (typeof m.support_email == "string") SUPMAIL = m.support_email;
   if (typeof m.community_link == "string") COMM_LINK = m.community_link;
@@ -686,6 +688,8 @@ function subscribe() {
     .on("postgres_changes", { event: "*", schema: "public", table: "service_reports" }, p => { const r = p.new; if (!r || !r.booking_id) return; const had = !!SRS[r.booking_id]; SRS[r.booking_id] = r; const b = TX.find(x => x.id == r.booking_id);
       if (USER.role == 'customer' && b && b.customer_id == USER.id) { if (!had) { toast({ t: 'May service report na ang ' + (b.code || 'booking mo'), s: 'Mula kay ' + first(b.tech_name) + '. I-tap para makita.', id: b.id }); bell() } if (VIEW == 'track' && TRACK && TRACK.id == b.id) trackView() }
       else if (VIEW == 'admin' && TAB == 'tx') admTx(); else if (VIEW == 'co') coDash() })
+    .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_stamps" }, p => onLoy(p.new, "s"))
+    .on("postgres_changes", { event: "*", schema: "public", table: "loyalty_rewards" }, p => onLoy(p.new, "r"))
     .on("postgres_changes", { event: "*", schema: "public", table: "booking_edits" }, p => onEdit(p.new))
     .on("postgres_changes", { event: "*", schema: "public", table: "endorsements" }, p => onEn(p.new))
     .on("postgres_changes", { event: "*", schema: "public", table: "topups" }, p => { const r = p.new; if (!r) return; if (USER.role == "admin") { const i = TOPS.findIndex(x => x.id == r.id); if (i >= 0) TOPS[i] = r; else TOPS.unshift(r); if (TCTP) { const j = TCTP.findIndex(x => x.id == r.id); if (j >= 0) TCTP[j] = r; else TCTP.push(r) } tabsBar(); if (VIEW == "admin" && TAB == "wl") admWl(); if (VIEW == "admin" && TAB == "tt" && TCTP) admTc() } else if (r.tech_id == USER.id) loadWallet().then(() => refresh("wallet")) })
@@ -937,7 +941,7 @@ async function enter() {
   subscribe(); techPoll(); { const dk = u.role == 'admin' || u.role == 'company'; document.body.classList.toggle('adm', dk); document.documentElement.style.background = dk ? '#091233' : '' }
   TAB = u.role == "customer" ? "find" : u.role == "admin" ? "ov" : u.role == "company" ? "co" : "dash"; CUR = null;
   if (u.role == "customer") {
-    await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits(), loadTCO()]); const rn = await autoRef(), pn = await initPromo(); show(); initGM(); addrPin(); if (rn) alertNote2(rn); if (pn) alertNote2(pn);
+    await Promise.all([loadTechs(), loadStats(), loadReports(), loadMine(), loadSR(), loadCerts(), loadSaved(), loadEdits(), loadTCO(), loadLoy()]); const rn = await autoRef(), pn = await initPromo(); show(); initGM(); addrPin(); if (rn) alertNote2(rn); if (pn) alertNote2(pn);
     useRegion(); getLoc().then(p => { if (p) { C = p; CK = true; useRegion(); custPing(); TECHS.forEach(place); if (VIEW == "home") home(); if (GL) mapMe() } });
   } else if (u.role == "admin") { await Promise.all([loadProfiles(), loadTechs(), loadTopups(), loadReports(), loadInstalls(), loadPromo(), loadComps(), loadSR(), loadCerts(), loadRFQ(), loadCB(), loadARemit()]); ARFAT = Date.now(); show(); admPins(); admAuto() }
   else if (u.role == "company") { REMIT = null; await Promise.all([loadCo(), loadSR(), loadWallet(), loadRemit(), loadTP(), loadEn(), loadNotes()]); show() }
@@ -986,6 +990,7 @@ function bell() {
 }
 function openNotif(n) {
   if (n.rep) { TAB = 'cs'; CUR = null; show(); return }
+  if (n.ly) { TAB = 'ly'; CUR = null; show(); return }
   if (n.nt) { TAB = 'nt'; CUR = null; show(); setTimeout(() => ntGo(n.nt), 50); return }
   if (n.en) { TAB = 'en'; CUR = null; show(); setTimeout(() => enGo(n.en), USER.role == 'company' ? 400 : 50); return }
   if (n.qr) { TAB = USER.role == 'customer' ? 'find' : 'dash'; CUR = null; TRACK = null; show(); return }
@@ -1047,17 +1052,18 @@ function npop(L) {
 function tabList() {
   const c = USER.role == 'customer', ad = USER.role == 'admin';
   if (USER.role == 'company') return [['co', 'Dashboard'], ['en', 'Endorse'], ['nt', 'Notes'], ['chat', 'Mensahe'], ['jo', 'Job orders'], ['tr', 'Report'], ['wl', 'Wallet'], ['pm', 'Promo'], ['rt', 'Presyo'], ['me', 'Account']];
-  return ad ? [['ov', 'Overview'], ['bk', 'Bookings'], ['vq', 'VRV/VRF'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['me', 'Account']] : [['dash', 'Dashboard'], ...(enMine() ? [['en', 'Endorsement']] : []), ['nt', 'Notes'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
+  return ad ? [['ov', 'Overview'], ['bk', 'Bookings'], ['vq', 'VRV/VRF'], ['rq', 'Requirements'], ['cp', 'Company'], ['wl', 'Wallet'], ['tx', 'Transaction'], ['tt', 'Technician'], ['cu', 'Customers'], ['rp', 'Reports'], ['pm', 'Promo'], ['sv', 'Serbisyo'], ['pr', 'Base price'], ['rg', 'Rate guide']] : c ? [['find', 'Hanapin'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Report'], ['ly', 'Loyalty card'], ['me', 'Account']] : [['dash', 'Dashboard'], ...(enMine() ? [['en', 'Endorsement']] : []), ['nt', 'Notes'], ['wl', 'Wallet'], ['rg', 'Rate guide'], ['chat', 'Mensahe'], ['cs', 'Incident'], ['me', 'Account']];
 }
 const ICON = { bk: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2 2 4-4"/>', vq: '<rect x="3" y="5" width="18" height="8" rx="2"/><path d="M7 17v3M12 17v3M17 17v3M7 9h10"/>', co: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', cp: '<path d="M3 21V7l6-4v18M9 21h12V10l-6-3M13 12h4M13 16h4M5 9h2M5 13h2M5 17h2"/>', pm: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01M15 9l-6 6M9.5 9.5h.01M14.5 14.5h.01"/>', cu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>', cs: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6M12 16.5v.01"/>', rp: '<path d="M5 21V4h11l-1.5 4L16 12H5"/>', ov: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>', rq: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13l2 2 4-4"/>', tx: '<path d="M4 6h16M4 12h16M4 18h10"/>', tt: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/>', sv: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', pr: '<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/>', rg: '<path d="M4 4h12l4 4v12H4zM8 12h8M8 16h5"/>', wl: '<path d="M3 7h16v12H3zM3 7l12-4v4M15 13h2"/>' };
 // Sidebar icons ng company (iba ang 'me' ng customer/technician na walang icon).
 ICON.en = '<path d="M4 12h12M12 6l6 6-6 6"/><circle cx="20" cy="5" r="2"/>';
+ICON.ly = '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M12 8.5l1.1 2.2 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z"/>';
 ICON.nt = '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7M9 19h4"/>';
 const COIC = { en: '<path d="M4 12h12M12 6l6 6-6 6"/><circle cx="20" cy="5" r="2"/>', jo: '<path d="M9 3h6v3H9zM6 5H4v16h16V5h-2M8 11h8M8 15h6"/>', tr: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', rt: ICON.pr, me: ICON.cu, chat: '<path d="M4 5h16v11H8l-4 4z"/>' };
 const tic = k => (USER.role == 'company' && COIC[k]) || ICON[k];
 function tabsBar() {
   bell(); const nb = $('tabs'), ad = USER.role == 'admin'; nb.hidden = false;
-  nb.innerHTML = tabList().map(([k, l]) => `<button class='tab' aria-pressed='${TAB == k}' data-t='${k}'>${tic(k) ? `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${tic(k)}</svg>` : ''}<span>${l}</span>${k == 'chat' && unreadN() ? ' <i class="dot"></i>' : ''}${k == 'rq' && (PROFILES.some(u => u.role == 'technician' && u.doc_status == 'sinusuri') || CERTS.some(c => c.status == 'sinusuri')) ? ' <i class="dot"></i>' : ''}${k == 'rp' && REPS.some(x => x.status == 'bago') ? ' <i class="dot"></i>' : ''}${k == 'vq' && rfqNew() ? ` <i class="badge">${rfqNew()}</i>` : ''}${k == 'cp' && COMPS.some(x => x.status == 'sinusuri') ? ' <i class="dot"></i>' : ''}${k == 'co' && CO && CO.techs.some(t => !t.ok) ? ' <i class="dot"></i>' : ''}${k == 'cs' && REPS.some(x => x.status != 'bago' && x.admin_note && tms(x.updated_at) > nRead()) ? ' <i class="dot"></i>' : ''}${k == 'wl' && (ad ? TOPS.some(x => x.status == 'sinusuri') : wLow()) ? ' <i class="dot"></i>' : ''}${k == 'en' && USER.role == 'technician' && enNew() ? ` <i class="badge">${enNew()}</i>` : ''}</button>`).join('');
+  nb.innerHTML = tabList().map(([k, l]) => `<button class='tab' aria-pressed='${TAB == k}' data-t='${k}'>${tic(k) ? `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${tic(k)}</svg>` : ''}<span>${l}</span>${k == 'chat' && unreadN() ? ' <i class="dot"></i>' : ''}${k == 'ly' && lyReady().length ? ' <i class="dot"></i>' : ''}${k == 'rq' && (PROFILES.some(u => u.role == 'technician' && u.doc_status == 'sinusuri') || CERTS.some(c => c.status == 'sinusuri')) ? ' <i class="dot"></i>' : ''}${k == 'rp' && REPS.some(x => x.status == 'bago') ? ' <i class="dot"></i>' : ''}${k == 'vq' && rfqNew() ? ` <i class="badge">${rfqNew()}</i>` : ''}${k == 'cp' && COMPS.some(x => x.status == 'sinusuri') ? ' <i class="dot"></i>' : ''}${k == 'co' && CO && CO.techs.some(t => !t.ok) ? ' <i class="dot"></i>' : ''}${k == 'cs' && REPS.some(x => x.status != 'bago' && x.admin_note && tms(x.updated_at) > nRead()) ? ' <i class="dot"></i>' : ''}${k == 'wl' && (ad ? TOPS.some(x => x.status == 'sinusuri') : wLow()) ? ' <i class="dot"></i>' : ''}${k == 'en' && USER.role == 'technician' && enNew() ? ` <i class="badge">${enNew()}</i>` : ''}</button>`).join('');
   nb.querySelectorAll('button').forEach(b => b.onclick = () => { TAB = b.dataset.t; CUR = null; if (TAB == 'find') TRACK = null; show() });
 }
 function show() {
@@ -1073,6 +1079,7 @@ function show() {
   else if (TAB == 'chat') CUR ? chatView(1) : inbox();
   else if (TAB == 'me') profile();
   else if (TAB == 'cs') USER.role == 'technician' ? incidentView() : reportView();
+  else if (TAB == 'ly' && USER.role == 'customer') loyaltyView();
   else if (TAB == 'wl') walletView();
   else if (TAB == 'en' && enMine()) techEn();
   else if (TAB == 'nt') notesView();
@@ -3123,6 +3130,7 @@ function deepLink(h) {
   if ((m = h.match(/#b=(\d+)/))) { const b = TX.find(x => x.id == m[1]); if (b) openNotif({ id: b.id }) }
   else if ((m = h.match(/#c=([\w-]+)/))) { if (CONVS.some(x => x.id == m[1])) { CUR = m[1]; TAB = 'chat'; show() } }
   else if (h == '#me' && USER.role != 'admin') { TAB = 'me'; show() }
+  else if (h == '#ly' && USER.role == 'customer') { TAB = 'ly'; CUR = null; show() }
   else if (h == '#nt' && ntOn()) { TAB = 'nt'; CUR = null; show() }
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.cf == 'open' && d.u) deepLink(d.u.slice(d.u.indexOf('#'))) });
@@ -3136,6 +3144,68 @@ async function loadMine() {
   if (!USER || USER.role != 'customer') return;
   const [c, r, p] = await Promise.all([sb.from('credits').select('*').eq('user_id', USER.id), sb.from('referrals').select('*'), sb.from('repeat_plans').select('*').eq('customer_id', USER.id)]);
   CREDITS = c.data || []; REFS = r.data || []; MYREF = REFS.find(x => x.new_user == USER.id) || null; PLANS = p.data || [];
+}
+// ---------- Digital loyalty card ng customer (117_loyalty_card.sql) ----------
+// Bawat natapos na booking = 1 stamp (trigger sa database). Sa ika-20: libreng aircon cleaning o minor repair.
+const LYGOAL = 20;
+let LYS = [], LYR = [], LYCLEAN = 1300, LYREPAIR = 1100, LYPICK = {};
+async function loadLoy() {
+  if (!USER || USER.role != 'customer') return;
+  const [s, r] = await Promise.all([sb.from('loyalty_stamps').select('*').eq('customer_id', USER.id), sb.from('loyalty_rewards').select('*').eq('customer_id', USER.id)]);
+  LYS = (s.data || []).sort((a, b) => tms(a.created_at) - tms(b.created_at) || a.id - b.id); LYR = (r.data || []).sort((a, b) => a.card_no - b.card_no);
+}
+const lyReady = () => LYR.filter(x => x.status == 'handa');
+const lyKind = k => k == 'cleaning' ? 'Libreng aircon cleaning' : 'Libreng minor repair';
+// Kasalukuyang card: kapag kumpleto at hindi pa na-claim, ipinapakita pa rin ang punong card.
+function lyCard() {
+  const n = LYS.length, full = n && n % LYGOAL == 0 && LYR.some(r => r.card_no == n / LYGOAL && r.status == 'handa');
+  const no = full ? n / LYGOAL : Math.floor(n / LYGOAL) + 1, got = full ? LYGOAL : n % LYGOAL;
+  return { no, got, list: LYS.slice((no - 1) * LYGOAL, no * LYGOAL) };
+}
+function loyaltyView(note) {
+  VIEW = 'ly'; const c = lyCard(), left = LYGOAL - c.got, rdy = lyReady(), done = LYR.filter(x => x.status == 'nakuha').reverse();
+  const slot = i => { const st = c.list[i]; return st ? `<span class="lys on${i == c.list.length - 1 && Date.now() - tms(st.created_at) < 864e5 ? ' nw' : ''}" title="${esc(st.code)} · ${dstr(st.created_at)}" style="--r:${(st.id * 37) % 24 - 12}deg"><img src="img/logo.png" alt="Stamp ${i + 1}"></span>` : i == LYGOAL - 1 ? `<span class="lys gift" aria-label="Ika-20: libre"><b>🎁</b><small>LIBRE</small></span>` : `<span class="lys" aria-label="Walang stamp pa">${i + 1}</span>` };
+  A.innerHTML = `<div class="panel au ly"><h2>Loyalty card</h2><p class="mute" style="margin:0 0 12px">Bawat natapos na booking ay may stamp. Kapag nakumpleto mo ang ${LYGOAL} stamps, may <b>libreng aircon cleaning</b> o <b>libreng minor repair</b> ka!</p>
+  ${note ? `<p class="note wty">${note}</p>` : ''}
+  ${rdy.map(r => `<section class="lyrw" id="lyr-${r.id}"><b>🎉 Kumpleto ang Card #${r.card_no}! Pumili ng libreng serbisyo:</b>
+   <div class="lyopt">${[['cleaning', LYCLEAN, 'Aircon cleaning'], ['repair', LYREPAIR, 'Minor repair (labor)']].map(([k, a, d]) => `<button type="button" class="sv" aria-pressed="${LYPICK[r.id] == k}" data-lyk="${r.id}:${k}"><span>${lyKind(k)}<small class="mute" style="display:block;font-size:12px">${d}, hanggang ${fmt(a)}</small></span></button>`).join('')}</div>
+   <p class="err" id="lye-${r.id}" role="alert"></p><button class="btn" data-lyc="${r.id}" ${LYPICK[r.id] ? '' : 'disabled'}>I-claim ang reward</button></section>`).join('')}
+  <div class="lycard" aria-label="Loyalty card #${c.no}: ${c.got} sa ${LYGOAL} stamps">
+   <div class="lyh"><img src="img/logo.png" alt="CoolFix" class="lylogo"><div><b><i class="c">Cool</i><i class="f">Fix</i></b><small>LOYALTY CARD</small></div><span class="lyno">Card #${c.no}</span></div>
+   <div class="lyg">${Array.from({ length: LYGOAL }, (_, i) => slot(i)).join('')}</div>
+   <div class="lyft"><span>${esc(USER.name || '')}</span><b id="lyn">${c.got}/${LYGOAL}</b></div>
+  </div>
+  <div class="lybar" role="progressbar" aria-valuemin="0" aria-valuemax="${LYGOAL}" aria-valuenow="${c.got}"><i style="width:${c.got / LYGOAL * 100}%"></i></div>
+  <p class="lymsg"><b>${c.got == LYGOAL ? 'Kumpleto na! Pumili ng reward sa itaas.' : left == 1 ? 'Isang booking na lang para sa libreng serbisyo mo!' : `${left} booking na lang para sa libreng cleaning o minor repair.`}</b></p>
+  ${c.list.length ? `<p class="gh">Mga stamp sa card na ito</p>${c.list.slice().reverse().map((s, i) => `<div class="li"><div><b>Stamp ${c.list.length - i}</b><small>${esc(s.code)} · ${dstr(s.created_at)}</small></div></div>`).join('')}` : `<p class="mute" style="font-size:14px">Wala pang stamp. Mag-book sa Hanapin at makukuha mo ang unang stamp mo pagkatapos ng trabaho.</p>`}
+  ${done.length ? `<p class="gh">Mga na-claim na reward</p>${done.map(r => { const cr = CREDITS.find(x => x.id == r.credit_id); return `<div class="li"><div><b>${lyKind(r.kind)} · ${fmt(r.amt)}</b><small>Card #${r.card_no} · ${dstr(r.claimed_at)} · ${cr && cr.booking_id ? 'Nagamit na' : 'Para sa susunod mong booking'}</small></div></div>` }).join('')}` : ''}
+  <details class="qf"><summary>Paano ito gumagana?</summary><ul class="mute" style="font-size:14px;padding-left:18px">
+   <li>Awtomatikong may stamp kapag "Natapos" na ang booking mo. Isang stamp bawat booking.</li>
+   <li>Walang stamp ang warranty na pagbalik at ang libreng booking mula sa reward.</li>
+   <li>Sa ika-${LYGOAL} stamp, pumili ng libreng aircon cleaning (hanggang ${fmt(LYCLEAN)}) o minor repair (hanggang ${fmt(LYREPAIR)}).</li>
+   <li>Awtomatiko itong ibabawas sa susunod mong booking na walang promo code. Kung mas mataas ang presyo, ang sobra lang ang babayaran mo.</li>
+   <li>Pagkatapos, bagong card ulit para sa susunod mong libreng serbisyo.</li></ul></details></div>`;
+  A.querySelectorAll('[data-lyk]').forEach(b => b.onclick = () => { const [id, k] = b.dataset.lyk.split(':'); LYPICK[id] = k; loyaltyView(note) });
+  A.querySelectorAll('[data-lyc]').forEach(b => b.onclick = async () => {
+    const id = +b.dataset.lyc, k = LYPICK[id]; if (!k) return; b.disabled = true; b.textContent = 'Sandali…';
+    const { data, error } = await sb.rpc('loyalty_claim', { p_id: id, p_kind: k });
+    if (error) { b.disabled = false; b.textContent = 'I-claim ang reward'; $('lye-' + id).textContent = error.message; return }
+    delete LYPICK[id]; await Promise.all([loadLoy(), loadMine()]); tabsBar();
+    loyaltyView(`Na-claim mo ang <b>${lyKind(k).toLowerCase()}</b>! May ${fmt(data)} discount ka na awtomatikong ibabawas sa susunod mong booking.`);
+  });
+}
+function onLoy(r, t) {
+  if (!r || !USER || USER.role != 'customer' || r.customer_id != USER.id) return;
+  const had = t == 's' ? LYS.some(x => x.id == r.id) : LYR.some(x => x.id == r.id);
+  loadLoy().then(() => {
+    tabsBar(); if (had) return;
+    if (VIEW == 'ly' && !document.querySelector('.lyrw [aria-pressed=true]')) loyaltyView();
+    // Kung may ibang toast (hal. "Tapos na ang trabaho"), ipakita ito pagkatapos para hindi matabunan.
+    const n = t == 'r' ? { t: 'Kumpleto na ang loyalty card mo! 🎉', s: 'Pumili ng libreng aircon cleaning o minor repair.', ly: 1 }
+      : LYS.length % LYGOAL ? { t: `May bagong stamp ka: ${LYS.length % LYGOAL}/${LYGOAL}`, s: `${LYGOAL - LYS.length % LYGOAL} na lang para sa libreng serbisyo. I-tap para makita.`, ly: 1 } : null;
+    const go = k => $('toast') && k ? setTimeout(() => go(0), 5000) : toast(n);
+    if (n) setTimeout(() => go(1), 1200);
+  });
 }
 const canRef = () => USER && USER.role == 'customer' && !MYREF && !myBookings().some(b => !['Kinansela', 'Tinanggihan'].includes(b.st)) && Date.now() - tms(USER.created_at || Date.now()) < 30 * 864e5;
 // Link na may referral code: coollfix.com/?ref=CODE
@@ -3453,9 +3523,15 @@ function admPm() {
    <label class='ck'><input type='checkbox' id='pmf'> Para lang sa unang booking ng customer</label>
    <label>Note (para sa admin)<input id='pmn' maxlength='100' placeholder='hal. Promo sa Facebook, Disyembre'></label>
    <p class='err' id='pmerr' role='alert'></p><button class='btn' id='pms'>Gumawa</button></section></div>
+  <section class='card'><div class='ch'><h3>Loyalty card ng customer</h3><span class='mute'>${LYGOAL} stamps = 1 libreng serbisyo</span></div>
+   <p class='mute' style='margin:0 0 6px;font-size:14px'>Bawat natapos na booking ng customer ay may stamp. Sa ika-${LYGOAL}, pipili siya ng libreng aircon cleaning o minor repair, na nagiging credit sa susunod niyang booking. Sagot ng CoolFix ang discount.</p>
+   <label class='prow'><span>Halaga ng libreng aircon cleaning</span><span>₱ <input type='number' id='lyca' min='100' max='10000' step='50' value='${LYCLEAN}'></span></label>
+   <label class='prow'><span>Halaga ng libreng minor repair</span><span>₱ <input type='number' id='lyra' min='100' max='10000' step='50' value='${LYREPAIR}'></span></label>
+   <p class='mute' id='lye' role='status'></p><button class='btn' id='lys'>I-save</button></section>
   <section class='card'><div class='ch'><h3>Mga promo code</h3><span class='mute'>${PROMOS.length}</span></div>
   ${PROMOS.length ? `<div class='tw'><table><thead><tr><th>Code</th><th>Gawa ni</th><th>Discount</th><th>Nagamit</th><th>Simula</th><th>Expiry</th><th>Para kanino</th><th>Note</th><th>Status</th></tr></thead><tbody>${PROMOS.map(p => `<tr><td><b>${E(p.code)}</b></td><td>${p.owner ? E(nm(p.owner)) + ' <small class="mute">(technician)</small>' : 'CoolFix'}</td><td>${p.kind == 'pct' ? p.value + '%' : fmt(p.value)}</td><td>${used(p.code)}${p.max_uses ? ' / ' + p.max_uses : ''}</td><td>${p.starts_at ? dstr(p.starts_at) : '—'}</td><td>${p.expires_at ? dstr(p.expires_at) : '—'}</td><td>${p.first_only ? 'Unang booking' : 'Lahat'}</td><td>${E(p.note)}</td><td><button class='chip' data-pmt='${E(p.code)}'>${p.active ? 'Naka-on · patayin' : 'Naka-off · buksan'}</button></td></tr>`).join('')}</tbody></table></div>` : `<p class='mute'>Wala pang promo code.</p>`}</section></div>`;
   $('rfs').onclick = async () => { const a = Math.round(+$('rfn').value), b = Math.round(+$('rfi').value), e = $('rfe'); if (!(a >= 0 && a <= 1000 && b >= 0 && b <= 1000)) { e.className = 'err'; e.textContent = '0 hanggang 1000 lang.'; return } const er = await saveSetting('ref_new', a) || await saveSetting('ref_inv', b); if (er) { e.className = 'err'; e.textContent = 'Hindi na-save: ' + er.message; return } REFN = a; REFI = b; admPm(); $('rfe').textContent = 'Na-save na.' };
+  $('lys').onclick = async () => { const a = Math.round(+$('lyca').value), b = Math.round(+$('lyra').value), e = $('lye'); if (!(a >= 100 && a <= 10000 && b >= 100 && b <= 10000)) { e.className = 'err'; e.textContent = '₱100 hanggang ₱10,000 lang.'; return } const er = await saveSetting('loyalty_clean_amt', a) || await saveSetting('loyalty_repair_amt', b); if (er) { e.className = 'err'; e.textContent = 'Hindi na-save: ' + er.message; return } LYCLEAN = a; LYREPAIR = b; admPm(); $('lye').textContent = 'Na-save na.' };
   $('pms').onclick = async () => {
     const c = $('pmc').value.trim().toUpperCase(), k = $('pmk').value, v = Math.round(+$('pmv').value), m = $('pmm').value ? Math.round(+$('pmm').value) : null, ex = $('pme').value, e = $('pmerr');
     if (!/^[A-Z0-9]{3,20}$/.test(c)) { e.textContent = 'Code: 3 hanggang 20 letra o numero, walang espasyo.'; return }

@@ -360,6 +360,17 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 .qrph{display:grid;place-content:center;gap:4px;color:var(--mute);background:repeating-linear-gradient(45deg,var(--bg),var(--bg) 8px,transparent 8px,transparent 16px)}.qrph span{font-size:28px;font-weight:900;letter-spacing:2px}.qrph small{font-size:12px}
 .qrc figcaption{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:6px;font-size:14px}.qrc figcaption small{color:var(--mute);font-size:12px}.qrc .chip{margin-top:4px;text-decoration:none;font-size:13px;padding:4px 10px}
 .gorg{display:block;margin:4px 0 0;font-size:14px}
+.lycard{position:relative;overflow:hidden;border-radius:18px;padding:16px;color:#fff;background:linear-gradient(135deg,#0C2370 0%,#14378F 55%,#246CC9 100%);box-shadow:0 8px 24px rgba(12,35,112,.3)}
+.lycard:before{content:"";position:absolute;right:-60px;top:-60px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.08)}
+.lyh{display:flex;align-items:center;gap:10px;position:relative}.lylogo{width:44px;height:44px;border-radius:12px;background:#fff;padding:2px}.lyh b{font-size:20px;display:block;line-height:1.1}.lyh b i{font-style:normal}.lyh .c{color:#fff}.lyh .f{color:#8DBBFF}.lyh small{letter-spacing:.18em;font-size:11px;opacity:.85}.lyno{margin-left:auto;font-size:12px;font-weight:700;background:rgba(255,255,255,.16);padding:4px 10px;border-radius:99px}
+.lyg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0 12px;position:relative}
+.lys{aspect-ratio:1;border-radius:50%;border:2px dashed rgba(255,255,255,.45);display:grid;place-items:center;font-weight:700;font-size:14px;color:rgba(255,255,255,.6)}
+.lys.on{border:2px solid #fff;background:#fff;transform:rotate(var(--r,0deg));box-shadow:0 2px 6px rgba(0,0,0,.25)}.lys.on.nw{animation:lyin .5s ease-out}.lys.on img{width:66%;height:66%;object-fit:contain}
+.lys.gift{border:2px solid #FFD54F;color:#FFD54F;background:rgba(255,213,79,.12);align-content:center;gap:0}.lys.gift b{font-size:18px;line-height:1}.lys.gift small{font-size:9px;letter-spacing:.06em}
+@keyframes lyin{from{transform:scale(1.6) rotate(0);opacity:0}}
+.lyft{display:flex;justify-content:space-between;align-items:center;position:relative;font-size:14px;opacity:.95}.lyft b{font-size:18px}
+.lybar{height:10px;border-radius:99px;background:var(--line);margin:14px 0 6px;overflow:hidden}.lybar i{display:block;height:100%;background:var(--blue);border-radius:99px}
+.lymsg{margin:4px 0 10px}.lyrw{border:2px solid #FFB300;background:rgba(255,179,0,.08);border-radius:14px;padding:12px;margin-bottom:14px}.lyopt{display:grid;gap:6px;margin:10px 0 4px}.lyrw .err:empty{display:none}.lyopt .sv[aria-pressed=true] small{color:inherit!important;opacity:.9}
 </style>
 </head>
 <body>
@@ -388,7 +399,7 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 <script src="config.js?v=20261208-tskey"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261211-nocaptcha"></script>
+<script src="app.js?v=20261217-loyalty"></script>
 <script src="pwa.js?v=20261201-1"></script>
 </body>
 </html>
