@@ -114,3 +114,8 @@ Patakbuhin ang `supabase/022_admin_delete_tech.sql` bago i-deploy ang app.
 - Admin → Requirements: may "Burahin" sa technician na hindi pa aprubado (kulang, sinusuri, tinanggihan), may kumpirmasyon muna.
 - Binubura ang login (auth.users), profile at mga na-upload na dokumento, kaya pwede siyang mag-sign up ulit gamit ang parehong email.
 - Hindi pwede kung may booking na ang technician.
+
+## 122: Burahin ang customer kahit may aktibong booking
+Patakbuhin ang `supabase/122_admin_delete_cust_active.sql` sa SQL Editor.
+- Admin → Customers → Burahin: kung may aktibong booking, may babala at listahan ng booking. Kapag itinuloy, kinakansela ang booking (may abiso sa technician, walang cancellation fee) bago burahin ang account.
+- Test: `node tests/admin070.js`

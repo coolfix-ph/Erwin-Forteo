@@ -40,7 +40,10 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
     __DB.bookings.push(B(903, "maria", "ana", "Natapos", 5, 2400), B(905, "maria", "rico", "Natapos", 30, 800), B(906, "pedro", "jun", "Natapos", 10, 1500));
     __DB.settings.push({ key: "booking_fee", value: 49 });
     window.__RPC_X.admin_set_cust_acct = a => { const u = __DB.profiles.find(x => x.id == a.t); u.acct_status = a.st; u.acct_note = a.note || ''; window.__ban = a; return null };
-    window.__RPC_X.admin_delete_customer = a => { window.__del = a.t; __DB.profiles = __DB.profiles.filter(x => x.id != a.t); return 'anonymized' };
+    window.__RPC_X.admin_delete_customer = a => {
+      const act = __DB.bookings.filter(b => b.customer_id == a.t && ['Bago', 'Tinanggap', 'Papunta na', 'Dumating na'].includes(b.status));
+      if (act.length && !a.p_cancel) throw 'May aktibong booking pa ang customer na ito. Hintaying matapos o ma-cancel muna';
+      act.forEach(b => b.status = 'Kinansela'); window.__del = a.t; window.__delArgs = a; __DB.profiles = __DB.profiles.filter(x => x.id != a.t); return 'anonymized' };
   });
   const login = async (email) => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(250) } await p.fill("#f_e", email); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(900) };
   const tab = async t => { await p.click(`[data-t=${t}]`); await p.waitForTimeout(300) };
@@ -128,6 +131,24 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(!(await p.textContent(".tw tbody")).includes("Pedro Santos"), "#12 deleted customer leaves the list");
   await p.click("[data-cas='maria:active']"); await p.click("#cubox [data-cok]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => __DB.profiles.find(x => x.id == "maria").acct_status) == "active", "#12 admin can unban a customer");
+
+  // ===== 122: burahin kahit may aktibong booking =====
+  // Pumasok ang booking pagkatapos ma-load ang page: ang server ang haharang, saka lalabas ang babala.
+  await p.evaluate(() => __DB.bookings.push({ ...__DB.bookings.find(b => b.id == 903), id: 910, code: "CF-910", status: "Tinanggap", tech_name: "Ana Cruz", done_at: null }));
+  await p.evaluate(() => { TX = TX.filter(x => x.id != 910) });
+  await p.click("[data-cdel='maria']"); await p.waitForTimeout(150);
+  ok(!await p.isVisible("#cubox [data-act]"), "122 no warning while the page does not know of an active booking");
+  await p.fill("#cubox [data-dc]", "BURAHIN"); await p.click("#cubox [data-dok]"); await p.waitForTimeout(400);
+  ok(await p.isVisible("#cubox [data-act]") && await p.evaluate(() => __DB.bookings.find(b => b.id == 910).status) == "Tinanggap", "122 a booking made meanwhile brings up the warning first, nothing is cancelled yet");
+  const w = await p.textContent("#cubox");
+  ok(w.includes("May 1 aktibong booking pa si Maria Reyes") && w.includes("CF-910") && w.includes("Ana Cruz") && w.includes("Tinanggap"), "122 warning lists the active booking");
+  await shot("cb-4-cust-delete-active", false);
+  await p.click("#cubox [data-dok]"); await p.waitForTimeout(150);
+  ok((await p.textContent("#cubox .err")).includes("BURAHIN") && await p.evaluate(() => __DB.profiles.some(x => x.id == "maria")), "122 still needs BURAHIN typed first");
+  await p.fill("#cubox [data-dc]", "BURAHIN"); await p.click("#cubox [data-dok]"); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => window.__delArgs.t == "maria" && window.__delArgs.p_cancel === true && __DB.bookings.find(b => b.id == 910).status == "Kinansela"), "122 confirm cancels the active booking and deletes the customer");
+  ok((await p.textContent("#cumsg")).includes("nakansela ang 1 aktibong booking") && !(await p.textContent(".tw tbody")).includes("Maria Reyes"), "122 result is shown and the customer leaves the list");
+  await shot("cb-5-cust-deleted", false);
 
   ok(!errs.length, "no page errors " + errs.join(" | "));
   await b.close(); srv.close(); console.log("ALL OK");
