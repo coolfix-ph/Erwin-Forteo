@@ -2,6 +2,7 @@
 // Sinusubok ang UI flow: sign-up, booking, status, chat at admin. Hindi nito sinusubok ang RLS.
 // Patakbuhin: node tests/e2e.js
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www");
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": f.endsWith(".js") ? "application/javascript" : f.endsWith(".html") ? "text/html" : "application/octet-stream" }); r.end(d) }) });
@@ -39,7 +40,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click("#ol"); await p.waitForTimeout(400); ok((await p.textContent("#ol")).includes("Online ka"), "technician can go online");
   await p.click("#lo"); await p.waitForTimeout(300);
   await p.click("[data-m=signup]"); await p.fill("#f_n", "Maria Reyes"); await p.fill("#f_p", "09181234567"); await p.fill("#f_e", "maria@test.com"); await p.fill("#f_w", "password123"); await p.fill("#f_a", "Brgy. Kamuning, QC"); await p.click("#go"); await p.waitForTimeout(600);
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.click("#bk"); await p.waitForTimeout(400);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.click("#bk"); await p.waitForTimeout(400);
   ok((await p.textContent("#panel")).includes("Naghihintay"), "customer booking created");
   await p.click("#tc"); await p.waitForTimeout(300); await p.fill("#mi", "Hello po"); await p.click("#sn"); await p.waitForTimeout(300);
   ok((await p.textContent("#ms")).includes("Hello po"), "customer can send a message");

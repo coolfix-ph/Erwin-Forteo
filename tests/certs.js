@@ -2,6 +2,7 @@
 // technician nag-a-upload, admin nag-aapruba o tumatanggi, customer nakikita ang aprubado lang.
 // Patakbuhin: node tests/certs.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": f.endsWith(".js") ? "application/javascript" : f.endsWith(".html") ? "text/html" : f.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream" }); r.end(d) }) });
@@ -66,7 +67,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
 
   // 2) Customer: wala pang aprubado, kaya walang lumalabas
   await login("maria");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200);
   ok(await badge("Rodel") && await badge("Jun") && !(await badge("Ben")), "badge: NC II holder and training-cert holder yes, no certificate no");
   await p.evaluate(() => pick(TECHS.find(x => x.n.includes("Rodel")))); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("Certified and Verified Technician"), "badge reads Certified and Verified Technician");
@@ -86,7 +87,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
 
   // 4) Customer: nakikita ang aprubadong certificate na may Verified
   await login("maria");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
   await p.evaluate(() => pick(TECHS.find(x => x.n.includes("Rodel")))); await p.waitForTimeout(600);
   const pt = await p.textContent("#panel");
   ok(await p.locator("#panel .tph .cert").count() == 1 && await p.locator("#panel .tcrt").count() == 2 && pt.includes("Verified ng CoolFix") && pt.includes("Carrier Philippines") && !pt.includes("Aircon Cleaning Seminar"), "customer sees only approved certificates, marked Verified");
@@ -127,7 +128,7 @@ const certSvg = (title, by) => `<svg width="1100" height="780" viewBox="0 0 220 
   await p.click("#rqall"); await p.waitForTimeout(500);
   ok(await p.evaluate(() => __DB.profiles.find(x => x.id == "nico").doc_status == "aprubado" && __DB.tech_certs.find(c => c.id == 950).status == "aprubado"), "second tap approves every waiting technician and certificate");
   ok(!(await p.locator(".rqall").count()), "nothing left waiting after Aprubahan lahat");
-  await login("maria"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
+  await login("maria"); await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(300);
   ok(!(await badge("Leo")), "technician with only ID / NBI / Brgy has no Certified badge");
   await p.evaluate(() => pick(TECHS.find(x => x.n.includes("Leo")))); await p.waitForTimeout(400);
   ok(!(await p.locator("#panel .tcrt").count()) && !(await p.textContent("#panel")).includes("NBI"), "customer never sees NBI or Barangay Clearance");

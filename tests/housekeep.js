@@ -1,6 +1,7 @@
 // Test ng 119: Housekeeping at Pet Grooming na serbisyo, at sign-up bilang Housekeeping / Pet Groomer.
 // Patakbuhin: node tests/housekeep.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat, openCats } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -42,14 +43,14 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
   const off = await p.$$eval(".cat.soon", b => b.filter(x => x.disabled).map(x => x.textContent));
   ok(off.some(s => s.includes("Housekeeping/Cleaner")) && off.some(s => s.includes("Pet Grooming")), "both start as Soon to open for the customer");
   ok(await p.evaluate(() => { ["Housekeeping", "Pet grooming"].forEach(k => { const c = CAT.find(c => c.k == k); cartAdd(c, c.g[0][1][0]) }); return CART.length == 0 }), "neither can be added to the cart while off");
-  if (SHOTS) { await p.locator(".cat.soon", { hasText: "Housekeeping/Cleaner" }).scrollIntoViewIfNeeded(); await shot("hk-0-cust-soon", false) }
+  if (SHOTS) { await openCats(p); await p.locator(".cat.soon", { hasText: "Housekeeping/Cleaner" }).evaluate(e => e.scrollIntoView()); await shot("hk-0-cust-soon", false) }
   await p.click("#lo"); await p.waitForTimeout(250); await p.click("[data-m=signup]"); await p.waitForTimeout(250);
   const pvc = await p.textContent("#pvc");
   ok(!(await p.$("[data-pk=housekeeper]")) && !(await p.$("[data-pk=groomer]")) && pvc.includes("Housekeeping/Cleaner Soon to open") && pvc.includes("Pet Groomer Soon to open"), "both sign-ups are closed while off");
   await p.click("[data-m=login]"); await login("boss@test.com"); await p.click("[data-t=sv]"); await p.waitForTimeout(250);
   const ix = await p.evaluate(() => ["Housekeeping", "Pet grooming"].map(k => CAT.findIndex(c => c.k == k)));
   for (const i of ix) ok(await p.getAttribute(`[data-svt="${i}"]`, "aria-checked") == "false", "admin switch is OFF: " + i);
-  if (SHOTS) { await p.locator(`[data-svt="${ix[0]}"]`).scrollIntoViewIfNeeded(); await shot("hk-0-admin-off", false) }
+  if (SHOTS) { await p.locator(`[data-svt="${ix[0]}"]`).evaluate(e => e.scrollIntoView()); await shot("hk-0-admin-off", false) }
   for (const i of ix) { await p.click(`[data-svt="${i}"]`); await p.waitForTimeout(300) }
   ok(await p.evaluate(() => { const v = __DB.settings.find(s => s.key == "catalog").value; return ["Housekeeping", "Pet grooming"].every(k => !v.find(c => c.k == k).off) }), "admin can turn both ON");
 
@@ -59,11 +60,11 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
   ok(cats.some(s => s.includes("Housekeeping")) && cats.some(s => s.includes("Pet Grooming")), "customer sees Housekeeping and Pet Grooming");
   const hk = await p.evaluate(() => CAT.findIndex(c => c.k == "Housekeeping")), pg = await p.evaluate(() => CAT.findIndex(c => c.k == "Pet grooming"));
   ok(await p.$eval(`[data-c="${hk}"]`, e => !!e.querySelector(".cim svg")) && await p.$eval(`[data-c="${pg}"]`, e => !!e.querySelector(".cim svg")), "both have an image icon");
-  if (SHOTS) { await p.locator(`[data-c="${hk}"]`).scrollIntoViewIfNeeded(); await shot("hk-1-cust-home", false) }
-  await p.click(`[data-c="${hk}"]`); await p.waitForTimeout(250);
+  if (SHOTS) { await p.locator(`[data-c="${hk}"]`).evaluate(e => e.scrollIntoView()); await shot("hk-1-cust-home", false) }
+  await pickCat(p, `[data-c="${hk}"]`); await p.waitForTimeout(250);
   ok((await p.$$(".svc .sim svg")).length >= 20, "housekeeping prices show with pictures");
   await shot("hk-2-cust-housekeeping");
-  await p.click("#cb"); await p.waitForTimeout(200); await p.click(`[data-c="${pg}"]`); await p.waitForTimeout(250);
+  await p.click("#cb"); await p.waitForTimeout(200); await pickCat(p, `[data-c="${pg}"]`); await p.waitForTimeout(250);
   ok((await p.textContent("#panel")).includes("Full grooming: small dog"), "pet grooming prices show");
   await shot("hk-3-cust-pet-grooming");
 

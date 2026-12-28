@@ -1,6 +1,7 @@
 // Test ng digital loyalty card ng customer (117_loyalty_card.sql).
 // Patakbuhin: node tests/loyalty.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -71,7 +72,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
 
   // 6) Mabigat (Floor Standing cleaning ₱3,000): 50% off
   await p.click("#lygo"); await p.waitForTimeout(400);
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="3"][data-x="0"]'); await p.waitForTimeout(100);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="3"][data-x="0"]'); await p.waitForTimeout(100);
   await p.click("#bkgo"); await p.waitForTimeout(500);
   ok(await p.isChecked("#lyu"), "booking has 'Gamitin ang loyalty reward' checked");
   ok((await p.textContent("#lyb")).includes("50% off sa mabigat na cleaning") && (await p.textContent("#lyb")).includes("−₱1,500"), "heavy cleaning shows 50% off (₱1,500)");
@@ -87,7 +88,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),P=(id,role,name,x={})=>({i
   // 7) Kinansela: babalik ang reward. Regular cleaning (Window ₱900): libre
   await p.evaluate(id => sb.from('bookings').update({ status: 'Kinansela' }).eq('id', id), bk.id); await p.waitForTimeout(400);
   ok(await p.evaluate(() => __DB.loyalty_rewards[0].status) == "handa", "cancelled booking gives the reward back");
-  await tab("find"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(100);
+  await tab("find"); await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(100);
   await p.click("#bkgo"); await p.waitForTimeout(500);
   ok((await p.textContent("#lyb")).includes("Libreng regular cleaning") && (await p.textContent("#lyb")).includes("−₱900"), "regular cleaning is free (₱900)");
   await p.evaluate(() => $("lyb").scrollIntoView()); await shot("ly-5-booking-regular-free", false);

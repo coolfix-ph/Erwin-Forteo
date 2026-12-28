@@ -2,6 +2,7 @@
 
 // Patakbuhin: node tests/services.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { openCats, pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -37,11 +38,11 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await login("maria@test.com");
   const home = await p.textContent("#panel");
   ok(["Washing Machine", "Electrician", "Plumber", "Civil Works", "TV Technician", "Laptop/Computer Repair", "Water Heater Technician", "Cellphone Technician"].every(x => home.includes(x)), "home lists the new categories");
-  await p.evaluate(() => document.querySelector(".cats").scrollIntoView());
+  await openCats(p); await p.evaluate(() => document.querySelector(".cats").scrollIntoView());
   await shot("svc-2-home-categories");
 
   // 3) Civil works: tiles kada sqm
-  await p.click(`.cat[data-c="${await catIdx("Civil Works")}"]`); await p.waitForTimeout(200);
+  await pickCat(p, `.cat[data-c="${await catIdx("Civil Works")}"]`); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("Labor lang. Hindi kasama ang parts o materials na bibilhin"), "category shows labor-only note");
   await p.click('.sv[data-g="0"][data-x="2"]'); await p.waitForTimeout(200);
   await p.fill(".qn", "45"); await p.dispatchEvent(".qn", "change"); await p.waitForTimeout(250);
@@ -53,7 +54,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 4) Cellphone: FRP bypass, kailangan ng proof of ownership
   await p.click("#bh"); await p.waitForTimeout(200); if (await p.isVisible("#cb")) { await p.click("#cb"); await p.waitForTimeout(150) }
-  await p.click(`.cat[data-c="${await catIdx("Cellphone Technician")}"]`); await p.waitForTimeout(200);
+  await pickCat(p, `.cat[data-c="${await catIdx("Cellphone Technician")}"]`); await p.waitForTimeout(200);
   const frp = await p.evaluate(() => CAT.find(c => c.t == "Cellphone Technician").g[0][1].findIndex(x => /FRP/.test(x[0])));
   await p.click(`.sv[data-g="0"][data-x="${frp}"]`); await p.click("#bkgo"); await p.waitForTimeout(300);
   ok(await p.isVisible("#own"), "FRP bypass asks for proof of ownership");

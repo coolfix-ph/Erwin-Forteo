@@ -1,6 +1,7 @@
 // Test ng Tech Wallet, top-up, quote, bayad, warranty at rating gamit ang mock ng Supabase.
 // Patakbuhin: node tests/wallet.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": f.endsWith(".js") ? "application/javascript" : f.endsWith(".html") ? "text/html" : f.endsWith(".png") ? "image/png" : "application/octet-stream" }); r.end(d) }) });
@@ -52,7 +53,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 4) Customer: mag-book (Split 1.5 HP cleaning)
   await login("maria");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(200);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("Cash o GCash sa technician"), "customer sees payment options");
   await shot("wallet-4-cust-booking");
   await p.click("#bk"); await p.waitForTimeout(400);

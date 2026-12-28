@@ -1,6 +1,7 @@
 // Test ng 075: promo code ng technician (#14) at promo banner ng admin (#15, 12.12).
 // Patakbuhin: node tests/promo075.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml" };
@@ -65,7 +66,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent(".pnote")).includes("JUN150") && (await p.textContent(".pnote")).includes("Jun"), "#14 home says the code is Jun's");
   ok(await p.isVisible(".pban img.pbi"), "#15 customer home shows the 12.12 banner");
   await p.evaluate(() => document.querySelector(".pban").scrollIntoView()); await shot("pr-3-cust-home-banner", false);
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(100);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(100);
   await p.click("#bkgo"); await p.waitForTimeout(500);
   ok(await p.evaluate(() => VIEW == "pick" && sel && sel.id == "jun"), "booking goes to Jun");
   ok(await p.inputValue("#pc") == "JUN150" && (await p.textContent("#pcm")).includes("−₱150"), "#14 JUN150 is filled in and applied in the booking form");
@@ -83,7 +84,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click("#pbuse"); await p.waitForTimeout(200);
   ok((await p.textContent("#pbuse")).includes("Ia-apply"), "#15 banner code is set for the next booking");
   ok(await p.evaluate(async () => { const r = await sb.rpc("check_promo", { p_code: "JUN150", p_amt: 1000, p_tech: "ana" }); return /Jun/.test(r.error && r.error.message) }), "#14 Jun's code is refused for another technician");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(100);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(100);
   await p.click("#bkgo"); await p.waitForTimeout(500);
   ok(await p.inputValue("#pc") == "CF1212" && (await p.textContent("#pcm")).includes("−₱100"), "#15 CF1212 applied automatically (₱100 off)");
   await p.evaluate(() => $("sum").scrollIntoView()); await shot("pr-5-cust-booking-cf1212", false);

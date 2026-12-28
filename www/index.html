@@ -319,6 +319,20 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 .sbadge{display:inline-block;width:max-content;padding:2px 8px;border-radius:99px;background:#FFF1D6;color:#8A4B00;border:1px solid #F2C46D;font-size:11px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
 .cat .sbadge,.cat .cim{margin-top:0}.cat .sbadge{color:#8A4B00;font-size:11px;font-weight:800}.cat.soon{cursor:not-allowed;background:var(--panel)}.cat.soon b,.cat.soon small{opacity:.5}.cat.soon:hover{border-color:var(--line)}
 .pl.soon summary{opacity:.7}
+/* Dropdown ng serbisyo sa home ng customer, may kamay na tumatapik (.ddh) habang nakasara */
+.dd{margin:8px 0;scroll-margin-top:84px}#cb{scroll-margin-top:84px}.dd .ct{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;margin:0;color:inherit;font-weight:400}
+.ddb{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:2px solid var(--blue);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.ddb b{font-size:17px}.ddb small{color:var(--mute);font-size:13px}.dd.open .ddb small{display:none}
+.ddc{flex:none;width:40px;height:40px;border-radius:50%;background:var(--blue);display:grid;place-items:center}.ddc svg{width:22px;height:22px;fill:none;stroke:var(--on);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}.dd.open .ddc svg{transform:rotate(180deg)}
+.dd .cats{display:flex;flex-direction:column;gap:0;margin:6px 0 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel);animation:ddin .2s ease-out}.dd .cats[hidden]{display:none}
+.dd .cat{flex-direction:row;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border:0;border-radius:0;background:none}.dd .cat+.cat{border-top:1px solid var(--line)}.dd .cat:not(.soon):hover,.dd .cat:focus-visible{background:var(--bg)}.dd .cat:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.dd .cat.wimg .cim{flex:none;width:60px;height:46px;margin:0}.dd .cat .sbadge{flex:none;margin:0}
+.ddh{display:none;position:absolute;right:-4px;top:50%;width:48px;height:48px;pointer-events:none}.dd.hint:not(.open){margin-bottom:26px}.dd.hint:not(.open) .ddh{display:block}
+.ddh svg{position:absolute;left:0;top:0;width:48px;height:48px;fill:#fff;stroke:#0C2370;stroke-width:1.4;stroke-linejoin:round;filter:drop-shadow(0 2px 3px rgba(12,35,112,.35));transform-origin:44% 12%;animation:ddtap 1.8s ease-in-out infinite}
+.ddh i{position:absolute;left:3px;top:-12px;width:36px;height:36px;border-radius:50%;border:3px solid var(--blue);opacity:0;animation:ddrip 1.8s ease-out infinite}.dd.hint:not(.open) .ddc{animation:ddpress 1.8s ease-in-out infinite}
+@keyframes ddtap{0%,70%,100%{transform:translate(5px,12px)}32%{transform:translate(0,0)}40%{transform:translate(0,0) scale(.86)}50%{transform:translate(0,0)}}
+@keyframes ddrip{0%,38%{transform:scale(.5);opacity:0}42%{transform:scale(.7);opacity:.9}80%,100%{transform:scale(1.9);opacity:0}}
+@keyframes ddpress{0%,34%,52%,100%{transform:scale(1)}41%{transform:scale(.88)}}
+@keyframes ddin{from{opacity:0;transform:translateY(-8px)}}
 .cat.wimg .cim{display:block;height:58px;margin:-2px 0 4px;border-radius:8px;background:linear-gradient(180deg,#F3F8FF,#DCE9FB)}.cat .cim svg{display:block;height:100%;margin:0 auto}
 .pguide .cim{display:block;height:70px;border-radius:8px;background:linear-gradient(180deg,#F3F8FF,#DCE9FB);margin-bottom:6px}.pguide .cim svg{display:block;height:100%;margin:0 auto}.pguide .gh{margin-top:10px}
 .svgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;margin-bottom:6px}
@@ -400,7 +414,7 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 <script src="config.js?v=20261208-tskey"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261228-cleaner2"></script>
+<script src="app.js?v=20261228-cleaner3"></script>
 <script src="pwa.js?v=20261201-1"></script>
 </body>
 </html>

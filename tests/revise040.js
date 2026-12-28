@@ -1,6 +1,7 @@
 // Test ng 040: naka-pin na paalala, oras ng schedule (4 na slot), Soon to open, check-up 600, larawan at bagong presyo ng washing machine.
 // Patakbuhin: node tests/revise040.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { openCats, pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -39,7 +40,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   });
   const login = async (email) => { if (await p.isVisible("#lo")) { await p.click("#lo"); await p.waitForTimeout(250) } await p.fill("#f_e", email); await p.fill("#f_w", "password123"); await p.click("#go"); await p.waitForTimeout(800) };
   const catIdx = t => p.evaluate(t => CAT.findIndex(c => c.t == t), t);
-  const openCat = async t => { await p.evaluate(() => { cat = null; home() }); await p.click(`.cat[data-c="${await catIdx(t)}"]`); await p.waitForTimeout(200) };
+  const openCat = async t => { await p.evaluate(() => { cat = null; home() }); await pickCat(p, `.cat[data-c="${await catIdx(t)}"]`); await p.waitForTimeout(200) };
   await login("maria@test.com");
 
   // 1) Naka-pin na gumagalaw na paalala
@@ -49,7 +50,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(await p.evaluate(() => getComputedStyle(document.querySelector(".pinm")).animationName == "mq" && getComputedStyle($("pinb")).position == "sticky"), "banner scrolls (marquee) and is sticky");
   ok(await p.evaluate(() => document.querySelectorAll(".attn").length >= 2), "paalala boxes are highlighted");
   await p.evaluate(() => $("panel").scrollIntoView()); await shot("rx-1-pinned-banner", false);
-  await p.evaluate(() => document.querySelector(".cats").scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
+  await openCats(p); await p.evaluate(() => document.querySelector(".cats").scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
   ok(await p.evaluate(() => { const r = $("pinb").getBoundingClientRect(); return r.top >= -1 && r.top < 5 }), "banner stays pinned at the top while scrolling");
   await shot("rx-2-pinned-scroll-soon", false);
 

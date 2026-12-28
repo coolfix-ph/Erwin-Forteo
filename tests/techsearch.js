@@ -2,6 +2,7 @@
 
 // Patakbuhin: node tests/techsearch.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css" };
@@ -73,7 +74,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => { CART = []; cat = null; TAB = "find"; show() }); await p.waitForTimeout(250);
   await find("junjun"); await p.click(".tsr [data-rb]"); await p.waitForTimeout(250);
   ok((await p.textContent(".note.want")).includes("Ibu-book mo si Junjun"), "asks to pick a service first, remembering the technician");
-  await p.click(".cat:not(.soon)"); await p.waitForTimeout(150); await p.click(".sv"); await p.waitForTimeout(150);
+  await pickCat(p, ".cat:not(.soon)"); await p.waitForTimeout(150); await p.click(".sv"); await p.waitForTimeout(150);
   ok((await p.textContent("#gocart")).includes("I-book kay Junjun"), "book button goes to the chosen technician");
   await p.evaluate(() => { document.querySelector(".note.want").scrollIntoView({ block: "start" }); scrollBy(0, -200) }); await shot("ts-4-want", false);
   await p.click("#gocart"); await p.waitForTimeout(250);
@@ -102,7 +103,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => $("panel").scrollIntoView()); await shot("ts-6-cobook", false); await p.evaluate(() => $("bk").scrollIntoView({ block: "center" })); await shot("ts-7-cobk", false);
   await p.evaluate(() => { WANT = sel; CART = []; cat = null; home() }); await p.waitForTimeout(200);
   ok((await p.textContent(".note.want")).includes("Ibu-book mo ang Malamig Aircon Services"), "with an empty cart, the reminder names the company, not the technician");
-  await p.click(".cat:not(.soon)"); await p.waitForTimeout(150); await p.click(".sv"); await p.waitForTimeout(150);
+  await pickCat(p, ".cat:not(.soon)"); await p.waitForTimeout(150); await p.click(".sv"); await p.waitForTimeout(150);
   ok((await p.textContent("#gocart")).includes("I-book sa Malamig Aircon Services"), "cart button books the company");
   await p.evaluate(() => { CART = []; cat = null; WANT = null; BCO = null; TAB = "find"; show() }); await p.waitForTimeout(200);
   await find("pedro"); await p.click(".tsr:not(.tsc) [data-rb]"); await p.waitForTimeout(250);

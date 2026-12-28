@@ -1,6 +1,7 @@
 // Test: live na lokasyon ng technician habang Online (hindi naiiwan sa bahay ang pin).
 // Patakbuhin: node tests/liveloc.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -58,7 +59,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => { C = { lat: 14.5790, lng: 121.0860 }; CK = true; TECHS.forEach(place); home() }); await p.waitForTimeout(300);
   const d = await p.evaluate(() => dist(TECHS.find(t => t.id == "jun")));
   ok(d < 1, "customer in Pasig sees Jun less than 1 km away (" + d.toFixed(2) + " km)");
-  await p.click(`.cat[data-c="${await p.evaluate(() => CAT.findIndex(c => c.t == "Aircon Cleaning"))}"]`); await p.waitForTimeout(200);
+  await pickCat(p, `.cat[data-c="${await p.evaluate(() => CAT.findIndex(c => c.t == "Aircon Cleaning"))}"]`); await p.waitForTimeout(200);
   await p.click('.sv[data-g="0"][data-x="0"]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => (autoList()[0] || {}).id == "jun"), "Jun is the nearest technician the app picks for the customer in Pasig");
   await p.click("#bkgo"); await p.waitForTimeout(300); ok(await p.evaluate(() => VIEW == "pick" && sel.id == "jun"), "I-book ngayon picks Jun");
