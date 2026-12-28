@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fil">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://maps.googleapis.com https://maps.gstatic.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.gstatic.com https://*.google.com https://nominatim.openstreetmap.org; frame-src https://*.google.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
@@ -384,10 +384,11 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 .lyft{display:flex;justify-content:space-between;align-items:center;position:relative;font-size:14px;opacity:.95}.lyft b{font-size:18px}
 .lybar{height:10px;border-radius:99px;background:var(--line);margin:14px 0 6px;overflow:hidden}.lybar i{display:block;height:100%;background:var(--blue);border-radius:99px}
 .lymsg{margin:4px 0 10px}.lyrw{border:2px solid #FFB300;background:rgba(255,179,0,.08);border-radius:14px;padding:12px;margin-bottom:14px}.lyopt{display:grid;gap:6px;margin:10px 0 4px}.lyrw .err:empty{display:none}.lyck{border:2px solid #FFB300!important;border-radius:12px;padding:10px!important;background:rgba(255,179,0,.08);margin:10px 0}.lyck small{margin-left:0!important;display:block}.lyck span{display:block}.lyopt .sv[aria-pressed=true] small{color:inherit!important;opacity:.9}
+.langw{position:relative;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--line);border-radius:99px;color:var(--ink);font-size:14px;cursor:pointer;flex:none}.langw:focus-within{outline:3px solid var(--blue);outline-offset:2px}.langw select{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;font-size:16px}@media(max-width:600px){header .logo,header h1{order:-2}header .langw{order:-1;margin-left:auto}}
 </style>
 </head>
 <body>
-<header><img id="hl" class="logo" src="img/logo.png" alt="Logo ng CoolFix" width="44" height="44"><h1><i class="c">Cool</i><i class="f">Fix</i></h1><span>Aircon, appliance at home repair technician, malapit sa'yo</span><span id="who" style="margin-left:auto;color:var(--ink);font-weight:600"></span><button class="bell" id="bell" type="button" hidden aria-label="Notification"></button><button class="chip" id="lo" hidden>Mag-log out</button></header>
+<header><img id="hl" class="logo" src="img/logo.png" alt="Logo ng CoolFix" width="44" height="44"><h1><i class="c">Cool</i><i class="f">Fix</i></h1><span>Aircon, appliance at home repair technician, malapit sa'yo</span><label class="langw" id="langw" translate="no"></label><span id="who" style="margin-left:auto;color:var(--ink);font-weight:600"></span><button class="bell" id="bell" type="button" hidden aria-label="Notification"></button><button class="chip" id="lo" hidden>Mag-log out</button></header>
 <nav id="tabs" class="tabs" hidden aria-label="Menu"></nav>
 <div id="auth"><div class="panel au"><p class="mute">Naglo-load…</p></div></div>
 <main id="app" hidden>
@@ -412,7 +413,9 @@ img.av{object-fit:cover;background:var(--block);padding:0}.av.xl{width:84px;heig
 <script src="config.js?v=20261208-tskey"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=20261228-twostep"></script>
+<script src="lang/en.js?v=20261228-lang"></script>
+<script src="i18n.js?v=20261228-lang"></script>
+<script src="app.js?v=20261228-lang"></script>
 <script src="pwa.js?v=20261201-1"></script>
 </body>
 </html>

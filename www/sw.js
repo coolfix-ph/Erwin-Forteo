@@ -4,6 +4,10 @@
 // - app.js/config.js na may ?v=: naka-cache ayon sa version, kaya bagong file agad kapag pinalitan ang ?v=.
 // - Iba pang file (vendor, img): ipinapakita ang naka-cache, tapos ina-update sa likod.
 // - Push notification (017): ipinapakita ang abiso kahit sarado ang app; pagpindot, bubuksan ang booking o chat.
+// Wika ng notification: ang napiling wika ay iniiwan ng i18n.js sa cache na "cf-lang" (English kapag wala).
+try { importScripts("lang/en.js?v=20261228-lang", "i18n.js?v=20261228-lang") } catch (e) { }
+const useLang = async () => { try { const r = await (await caches.open("cf-lang")).match("lang"); self.setCFLang(r ? await r.text() : "en") } catch (e) { } };
+const tr = s => { try { return self.T(s) } catch (e) { return s } };
 const CACHE = "coolfix-v1";
 const SHELL = ["./", "manifest.webmanifest", "img/logo.png", "img/favicon.png", "img/icons/icon-192.png"];
 
@@ -14,7 +18,7 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== CACHE && k !== "cf-lang") await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -64,10 +68,11 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {} } catch (x) { d = { t: "CoolFix", b: e.data ? e.data.text() : "" } }
-  e.waitUntil(self.registration.showNotification(d.t || "CoolFix", {
-    body: d.b || "", icon: "img/icons/icon-192.png", tag: d.g || undefined, renotify: !!d.g,
+  const chat = /^Mensahe mula kay /.test(d.t || ""); // laman ng chat: hindi isinasalin
+  e.waitUntil(useLang().then(() => self.registration.showNotification(tr(d.t || "CoolFix"), {
+    body: chat && !/^📎 May ipinadalang file$/.test(d.b || "") ? d.b || "" : tr(d.b || ""), icon: "img/icons/icon-192.png", tag: d.g || undefined, renotify: !!d.g,
     data: { u: d.u || "./" }, vibrate: [200, 100, 200]
-  }));
+  })));
 });
 
 self.addEventListener("notificationclick", e => {
