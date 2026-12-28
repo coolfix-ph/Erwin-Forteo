@@ -982,7 +982,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); NOTES = []; NTE = null; NTSEEN = {}; if (NTT) { clearInterval(NTT); NTT = null } stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; BCO = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); DDO = false; NOTES = []; NTE = null; NTSEEN = {}; if (NTT) { clearInterval(NTT); NTT = null } stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; BCO = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 // Panig ko sa usapan: 't' kapag ako ang tech_id (technician, o company na kinausap ng customer, 113), 'c' kapag customer_id.
@@ -1219,6 +1219,23 @@ function bindQC() {
   $("panel").querySelectorAll('[data-qno]').forEach(b => b.onclick = async () => { b.disabled = true; const { error } = await sb.rpc('quote_answer', { qid: +b.dataset.qno, ok: false }); if (error) { b.disabled = false; return alertNote('Hindi na-save: ' + error.message) } await loadQ(); home() });
   $("panel").querySelectorAll('[data-qbk]').forEach(b => b.onclick = () => { const q = QREQ.find(x => x.id == b.dataset.qbk); if (!q) return; QBK = q; CART = cartFrom(q.items); cat = null; pick(techOf(q.tech_id, q.tech_name)) });
 }
+// Dropdown ng serbisyo sa home: nakasara muna, may kamay na "tumatapik" para ituro kung saan pipindot.
+// Nakatago ang kamay kapag bukas na ang listahan o may laman na ang cart.
+let DDO = false;
+const HAND = '<span class="ddh" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><path d="M9 14V4.5a1.5 1.5 0 0 1 3 0V10.4l5.2 1.1A2.2 2.2 0 0 1 19 14l-.8 4.6a2.6 2.6 0 0 1-2.5 2.1H11a3 3 0 0 1-2.3-1.1L4.6 14.7a1.4 1.4 0 0 1 2-1.9z"/></svg></span>';
+function catDrop() {
+  const row = (c, i) => isSoon(c)
+    ? `<button class="cat soon" type="button" disabled aria-disabled="true"><span class="ct"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></span><span class="sbadge">Soon to open</span></button>`
+    : `<button class="cat${hasImg(c) ? ' wimg' : ''}" type="button" data-c="${i}">${hasImg(c) ? `<span class="cim">${applSvg(applKey(c.k, c.t, ''))}</span>` : ''}<span class="ct"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></span></button>`;
+  return `<div class="dd${DDO ? ' open' : ''}${CART.length ? '' : ' hint'}" id="svdd"><button class="ddb" id="ddb" type="button" aria-expanded="${DDO}" aria-controls="ddl"><span class="ct"><b>Pumili ng serbisyo</b><small>I-tap para makita ang listahan</small></span><span class="ddc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>${HAND}</button><div class="cats" id="ddl"${DDO ? '' : ' hidden'}>${CAT.map(row).join('')}<button class="cat rfqc" type="button" id="rfqb"><span class="ct"><b>VRV/VRF at commercial aircon</b><small>Request for quotation · CoolFix ang sasagot</small></span></button></div></div>`;
+}
+function bindDrop() {
+  const d = $("svdd"); if (!d) return;
+  $("ddb").onclick = () => {
+    DDO = !DDO; d.classList.toggle("open", DDO); $("ddl").hidden = !DDO; $("ddb").setAttribute("aria-expanded", DDO);
+    if (DDO) d.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+}
 function home() {
   VIEW = "home"; $("app").hidden = false; A.hidden = true;
   if (GL) gClear(); $("route").innerHTML = ""; sel = null;
@@ -1227,7 +1244,7 @@ function home() {
   QBK = null; if (isSoon(cat)) cat = null;
   const hd = `${pinBanner(act)}${promoBanner('customer')}${promoNote()}<div class='hrow'><button class='hav' id='hav' type='button' aria-label='${USER.avatar ? 'Account mo' : 'Maglagay ng profile pic'}'>${avH(USER.name, USER.avatar, 'big')}${USER.avatar ? '' : '<i aria-hidden="true">+</i>'}</button><div class='hello'><b>Kumusta, ${esc(first(USER.name))}!</b><span>${TECHS.filter(t => t.online).length} technician ang online ngayon</span></div></div><div class='stats' id='hstats'>${statsHtml()}</div>${cleanBox()}${qBoxC()}${siteBox(true)}${act.length ? `<p class="note">May aktibo kang booking. <button class="chip" id="ab">Tingnan</button></p>` : unr ? `<p class="note">Paano ang serbisyo ni ${esc(first(unr.tech_name))}? <button class="chip" id="rtb">I-rate</button></p>` : ""}${rcptBox()}${WANT ? `<div class="note want" role="status">${coBk(WANT) ? (coBk(WANT).logo ? `<img class="av" src="${esc(purl(coBk(WANT).logo))}" alt="">` : '<div class="av">🏢</div>') : avH(WANT.n, WANT.av)}<span><b>Ibu-book mo ${coBk(WANT) ? 'ang ' + esc(coBk(WANT).name) : 'si ' + esc(WANT.n)}.</b> ${CART.length ? 'Pindutin ang I-book kapag kumpleto na ang cart.' : 'Pumili muna ng serbisyo sa ibaba.'}</span><button class="chip" id="wantx" type="button">Huwag na</button></div>` : ''}${!cat ? savedBox() + findBox() : ''}${CART.length ? radBox() : ''}`;
   let body;
-  if (!cat) body = `<h2>${CART.length ? 'Magdagdag pa ng serbisyo' : 'Anong serbisyo ang kailangan mo?'}</h2><div class="cats">${CAT.map((c, i) => isSoon(c) ? `<button class="cat soon" type="button" disabled aria-disabled="true"><span class="sbadge">Soon to open</span><b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>` : `<button class="cat${hasImg(c) ? ' wimg' : ''}" data-c="${i}">${hasImg(c) ? `<span class="cim">${applSvg(applKey(c.k, c.t, ''))}</span>` : ''}<b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>`).join("")}<button class="cat rfqc" type="button" id="rfqb"><b>VRV/VRF at commercial aircon</b><small>Request for quotation · CoolFix ang sasagot</small></button></div>${rgLine()}<p class="mute" style="font-size:13px">Pwedeng magdagdag ng ilang serbisyo sa iisang booking.</p><button type="button" class="chip gorg" data-gorg>📋 Tingnan ang presyo ng lahat ng serbisyo sa Rate guide</button>`;
+  if (!cat) body = `<h2>${CART.length ? 'Magdagdag pa ng serbisyo' : 'Anong serbisyo ang kailangan mo?'}</h2>${catDrop()}${rgLine()}<p class="mute" style="font-size:13px">Pwedeng magdagdag ng ilang serbisyo sa iisang booking.</p><button type="button" class="chip gorg" data-gorg>📋 Tingnan ang presyo ng lahat ng serbisyo sa Rate guide</button>`;
   else body = `<button class="selsvc" id="cb"><span class="hand" aria-hidden="true">👉</span>Select service</button><h2 style="margin:10px 0 2px">${esc(cat.t)}</h2><p class="mute" style="margin:0 0 4px;font-size:13px">${esc(cat.n)} I-tap ang Add to cart.</p>
  ${cat.g.map((g, gi) => `<p class="gh">${esc(g[0])}</p>${hasImg(cat) ? `<div class="svgrid">${g[1].map((x, xi) => { const c = inCart(cat, x); return `<button class="sv svc" aria-pressed="${!!c}" data-g="${gi}" data-x="${xi}"><span class="sim">${applSvg(applKey(cat.k, x[0], g[0]))}</span><span class="sn">${esc(x[0])}${isNC2({ t: cat.t, n: x[0] }) ? ' <small class="nct">NC II lang</small>' : ''}</span><small class="sd">${esc(g[0])}</small><b class="sp">${fmt(x[1])}</b><i>${c ? '✓ ' + c.q + ' sa cart' : '+ Add to cart'}</i></button>` }).join("")}</div>` : g[1].map((x, xi) => { const c = inCart(cat, x); return `<button class="sv" aria-pressed="${!!c}" data-g="${gi}" data-x="${xi}"><span>${esc(x[0])}${isNC2({ t: cat.t, n: x[0] }) ? ' <small class="nct">NC II lang</small>' : ''}</span><span class="sva"><b>${fmt(x[1])}</b><i>${c ? '✓ ' + c.q : '+ Add to cart'}</i></span></button>` }).join("")}`).join("")}${MATNOTE.replace('class="note mat"', 'class="note mat attn"')}`;
   // Wala nang listahan ng technician: ang app mismo ang pipili ng pinakamalapit.
@@ -1248,10 +1265,11 @@ function home() {
   if (LK) bindLock($("panel"), LK);
   bindRcp($("panel")); bindClean($("panel")); bindSaved($("panel")); bindFind($("panel")); bindRad(); bindPromoC(home);
   $("pinb").onclick = () => { const x = $("sitebx"); if (x) { x.scrollIntoView({ behavior: "smooth", block: "center" }); x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash") } };
-  document.querySelectorAll(".cat[data-c]").forEach(b => b.onclick = () => { cat = CAT[b.dataset.c]; home() });
+  document.querySelectorAll(".cat[data-c]").forEach(b => b.onclick = () => { cat = CAT[b.dataset.c]; DDO = false; home(); const c = $("cb"); if (c && c.getBoundingClientRect().top < 80) c.scrollIntoView({ block: "start" }) });
+  bindDrop();
   document.querySelectorAll("[data-gorg]").forEach(b => b.onclick = () => { TAB = 'rg'; show(); scrollTo(0, 0) });
   if (cat) {
-    $("cb").onclick = () => { cat = null; home() };
+    $("cb").onclick = () => { cat = null; DDO = true; home() };
     document.querySelectorAll(".sv").forEach(b => b.onclick = () => { cartAdd(cat, cat.g[b.dataset.g][1][b.dataset.x]); home() })
   }
   document.querySelectorAll("[data-qn]").forEach(b => b.onchange = () => { const x = CART[b.dataset.qn]; x.q = Math.min(200, Math.max(1, Math.round(+b.value) || 1)); home(); const c = $("cart"); if (c) c.scrollIntoView({ block: "center" }) });

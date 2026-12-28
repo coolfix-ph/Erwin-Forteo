@@ -2,6 +2,7 @@
 // at iyon ang nakikita at sinisingil sa customer na nag-book sa technician nila.
 // Patakbuhin: node tests/corates.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -47,7 +48,7 @@ const SVC = "Window Inverter 1.0 HP";   // CoolFix: ₱1,250, puwede ₱625–�
 
   // 2) Customer: presyo ng company kapag nag-book sa technician nila
   await login("maria@test.com"); await p.waitForTimeout(300);
-  await p.click('.cat[data-c="0"]'); await p.waitForTimeout(200); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200);
+  await pickCat(p, '.cat[data-c="0"]'); await p.waitForTimeout(200); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200);
   ok((await p.textContent(".cartbar")).includes("1,299"), "before picking a technician the cart shows the CoolFix price (1,250 + 49)");
   await p.click("#bkgo"); await p.waitForTimeout(600);
   ok((await p.textContent("#panel")).includes("Presyo ng Lamig Aircon Services"), "booking screen says the prices are the company's");

@@ -3,6 +3,7 @@
 // walang Service Receipt checkbox (068), at QR ng GCash/BDO sa top-up.
 // Patakbuhin: node tests/revise055.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -45,7 +46,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // #5: ladder sa paalala at sa booking form
   ok((await p.textContent("#pinb")).includes("ladder"), "pinned reminder mentions the ladder");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   ok((await p.textContent(".ladn")).includes("Walang hagdan"), "booking form reminds to add a ladder or tell the tech");
   // #26 / #11 (068): wala nang Service Receipt checkbox at tax.
   ok(!(await p.$("#wrc")) && !(await p.textContent("#panel")).includes("Kailangan ko ng Service Receipt"), "no Service Receipt checkbox on the booking form");
@@ -78,7 +79,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent("#panel")).includes("Idadagdag ito sa bayad ng susunod mong booking"), "customer is told the fee goes on the next booking");
   // Susunod na booking: kasama ang cancellation fee
   await p.click("#bh"); await p.waitForTimeout(300);
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   ok((await p.textContent("#sum")).includes("Cancellation fee"), "next booking summary includes the unpaid cancellation fee");
   await p.click("#bk"); await p.waitForTimeout(500);
   const bk2 = await p.evaluate(() => __DB.bookings[__DB.bookings.length - 1]);

@@ -1,6 +1,7 @@
 // Test ng push notification, referral, promo code, warranty (libreng balik), resibo at paulit-ulit na cleaning.
 // Patakbuhin: node tests/engage.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": f.endsWith(".js") ? "application/javascript" : f.endsWith(".html") ? "text/html" : f.endsWith(".png") ? "image/png" : "application/octet-stream" }); r.end(d) }) });
@@ -40,7 +41,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent("#auth")).includes("Credits mo"), "account shows the credit");
 
   // 3) Ana: mag-book; kusang ibinabawas ang credit
-  await tab("find"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="0"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
+  await tab("find"); await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="0"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   ok((await p.textContent("#sum")).includes("Credit mo") && (await p.textContent("#pr")).includes("₱1,599"), "booking summary subtracts the ₱50 credit (1300+300+49-50)");
   await shot("eng-2-credit-booking");
   await p.click("#bk"); await p.waitForTimeout(400);
@@ -86,7 +87,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.click("[data-pstop]"); await p.waitForTimeout(300); ok(await p.evaluate(() => !__DB.repeat_plans[0].active), "customer can stop the repeat plan");
 
   // 7) Maria: promo code sa booking (pero may credit siya, promo ang gagamitin)
-  await login("maria"); await tab("find"); await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
+  await login("maria"); await tab("find"); await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="0"][data-x="0"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   await p.click(".pcode summary"); await p.fill("#pc", "BAWAL"); await p.click("#pca"); await p.waitForTimeout(200);
   ok((await p.textContent("#pcm")).includes("Hindi valid"), "invalid promo code is rejected");
   await p.fill("#pc", "linis100"); await p.click("#pca"); await p.waitForTimeout(200);

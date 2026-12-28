@@ -1,6 +1,7 @@
 // Test ng profile pic (customer at technician) at ng editable na profile ng technician na nakikita ng customer.
 // Patakbuhin: node tests/profile.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": f.endsWith(".js") ? "application/javascript" : f.endsWith(".html") ? "text/html" : f.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream" }); r.end(d) }) });
@@ -63,7 +64,7 @@ const ac = (bg, label) => `<svg width="1000" height="750" viewBox="0 0 200 150">
   await shot("pp-3-customer-account");
   await p.click("[data-t=find]"); await p.waitForTimeout(400);
   ok(await p.locator("#hav img.av").count() == 1, "customer home shows their profile pic");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.waitForTimeout(200);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.waitForTimeout(200);
   // Wala nang listahan; bukas ang profile kapag naka-save o ibu-book ulit ang technician.
   await p.evaluate(() => pick(TECHS.find(t => t.yx))); await p.waitForTimeout(400);
   ok(await p.locator("#panel .tph img.av").count() == 1, "technician profile shows photo");

@@ -2,6 +2,7 @@
 // window inverter/non-inverter, at warranty (cleaning 7 araw, repair 45 araw).
 // Patakbuhin: node tests/company.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -91,7 +92,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const home = await p.textContent("#panel");
   ok(home.includes("parking") && home.includes("PMO") && home.includes("₱150"), "customer home shows parking and PMO permit note");
   await shot("co-7-customer-note", false);
-  await p.click('.cat[data-c="0"]'); await p.waitForTimeout(200);
+  await pickCat(p, '.cat[data-c="0"]'); await p.waitForTimeout(200);
   const cl = await p.textContent("#panel"); ok(cl.includes("Window Type · Inverter") && cl.includes("Window Type · Non-Inverter"), "window type split into inverter and non-inverter");
   await shot("co-8-window-inverter");
   await p.click('.sv[data-g="1"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
@@ -119,7 +120,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(done.commission == 310, "no commission on the PMO fee (20% of 1550 = 310, got " + done.commission + ")");
 
   // 8) Repair: 45 araw
-  await login("maria@test.com"); await p.click('.cat[data-c="1"]'); await p.click('.sv[data-g="1"][data-x="0"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
+  await login("maria@test.com"); await pickCat(p, '.cat[data-c="1"]'); await p.click('.sv[data-g="1"][data-x="0"]'); await p.click("#bkgo"); await p.waitForTimeout(300);
   await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);
   await p.evaluate(() => { __DB.bookings.at(-1).co_hold = null });   // naipasa na ng company
   await login("ben@test.com");
