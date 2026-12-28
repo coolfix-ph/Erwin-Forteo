@@ -4673,20 +4673,26 @@ function custAcct(id, st) {
     $('cumsg').innerHTML = `<p class='note wty' role='status'>${ban ? 'Na-ban' : 'Naibalik'} na si ${esc(u.name)}.</p>`;
   };
 }
+// May aktibong booking: may babala, at kinakansela muna ang mga ito bago burahin (122_admin_delete_cust_active.sql).
 function custDel(id) {
   const u = PROFILES.find(x => x.id == id); if (!u || !$('cubox')) return; const box = cuBox(id);
-  const act = TX.filter(x => x.customer_id == id && ACTIVE.includes(x.st)).length, nb = TX.filter(x => x.customer_id == id).length;
-  box.innerHTML = act ? `<p class='note'>May ${act} aktibong booking pa si ${esc(u.name)}. Hintaying matapos o ma-cancel muna bago burahin.</p><button class='chip' data-cx>Isara</button>`
-    : `<p class='note'><b>Burahin ang account ni ${esc(u.name)}?</b> Mabubura ang login at personal na impormasyon niya (${esc(u.email || '')}). ${nb ? `Maiiwan ang ${nb} booking sa history para sa technician at resibo, pero "Binurang account" na ang nakalagay na pangalan. ` : ''}Hindi na ito maibabalik. ${u.acct_status == 'banned' ? 'Naka-ban siya, kaya hindi pa rin siya makakagawa ng bagong account gamit ang parehong email o cellphone.' : 'Kung ayaw mo siyang makabalik, i-ban muna bago burahin.'}</p><label>I-type ang <b>BURAHIN</b> para ituloy<input data-dc autocomplete='off'></label><div class='cact'><button class='btn danger' data-dok>Burahin ang account</button><button class='btn alt' data-cx>Huwag</button></div><p class='err' role='alert'></p>`;
+  const AB = TX.filter(x => x.customer_id == id && ACTIVE.includes(x.st)), act = AB.length, nb = TX.filter(x => x.customer_id == id).length;
+  const lbl = act ? 'Kanselahin ang booking at burahin' : 'Burahin ang account';
+  box.innerHTML = `${act ? `<div class='note' data-act><b>May ${act} aktibong booking pa si ${esc(u.name)}.</b> Kapag itinuloy mo, makakansela ${act > 1 ? 'ang mga ito' : 'ito'} at aabisuhan ang technician:<ul style='margin:6px 0 0;padding-left:20px'>${AB.map(x => `<li>${esc(x.code || '')} · ${esc(x.svc || '')} · ${esc(x.tech || 'Wala pang technician')} · <b>${esc(x.st)}</b></li>`).join('')}</ul></div>` : ''}<p class='note'><b>Burahin ang account ni ${esc(u.name)}?</b> Mabubura ang login at personal na impormasyon niya (${esc(u.email || '')}). ${nb ? `Maiiwan ang ${nb} booking sa history para sa technician at resibo, pero "Binurang account" na ang nakalagay na pangalan. ` : ''}Hindi na ito maibabalik. ${u.acct_status == 'banned' ? 'Naka-ban siya, kaya hindi pa rin siya makakagawa ng bagong account gamit ang parehong email o cellphone.' : 'Kung ayaw mo siyang makabalik, i-ban muna bago burahin.'}</p><label>I-type ang <b>BURAHIN</b> para ituloy<input data-dc autocomplete='off'></label><div class='cact'><button class='btn danger' data-dok>${lbl}</button><button class='btn alt' data-cx>Huwag</button></div><p class='err' role='alert'></p>`;
   box.querySelector('[data-cx]').onclick = () => { box.hidden = true; box.innerHTML = '' };
-  const ok = box.querySelector('[data-dok]'); if (!ok) return;
+  const ok = box.querySelector('[data-dok]');
   ok.onclick = async () => {
     const er = box.querySelector('.err'); if (box.querySelector('[data-dc]').value.trim().toUpperCase() != 'BURAHIN') return er.textContent = 'I-type ang BURAHIN.';
     ok.disabled = true; ok.textContent = 'Binubura…';
-    const { error } = await sb.rpc('admin_delete_customer', { t: id });
-    if (error) { ok.disabled = false; ok.textContent = 'Burahin ang account'; return er.textContent = 'Hindi nabura: ' + error.message }
-    await loadProfiles(); admCu();
-    $('cumsg').innerHTML = `<p class='note wty' role='status'>Nabura na ang account ni ${esc(u.name)}.</p>`;
+    const { error } = await sb.rpc('admin_delete_customer', act ? { t: id, p_cancel: true } : { t: id });
+    if (error) {
+      // May booking na pumasok pagkatapos buksan ang page: i-load ulit para makita muna ng admin ang babala.
+      if (!act && /aktibong booking/i.test(error.message)) { await loadTX(); if (TX.some(x => x.customer_id == id && ACTIVE.includes(x.st))) return custDel(id) }
+      ok.disabled = false; ok.textContent = lbl;
+      return er.textContent = 'Hindi nabura: ' + (act && error.code == 'PGRST202' ? 'patakbuhin muna sa Supabase ang 122_admin_delete_cust_active.sql.' : error.message);
+    }
+    await loadProfiles(); if (act) await loadTX(); admCu();
+    $('cumsg').innerHTML = `<p class='note wty' role='status'>Nabura na ang account ni ${esc(u.name)}${act ? ` at nakansela ang ${act} aktibong booking` : ''}.</p>`;
   };
 }
 
