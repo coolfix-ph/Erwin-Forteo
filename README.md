@@ -74,6 +74,7 @@ Sinusubok nito ang buong daloy (sign-up, booking, live status, chat at admin) ga
 
 ## Mga dapat malaman
 - **Bayad at Tech Wallet** (`supabase/006_wallet.sql`): cash o GCash diretso sa technician. Ang commission (default 20%) at booking fee ay awtomatikong ibinabawas sa **wallet credits** ng technician pagka-Natapos ng job. Nagto-top up ang technician sa GCash/Maya ng CoolFix, at inaaprubahan ito ng admin sa tab na **Wallet**. Doon din ang minimum na balance, commission %, warranty at GCash/Maya number. Sa server na kinukuwenta ang presyo, quote, commission at warranty.
+- **Two-step login ng admin** (`supabase/124_admin_two_step.sql`): password at code mula sa Google Authenticator. Kapag nawala ang phone at walang backup, patakbuhin ang `supabase/admin_two_step_reset.sql` sa SQL Editor. Test: `node tests/twostep.js`.
 - Hindi na nakikita ng technician ang cellphone ng customer, at tinatakpan ang mga cellphone number sa chat. In-app chat ang gamit.
 - Nag-a-update ang lokasyon ng technician kada 15 segundo habang naka-online at bukas ang app.
 - Nakikita ng sinumang naka-log in ang pangalan, serbisyo at lokasyon ng mga technician. Nakikita lang ng technician ang pangalan, cellphone at address ng customer na may booking o chat sa kanya.

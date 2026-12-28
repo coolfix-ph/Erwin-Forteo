@@ -929,15 +929,110 @@ async function applyPending(p) {
   return data ? { ...p, ...data } : p;
 }
 
+// ---------- Two-step login ng admin (124) ----------
+// Password + 6-digit code mula sa Google Authenticator (Supabase MFA, TOTP). Sa admin lang ito; walang nagbabago sa customer, technician at company.
+// Ang totoong bantay ay nasa server: hindi "admin" ang is_admin() hangga't walang code kapag may naka-set up na phone (supabase/124_admin_two_step.sql).
+// MFAW: may nakabukas na setup o code screen bago makapasok. Hindi ito dapat ma-reset kapag lumipat ang admin sa Authenticator app at bumalik (nagpapadala ulit ng SIGNED_IN ang Supabase).
+let MFAW = false;
+const MFA_LATER = 864e5; // "Mamaya na": ipapaalala ulit pagkalipas ng 1 araw
+const mfaErr = e => { const m = String(e?.message || e || ''); return /invalid totp|invalid.*code|code.*(expired|invalid)/i.test(m) ? 'Mali o luma na ang code. Ilagay ang bagong 6-digit code na nasa app ngayon. Kung ayaw pa rin, siguraduhing naka-automatic ang oras ng phone.' : authErr(e) };
+async function mfaFactors() { const { data, error } = await sb.auth.mfa.listFactors(); if (error) throw error; const all = (data.all || []).filter(f => f.factor_type == 'totp'); return { ok: all.filter(f => f.status == 'verified'), un: all.filter(f => f.status != 'verified') } }
+async function mfaLevel() { const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (error) throw error; return data }
+// true = may ipinakitang screen, kaya huwag munang ituloy ang pagpasok
+async function mfaGate() {
+  if ((await mfaLevel()).currentLevel == 'aal2') return false;
+  const f = await mfaFactors();
+  if (!f.ok.length && Date.now() - (+localStorage.getItem('cf_mfa_x') || 0) < MFA_LATER) return false;
+  MFAW = true;
+  if (f.ok.length) mfaCodeView(f.ok, mfaIn); else mfaIntro();
+  return true;
+}
+async function mfaIn() { MFAW = false; const { data } = await sb.auth.getSession(); if (data.session) return start(data.session); mode = 'login'; err = ''; authView() }
+async function mfaOut() { await sb.auth.signOut({ scope: 'local' }).catch(() => { }); MFAW = false; RECOVERY = false; mode = 'login'; err = ''; authView() }
+function mfaShell(html) { VIEW = 'mfa'; A.hidden = false; $('app').hidden = true; if (!USER) $('tabs').hidden = true; A.innerHTML = `<div class='panel au' id='mfa'>${html}</div>`; scrollTo(0, 0) }
+const mfaInput = `<label>6-digit code<input id='mfc' inputmode='numeric' autocomplete='one-time-code' maxlength='7' placeholder='123 456' style='font-size:24px;letter-spacing:4px;text-align:center'></label><p class='err' id='er' role='alert'></p>`;
+// Ikinakabit ang code input: kusang nagpapadala kapag kumpleto na ang 6 na numero. check(code) ay nagbabalik ng error o null.
+function mfaBind(check, done) {
+  let on = false; const i = $('mfc'), b = $('mfgo');
+  const go = async () => {
+    const c = i.value.replace(/\D/g, ''); if (on) return;
+    if (c.length != 6) { $('er').textContent = 'Ilagay ang 6 na numero mula sa Google Authenticator.'; return }
+    on = true; b.disabled = true; $('er').textContent = ''; let e; try { e = await check(c) } catch (x) { e = x }
+    on = false; if (!i.isConnected) return; b.disabled = false;
+    if (e) { $('er').textContent = mfaErr(e); i.value = ''; i.focus(); return }
+    done();
+  };
+  b.onclick = go; i.onkeydown = e => { if (e.key == 'Enter') go() }; i.oninput = () => { if (i.value.replace(/\D/g, '').length == 6) go() };
+}
+function mfaCodeView(fs, done) {
+  mfaShell(`<h2>Two-step login</h2><p class='mute'>Buksan ang <b>Google Authenticator</b> sa phone mo at ilagay ang code ng <b>CoolFix Admin</b>.</p>${mfaInput}<button class='btn' id='mfgo'>Pumasok</button><button class='btn alt' id='mfno'>Bumalik sa log in</button><p class='mute' style='font-size:13px;margin-top:12px'>Nawala ang phone? Gamitin ang backup na phone kung meron. Kung wala, ang may-ari ng Supabase ang makakapag-reset nito.</p>`);
+  // Puwedeng galing ang code sa alinman sa mga naka-set up na phone.
+  mfaBind(async code => { let e = null; for (const f of fs) { ({ error: e } = await sb.auth.mfa.challengeAndVerify({ factorId: f.id, code })); if (!e || !/invalid/i.test(e.message || '')) break } return e }, done);
+  $('mfno').onclick = mfaOut; $('mfc').focus();
+}
+function mfaIntro() {
+  mfaShell(`<h2>I-on ang two-step login</h2><p>Para mas ligtas ang admin: bukod sa password, hihingi ng 6-digit code mula sa phone mo. Kahit may makaalam ng password mo, hindi sila makakapasok.</p><p class='mute'>Mga 2 minuto lang ito. Ihanda ang phone mo.</p><button class='btn' id='mfst'>I-set up ngayon</button><button class='btn alt' id='mflt'>Mamaya na</button>`);
+  $('mfst').onclick = () => mfaSetup(mfaIn, mfaIntro);
+  $('mflt').onclick = () => { localStorage.setItem('cf_mfa_x', Date.now()); mfaIn() };
+}
+// Bagong phone: QR (o setup key kung iisa ang phone at browser), tapos kumpirmahin gamit ang unang code.
+async function mfaSetup(done, back) {
+  mfaShell(`<p class='mute'>Inihahanda ang QR code…</p>`);
+  let d;
+  try {
+    const f = await mfaFactors();
+    for (const u of f.un) await sb.auth.mfa.unenroll({ factorId: u.id }); // mga setup na hindi natapos
+    let n = 1; while (f.ok.some(x => x.friendly_name == 'Phone ' + n)) n++;
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Phone ' + n, issuer: 'CoolFix Admin' });
+    if (error) throw error; d = data;
+  } catch (e) {
+    mfaShell(`<h2>Hindi na-set up</h2><p class='err' role='alert'>${esc(mfaErr(e))}</p><button class='btn' id='mfbk'>Bumalik</button>`); $('mfbk').onclick = back; return;
+  }
+  mfaShell(`<h2>I-set up ang Google Authenticator</h2><ol style='padding-left:20px;margin:8px 0'><li>I-install ang <b>Google Authenticator</b> sa phone mo: <a href='https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2' target='_blank' rel='noopener'>Android</a> o <a href='https://apps.apple.com/app/google-authenticator/id388497605' target='_blank' rel='noopener'>iPhone</a>.</li><li>Sa app, pindutin ang <b>+</b>, tapos <b>Scan a QR code</b>. I-scan ito:</li></ol>
+  <div style='text-align:center'><img id='mfqr' alt='QR code para sa Google Authenticator' style='width:210px;height:210px;background:#fff;padding:10px;border-radius:12px'></div>
+  <p class='mute' style='font-size:14px'>Nasa phone mo rin ba binuksan ang CoolFix? Hindi mo ma-scan ang sariling screen. Sa Google Authenticator, piliin ang <b>Enter a setup key</b> at i-paste ito (uri ng key: Time based):</p>
+  <p style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><code id='mfky' class='notranslate' translate='no' style='overflow-wrap:anywhere;flex:1;min-width:0'></code><button class='chip' id='mfcp' type='button'>Kopyahin</button></p>
+  <p class='note'>Isulat at itago ang setup key sa ligtas na lugar. Magagamit mo ito para ibalik ang code sa bagong phone kung mawala ang luma. Huwag itong ibigay kahit kanino.</p>
+  <p style='margin:12px 0 0'><b>3.</b> Ilagay ang code na lumabas sa app:</p>${mfaInput}<button class='btn' id='mfgo'>I-on ang two-step login</button><button class='btn alt' id='mfbk'>Bumalik</button>`);
+  const q = String(d.totp.qr_code || ''), i = q.indexOf(','); // raw SVG ang galing sa Supabase; i-encode para hindi maputol sa '#'
+  $('mfqr').src = /^data:image\/svg\+xml;utf-8,/.test(q) ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q.slice(i + 1)) : q;
+  $('mfky').textContent = d.totp.secret;
+  $('mfcp').onclick = async () => { try { await navigator.clipboard.writeText(d.totp.secret); $('mfcp').textContent = 'Nakopya' } catch (e) { getSelection().selectAllChildren($('mfky')) } };
+  $('mfbk').onclick = back;
+  mfaBind(async code => (await sb.auth.mfa.challengeAndVerify({ factorId: d.id, code })).error, done);
+}
+// Admin → Two-step login: tingnan, magdagdag ng backup na phone, o tanggalin.
+async function mfaView() {
+  mfaShell(`<p class='mute'>Naglo-load…</p>`);
+  const out = () => { TAB = 'ov'; show() }; let f;
+  try { f = await mfaFactors() } catch (e) { mfaShell(`<p class='err' role='alert'>${esc(mfaErr(e))}</p><button class='btn' id='mfbk'>Bumalik</button>`); $('mfbk').onclick = out; return }
+  const L = f.ok;
+  mfaShell(`<h2>Two-step login</h2>${L.length ? `<p class='note'><b>Naka-ON.</b> Hihingi ng code sa tuwing magla-log in ang admin.</p>${L.map(x => `<div class='rtr'><span><b>${esc(x.friendly_name || 'Phone')}</b><small class='mute'>Idinagdag noong ${dstr(x.created_at)}</small></span><button class='chip' type='button' data-mfx='${esc(x.id)}'>Tanggalin</button></div>`).join('')}${L.length < 2 ? `<p class='mute' style='margin-top:12px'>Magdagdag ng pangalawang phone bilang backup, para makapasok ka pa rin kung mawala ang una.</p>` : ''}` : `<p class='mute'>Naka-OFF. Password lang ang kailangan para makapasok sa admin.</p>`}
+  <p class='err' id='er' role='alert'></p><button class='btn' id='mfad'>${L.length ? 'Magdagdag ng backup na phone' : 'I-set up ngayon'}</button><button class='btn alt' id='mfbk'>Bumalik sa Overview</button>`);
+  $('mfbk').onclick = out; $('mfad').onclick = () => mfaSetup(mfaView, mfaView);
+  A.querySelectorAll('[data-mfx]').forEach(b => b.onclick = async () => {
+    if (!confirm(L.length > 1 ? 'Tanggalin ang phone na ito? Hindi na gagana ang mga code nito.' : 'Ito lang ang phone mo. Kapag tinanggal, mag-o-OFF ang two-step login at password na lang ang kailangan. Ituloy?')) return;
+    b.disabled = true; const { error } = await sb.auth.mfa.unenroll({ factorId: b.dataset.mfx });
+    if (error) { b.disabled = false; $('er').textContent = mfaErr(error); return }
+    mfaView();
+  });
+}
+// Reset ng password mula sa email: ayaw ng Supabase na palitan ang password ng may two-step login nang walang code, kaya code muna.
+async function recoverView() {
+  try { const l = await mfaLevel(); if (l.nextLevel == 'aal2' && l.currentLevel != 'aal2') { const f = await mfaFactors(); if (f.ok.length) return mfaCodeView(f.ok, newPasswordView) } } catch (e) { console.error(e) }
+  newPasswordView();
+}
+
 let starting = false;
 async function start(session) {
-  if (!session || starting || (USER && USER.id == session.user.id)) return;
+  if (!session || starting || MFAW || (USER && USER.id == session.user.id)) return;
   starting = true;
   try {
     A.innerHTML = `<div class="panel au"><p class="mute">Naglo-load…</p></div>`;
     wd = setTimeout(stuckView, 15000);
     let { data: p, error } = await sb.rpc("my_profile"); if (Array.isArray(p)) p = p[0];
     if (error || !p) { console.error("profile load", error); await sb.auth.signOut(); err = "Hindi ma-load ang account mo" + (error ? " (" + (error.code || "") + " " + error.message + ")" : " (walang profile)") + ". Subukan ulit o sabihan ang admin."; return authView() }
+    if (p.role == "admin" && await mfaGate()) return;
     if (p.google) p = await applyPending(p);
     USER = p;
     if (p.role == "technician" && (p.doc_status || "kulang") == "kulang" && p.email) {
@@ -4033,7 +4128,7 @@ function incidentView() {
 // ---------- Boot ----------
 let RECOVERY = /type=recovery/.test(location.hash);
 sb.auth.onAuthStateChange((ev, session) => {
-  if (ev == "PASSWORD_RECOVERY") { RECOVERY = true; return newPasswordView() }
+  if (ev == "PASSWORD_RECOVERY") { RECOVERY = true; return void setTimeout(recoverView, 0) }
   if (ev == "SIGNED_IN" && session && !USER && !RECOVERY) setTimeout(() => { clearAuthHash(); start(session) }, 0);
 });
 // ---------- Company (business owner) ----------
@@ -4863,8 +4958,9 @@ async function admReload() {
 }
 function admBar() {
   if (!A.firstElementChild || $('admbar')) return;
-  A.firstElementChild.insertAdjacentHTML('afterbegin', `<div class='admbar' id='admbar'><button class='chip' id='arf' type='button'>⟳ I-refresh</button><button class='chip' id='axl' type='button'>⬇ Download Excel (lahat ng report)</button><small class='mute' id='arft'>${ARFAT ? 'Na-refresh ' + new Date(ARFAT).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : ''}</small></div>`);
+  A.firstElementChild.insertAdjacentHTML('afterbegin', `<div class='admbar' id='admbar'><button class='chip' id='arf' type='button'>⟳ I-refresh</button><button class='chip' id='axl' type='button'>⬇ Download Excel (lahat ng report)</button><button class='chip' id='amf' type='button'>🔒 Two-step login</button><small class='mute' id='arft'>${ARFAT ? 'Na-refresh ' + new Date(ARFAT).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : ''}</small></div>`);
   $('arf').onclick = async () => { const b = $('arf'); b.disabled = true; b.textContent = 'Nire-refresh…'; await admReload(); tabsBar(); adminView() };
+  $('amf').onclick = mfaView;
   $('axl').onclick = async () => { const b = $('axl'); b.disabled = true; b.textContent = 'Ginagawa ang Excel…'; try { await admExcel() } catch (e) { alertNote2('Hindi nagawa ang Excel: ' + esc(e.message || e)) } b.disabled = false; b.textContent = '⬇ Download Excel (lahat ng report)' };
 }
 // Auto-refresh kada 60 segundo habang bukas ang admin (hindi habang may tina-type).
