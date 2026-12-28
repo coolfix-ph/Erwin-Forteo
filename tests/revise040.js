@@ -55,7 +55,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 2) Soon to open
   const soon = await p.$$eval(".cat.soon", b => b.map(x => x.textContent));
-  ok(soon.length == 8 && ["Civil Works", "TV Technician", "Laptop/Computer Repair", "Water Heater Technician", "Cellphone Technician", "CCTV Technician", "Internet Technician", "Mechanic"].every(t => soon.some(s => s.includes(t))) && soon.every(s => s.includes("Soon to open")), "8 services are off with Soon to open");
+  ok(soon.length == 10 && ["Civil Works", "TV Technician", "Laptop/Computer Repair", "Water Heater Technician", "Cellphone Technician", "CCTV Technician", "Internet Technician", "Mechanic", "Housekeeping/Cleaner", "Pet Grooming"].every(t => soon.some(s => s.includes(t))) && soon.every(s => s.includes("Soon to open")), "10 services are off with Soon to open");
   ok(await p.evaluate(() => [...document.querySelectorAll(".cat.soon")].every(b => b.disabled)), "off services cannot be tapped");
   ok(await p.evaluate(() => { cartAdd(CAT.find(c => c.k == "CCTV"), ["x", 1]); return CART.length == 0 }), "off services cannot be added to the cart");
 

@@ -48,7 +48,6 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
   // 2) Sign-up: sarado rin ang Mechanic
   await p.click("#lo"); await p.waitForTimeout(250); await p.click("[data-m=signup]"); await p.waitForTimeout(250);
   ok(!(await p.$("[data-pk=mechanic]")) && (await p.textContent("#pvc")).includes("Mechanic Soon to open"), "Mechanic sign-up is closed while the service is off");
-  ok(await p.isVisible("[data-pk=housekeeper]") && await p.isVisible("[data-pk=groomer]"), "Housekeeping and Pet Groomer sign-up unchanged");
   await shot("mc-2-signup-soon");
 
   // 3) Admin: may switch na OFF, at doon binubuksan

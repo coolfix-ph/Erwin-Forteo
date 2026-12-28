@@ -37,7 +37,23 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
     await p.setInputFiles("#fd_vid", { name: "id.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
   };
 
-  // 1) Customer: makikita ang Housekeeping at Pet Grooming, may larawan at presyo
+  // 0) 121: naka-off muna ang dalawa: hindi mabu-book, sarado ang sign-up, at sa Admin → Serbisyo binubuksan
+  await login("maria@test.com");
+  const off = await p.$$eval(".cat.soon", b => b.filter(x => x.disabled).map(x => x.textContent));
+  ok(off.some(s => s.includes("Housekeeping/Cleaner")) && off.some(s => s.includes("Pet Grooming")), "both start as Soon to open for the customer");
+  ok(await p.evaluate(() => { ["Housekeeping", "Pet grooming"].forEach(k => { const c = CAT.find(c => c.k == k); cartAdd(c, c.g[0][1][0]) }); return CART.length == 0 }), "neither can be added to the cart while off");
+  if (SHOTS) { await p.locator(".cat.soon", { hasText: "Housekeeping/Cleaner" }).scrollIntoViewIfNeeded(); await shot("hk-0-cust-soon", false) }
+  await p.click("#lo"); await p.waitForTimeout(250); await p.click("[data-m=signup]"); await p.waitForTimeout(250);
+  const pvc = await p.textContent("#pvc");
+  ok(!(await p.$("[data-pk=housekeeper]")) && !(await p.$("[data-pk=groomer]")) && pvc.includes("Housekeeping/Cleaner Soon to open") && pvc.includes("Pet Groomer Soon to open"), "both sign-ups are closed while off");
+  await p.click("[data-m=login]"); await login("boss@test.com"); await p.click("[data-t=sv]"); await p.waitForTimeout(250);
+  const ix = await p.evaluate(() => ["Housekeeping", "Pet grooming"].map(k => CAT.findIndex(c => c.k == k)));
+  for (const i of ix) ok(await p.getAttribute(`[data-svt="${i}"]`, "aria-checked") == "false", "admin switch is OFF: " + i);
+  if (SHOTS) { await p.locator(`[data-svt="${ix[0]}"]`).scrollIntoViewIfNeeded(); await shot("hk-0-admin-off", false) }
+  for (const i of ix) { await p.click(`[data-svt="${i}"]`); await p.waitForTimeout(300) }
+  ok(await p.evaluate(() => { const v = __DB.settings.find(s => s.key == "catalog").value; return ["Housekeeping", "Pet grooming"].every(k => !v.find(c => c.k == k).off) }), "admin can turn both ON");
+
+  // 1) Customer (naka-ON na): makikita ang Housekeeping at Pet Grooming, may larawan at presyo
   await login("maria@test.com");
   const cats = await p.$$eval(".cat", b => b.map(x => x.textContent));
   ok(cats.some(s => s.includes("Housekeeping")) && cats.some(s => s.includes("Pet Grooming")), "customer sees Housekeeping and Pet Grooming");
@@ -64,7 +80,7 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
   await p.click("#lo"); await p.waitForTimeout(250);
   await p.click("[data-m=signup]"); await p.waitForTimeout(150);
   const chips = await p.$$eval("[data-r]", b => b.map(x => x.textContent.trim()));
-  ok(chips.slice(0, 4).join("|") == "Customer|Technician|Housekeeping|Pet Groomer", "sign-up chips: Customer, Technician, Housekeeping, Pet Groomer");
+  ok(chips.slice(0, 4).join("|") == "Customer|Technician|Housekeeping/Cleaner|Pet Groomer", "sign-up chips: Customer, Technician, Housekeeping, Pet Groomer");
   await signup("housekeeper", "Liza Ramos", "liza@test.com");
   const g = await p.textContent(".pguide");
   ok(g.includes("Rate guide para sa Housekeeping") && g.includes("Studio o 1BR condo") && !/Aircon|grooming/i.test(g), "housekeeper sign-up shows the housekeeping rate guide only");
@@ -73,7 +89,7 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
   await p.click("#go"); await p.waitForTimeout(800);
   const liza = await p.evaluate(() => { const x = __DB.profiles.find(x => x.name == "Liza Ramos"); return x && { ...x } });
   ok(liza && liza.role == "technician" && liza.services.join() == "Housekeeping", "housekeeper account saved with Housekeeping only");
-  ok((await p.textContent("#who")).includes("Housekeeper"), "header says Housekeeper");
+  ok((await p.textContent("#who")).includes("Housekeeper/Cleaner"), "header says Housekeeper");
   await p.click("[data-t=rg]"); await p.waitForTimeout(250);
   const rg = await p.textContent("#auth");
   ok(rg.includes("Rate guide para sa") && rg.includes("Deep cleaning: 2BR") && !/Aircon|Split|Pet Grooming|Iba pang singil/.test(rg), "housekeeper's Rate guide is for housekeeping only");

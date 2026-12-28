@@ -30,7 +30,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const rows = () => p.$$eval(".tw tbody tr:not(.tgrp)", r => r.map(x => x.textContent));
   ok((await rows()).length == 4, "lists all 4 technicians");
   const opts = await p.$$eval("#tcv option", o => o.map(x => x.textContent));
-  ok(opts[0].includes("Lahat ng serbisyo (4)") && opts.includes("Aircon cleaning (2)") && opts.includes("Laptop/Computer repair (1)") && opts.includes("Housekeeping (1)"), "service dropdown shows counts: " + opts.join(" | "));
+  ok(opts[0].includes("Lahat ng serbisyo (4)") && opts.includes("Aircon cleaning (2)") && opts.includes("Laptop/Computer repair (1)") && opts.includes("Housekeeping/Cleaner (1)"), "service dropdown shows counts: " + opts.join(" | "));
   ok(!opts.some(t => t.startsWith("Plumber")), "services with no technician are hidden");
   ok((await rows()).some(t => t.includes("Aircon cleaning, Aircon repair")), "row shows tech's services");
   await shot("sf-0-list");
