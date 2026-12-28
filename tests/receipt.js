@@ -1,6 +1,7 @@
 // Test ng resibo sa dashboard ng customer, palit ng password/email ng technician, at bagong presyo (Aircon Installation).
 // Patakbuhin: node tests/receipt.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { openCats, pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -40,8 +41,8 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 3) Bagong presyo: Aircon Installation
   await p.click("[data-t=find]"); await p.waitForTimeout(300);
   ok((await p.textContent("#panel")).includes("Aircon Installation"), "home lists Aircon Installation");
-  await p.evaluate(() => document.querySelector(".cats").scrollIntoView()); await shot("pr-1-home-categories", false);
-  await p.click(`.cat[data-c="${await catIdx("Aircon Installation")}"]`); await p.waitForTimeout(200);
+  await openCats(p); await p.evaluate(() => document.querySelector(".cats").scrollIntoView()); await shot("pr-1-home-categories", false);
+  await pickCat(p, `.cat[data-c="${await catIdx("Aircon Installation")}"]`); await p.waitForTimeout(200);
   const txt = await p.textContent("#panel");
   ok(txt.includes("Daikin Split Wall 1.5 HP") && txt.includes("₱7,500") && txt.includes("NC II lang"), "install prices show with NC II tag");
   await shot("pr-2-aircon-installation");
@@ -54,13 +55,13 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(ct.includes("kada ft") && ct.includes("kada butas") && ct.includes("₱10,900"), "7,500 + 6 ft × 400 + 2 × 500 = ₱10,900");
   await p.evaluate(() => document.querySelector("#cart").scrollIntoView()); await shot("pr-3-cart", false);
   await p.click("#cb"); await p.waitForTimeout(150);
-  await p.click(`.cat[data-c="${await catIdx("Aircon Repair")}"]`); await p.waitForTimeout(200);
+  await pickCat(p, `.cat[data-c="${await catIdx("Aircon Repair")}"]`); await p.waitForTimeout(200);
   const rp = await p.textContent("#panel");
   ok(rp.includes("Check-up / Diagnosis: 3 TR at ceiling cassette") && rp.includes("Re-process Ceiling Cassette"), "aircon repair has the new check-up fees and re-process");
   await shot("pr-4-aircon-repair");
   await p.click("#cb"); await p.waitForTimeout(150);
-  await p.evaluate(() => document.querySelector(".cats").scrollIntoView()); await shot("pr-5-home-dismantling", false);
-  await p.click(`.cat[data-c="${await catIdx("Aircon Dismantling")}"]`); await p.waitForTimeout(200);
+  await openCats(p); await p.evaluate(() => document.querySelector(".cats").scrollIntoView()); await shot("pr-5-home-dismantling", false);
+  await pickCat(p, `.cat[data-c="${await catIdx("Aircon Dismantling")}"]`); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("Split Type 0.8-3 HP") && (await p.textContent("#panel")).includes("₱2,500"), "Aircon Dismantling is its own category");
   await p.click('.sv[data-g="0"][data-x="1"]'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => autoList().some(t => t.n == "Jun Bautista")) && (await p.textContent("#cart")).includes("NC II lang"), "install technician can do dismantling, NC II only");

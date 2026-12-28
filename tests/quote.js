@@ -1,6 +1,7 @@
 // Test ng listahan ng presyo sa home, ipa-quote muna bago mag-book, at tawad (bawas) mula sa technician.
 // Patakbuhin: node tests/quote.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": f.endsWith(".js") ? "application/javascript" : f.endsWith(".html") ? "text/html" : f.endsWith(".png") ? "image/png" : "application/octet-stream" }); r.end(d) }) });
@@ -34,7 +35,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok((await p.textContent(".plist .pl[open]")).includes("₱"), "tapping a service shows its prices");
   await shot("qt-1-rateguide-prices", ".panel:has(.plist)");
   await p.click("[data-t=find]"); await p.waitForTimeout(300);
-  await p.click('.cat[data-c="0"]'); ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "note also shows inside a category");
+  await pickCat(p, '.cat[data-c="0"]'); ok((await txt()).includes("Hindi kasama ang parts o materials na bibilhin"), "note also shows inside a category");
   await p.click('.sv[data-g="2"][data-x="1"]'); await p.click("#bkgo"); await p.waitForTimeout(200);
 
   // 2) #17 (068): wala na ang "Ipa-quote muna" sa ilalim ng I-book. Gumagana pa rin ang lumang request ng quotation

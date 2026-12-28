@@ -1,6 +1,7 @@
 // Test ng 120: Mechanic na serbisyo, naka-off muna; bubukas lang kapag in-ON ng admin.
 // Patakbuhin: node tests/mechanic.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { openCats, pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -43,7 +44,7 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
   ok((await p.$$eval(".cat.soon", b => b.filter(x => x.disabled).map(x => x.textContent))).some(s => s.includes("Mechanic")), "customer sees Mechanic as Soon to open");
   ok(!(await p.$(`.cat[data-c="${mi}"]`)), "customer cannot open Mechanic");
   ok(await p.evaluate(() => { const c = CAT.find(c => c.k == "Mechanic"); cartAdd(c, c.g[0][1][0]); return CART.length == 0 }), "Mechanic cannot be added to the cart");
-  await p.locator(".cat.soon", { hasText: "Mechanic" }).scrollIntoViewIfNeeded(); await shot("mc-1-cust-soon", false);
+  await openCats(p); await p.locator(".cat.soon", { hasText: "Mechanic" }).scrollIntoViewIfNeeded(); await shot("mc-1-cust-soon", false);
 
   // 2) Sign-up: sarado rin ang Mechanic
   await p.click("#lo"); await p.waitForTimeout(250); await p.click("[data-m=signup]"); await p.waitForTimeout(250);
@@ -65,7 +66,7 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
   ok(!/Aircon/.test(await p.textContent(".pguide")), "mechanic sign-up shows only the mechanic rate guide");
   await p.click("#go"); await p.waitForTimeout(800);
   ok(await p.evaluate(() => { const x = __DB.profiles.find(x => x.name == "Ramon Diaz"); return x && x.role == "technician" && x.services.join() == "Mechanic" }), "mechanic account saved with Mechanic only");
-  await login("maria@test.com"); await p.click(`.cat[data-c="${mi}"]`); await p.waitForTimeout(250);
+  await login("maria@test.com"); await pickCat(p, `.cat[data-c="${mi}"]`); await p.waitForTimeout(250);
   ok((await p.$$(".svc .sim svg")).length == 25, "all 25 mechanic prices show with pictures");
   await shot("mc-4-cust-on");
 

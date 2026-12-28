@@ -2,6 +2,7 @@
 // #17 walang "Ipa-quote muna" sa ilalim ng I-book, at #11 walang Service Receipt checkbox at tax.
 // Patakbuhin: node tests/revise068.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const srv = http.createServer((q, r) => { const f = path.join(WWW, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { "content-type": f.endsWith(".js") ? "application/javascript" : f.endsWith(".html") ? "text/html" : f.endsWith(".png") ? "image/png" : "application/octet-stream" }); r.end(d) }) });
@@ -29,7 +30,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // #13: may tinanggap nang booking, kaya walang I-book
   await login("maria");
-  await p.click('.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.waitForTimeout(200);
+  await pickCat(p, '.cat[data-c="0"]'); await p.click('.sv[data-g="2"][data-x="1"]'); await p.waitForTimeout(200);
   ok(!(await p.$("#bkgo")) && !(await p.$("#gocart")), "no I-book button while a booking is accepted");
   ok((await txt()).includes("May tinanggap ka nang booking kay Rodel"), "home explains why booking is blocked");
   await p.evaluate(() => document.querySelector(".bkl").scrollIntoView({ block: "center" })); await span("bl-1-cust-blocked", "#cart", ".bkl");
@@ -40,7 +41,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // Kinansela ng technician: puwede na ulit mag-book
   await p.evaluate(() => { const x = __DB.bookings[0]; x.status = "Tinanggihan"; x.tech_cancel_note = "May emergency"; upsertTx(JSON.parse(JSON.stringify(x))); TRACK = null; TAB = 'find'; show(); home() }); await p.waitForTimeout(300);
-  if (!(await p.$("#bkgo"))) { await p.click('.cat[data-c="0"]').catch(() => { }); await p.waitForTimeout(200) }
+  if (!(await p.$("#bkgo"))) { await pickCat(p, '.cat[data-c="0"]').catch(() => { }); await p.waitForTimeout(200) }
   ok(await p.isVisible("#bkgo") && !(await p.$(".bkl")), "can book again after the technician cancelled");
 
   // #17 at #11 sa booking form

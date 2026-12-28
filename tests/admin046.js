@@ -2,6 +2,7 @@
 // Metro Manila vs Probinsya na presyo, cashbond, VRV/VRF quotation at booking monitor.
 // Patakbuhin: node tests/admin046.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -52,7 +53,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await login("pedro@test.com"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => RG) == "prov", "customer in Antipolo is detected as Probinsya");
   ok((await p.textContent(".rgl")).includes("Probinsya"), "customer sees which price list applies");
-  await p.click("#rfqb"); await p.waitForTimeout(300);
+  await pickCat(p, "#rfqb"); await p.waitForTimeout(300);
   await p.fill("#rfd", "VRF installation para sa 3-palapag na opisina, 12 indoor units");
   await shot("ad-01-cust-vrv-form");
   await p.click("#rfs"); await p.waitForTimeout(300);
@@ -149,14 +150,14 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await p.evaluate(() => localStorage.setItem("cf_test_geo", "[14.586,121.176]"));
   await login("pedro@test.com"); await p.waitForTimeout(300);
   ok(await price() == mm - 100, "#13 province customer sees the province price");
-  await p.click(`[data-c="${cl}"]`); await p.waitForTimeout(200); await shot("ad-10-cust-province-price", false);
+  await pickCat(p, `[data-c="${cl}"]`); await p.waitForTimeout(200); await shot("ad-10-cust-province-price", false);
   await p.evaluate(() => localStorage.setItem("cf_test_geo", "[14.68,121.05]"));
   await login("maria@test.com"); await p.waitForTimeout(300);
   ok(await price() == mm && await p.evaluate(() => RG) == "mm", "#13 Metro Manila customer sees the Metro Manila price");
-  await p.click(`[data-c="${cl}"]`); await p.waitForTimeout(200); await shot("ad-11-cust-mm-price", false);
+  await pickCat(p, `[data-c="${cl}"]`); await p.waitForTimeout(200); await shot("ad-11-cust-mm-price", false);
   // Pedro sees the quotation reply
   await p.evaluate(() => localStorage.setItem("cf_test_geo", "[14.586,121.176]"));
-  await login("pedro@test.com"); await p.click("#rfqb"); await p.waitForTimeout(300);
+  await login("pedro@test.com"); await pickCat(p, "#rfqb"); await p.waitForTimeout(300);
   ok((await p.textContent("#panel")).includes("Quotation ₱450,000"), "#24 customer sees the quotation from CoolFix");
   await shot("ad-12-cust-vrv-answer", false);
   // 047: on/off ng top-up

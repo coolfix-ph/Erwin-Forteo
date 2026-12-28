@@ -1,6 +1,7 @@
 // Test ng 119: Housekeeping at Pet Grooming na serbisyo, at sign-up bilang Housekeeping / Pet Groomer.
 // Patakbuhin: node tests/housekeep.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -44,10 +45,10 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwA
   const hk = await p.evaluate(() => CAT.findIndex(c => c.k == "Housekeeping")), pg = await p.evaluate(() => CAT.findIndex(c => c.k == "Pet grooming"));
   ok(await p.$eval(`[data-c="${hk}"]`, e => !!e.querySelector(".cim svg")) && await p.$eval(`[data-c="${pg}"]`, e => !!e.querySelector(".cim svg")), "both have an image icon");
   if (SHOTS) { await p.locator(`[data-c="${hk}"]`).scrollIntoViewIfNeeded(); await shot("hk-1-cust-home", false) }
-  await p.click(`[data-c="${hk}"]`); await p.waitForTimeout(250);
+  await pickCat(p, `[data-c="${hk}"]`); await p.waitForTimeout(250);
   ok((await p.$$(".svc .sim svg")).length >= 20, "housekeeping prices show with pictures");
   await shot("hk-2-cust-housekeeping");
-  await p.click("#cb"); await p.waitForTimeout(200); await p.click(`[data-c="${pg}"]`); await p.waitForTimeout(250);
+  await p.click("#cb"); await p.waitForTimeout(200); await pickCat(p, `[data-c="${pg}"]`); await p.waitForTimeout(250);
   ok((await p.textContent("#panel")).includes("Full grooming: small dog"), "pet grooming prices show");
   await shot("hk-3-cust-pet-grooming");
 

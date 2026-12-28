@@ -1,6 +1,7 @@
 // Test ng 044: on/off ng mga serbisyo mula sa admin (Serbisyo tab).
 // Patakbuhin: node tests/svtoggle.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -62,7 +63,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   const soon = await soonT();
   ok(!soon.some(s => /(^|open)TV Technician/.test(s)) && soon.some(s => s.includes("Plumber")), "customer: TV Technician is bookable, Plumber is Soon to open");
   const i = await p.evaluate(() => CAT.findIndex(c => c.k == "TV repair"));
-  await p.click(`.cat[data-c="${i}"]`); await p.waitForTimeout(200);
+  await pickCat(p, `.cat[data-c="${i}"]`); await p.waitForTimeout(200);
   ok(await p.evaluate(() => cat && cat.k == "TV repair"), "customer can open TV Technician services");
   await shot("sv-3-cust-tv-open");
 

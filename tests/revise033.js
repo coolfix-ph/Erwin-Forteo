@@ -2,6 +2,7 @@
 // paalala sa paglilinis ng aircon, at boses ng alerto para sa technician at customer.
 // Patakbuhin: node tests/revise033.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { openCats, pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -53,11 +54,11 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   ok(home.includes("CCTV Technician") && home.includes("Internet Technician"), "home lists CCTV and Internet Technician");
   ok(home.includes("Oras na para ipalinis ulit ang aircon mo") && home.includes("4 buwan na"), "customer sees the cleaning reminder after 4 months");
   await p.evaluate(() => document.querySelector(".clr").scrollIntoView({ block: "center" })); await shot("rv-1-cust-reminder", false);
-  await p.evaluate(() => document.querySelector(".cats").scrollIntoView({ block: "center" })); await shot("rv-2-home-cctv-internet", false);
+  await openCats(p); await p.evaluate(() => document.querySelector(".cats").scrollIntoView({ block: "center" })); await shot("rv-2-home-cctv-internet", false);
 
   // 3) CCTV: kada camera. Walang listahan ng technician; ang app ang pipili ng pinakamalapit.
-  const addCctv = async () => { await p.evaluate(() => { cat = null; home() }); await p.click(`.cat[data-c="${await catIdx("CCTV Technician")}"]`); await p.waitForTimeout(200); await p.click('.sv[data-g="0"][data-x="1"]'); await p.waitForTimeout(200); await p.fill(".qn", "4"); await p.dispatchEvent(".qn", "change"); await p.waitForTimeout(250) };
-  await p.click(`.cat[data-c="${await catIdx("CCTV Technician")}"]`); await p.waitForTimeout(200);
+  const addCctv = async () => { await p.evaluate(() => { cat = null; home() }); await pickCat(p, `.cat[data-c="${await catIdx("CCTV Technician")}"]`); await p.waitForTimeout(200); await p.click('.sv[data-g="0"][data-x="1"]'); await p.waitForTimeout(200); await p.fill(".qn", "4"); await p.dispatchEvent(".qn", "change"); await p.waitForTimeout(250) };
+  await pickCat(p, `.cat[data-c="${await catIdx("CCTV Technician")}"]`); await p.waitForTimeout(200);
   await shot("rv-3-cctv-prices");
   await p.evaluate(() => { cat = null; home() });
   await addCctv();

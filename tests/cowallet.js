@@ -1,6 +1,7 @@
 // Test ng wallet, promo code, reviews at chat ng company (097_company_wallet.sql, 098_company_promo.sql).
 // Patakbuhin: node tests/cowallet.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
+const { pickCat } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -120,7 +121,7 @@ const seed = `;(()=>{const T=new Date().toISOString(),since=new Date(Date.now()-
   // 9) Booking sa company (114): sa company muna, hindi sa technician, hanggang ipasa nila
   await login("maria"); await p.evaluate(async () => { CART = []; cat = null; TAB = 'find'; show(); await techSearch('lamig aircon'); home() }); await p.waitForTimeout(400);
   await p.click("#tsb .tsc [data-rbco]"); await p.waitForTimeout(400);
-  if (!(await p.isVisible("#bk"))) { await p.click('.cat[data-c="0"]'); await p.waitForTimeout(200); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200); await p.click("#bkgo"); await p.waitForTimeout(500) }
+  if (!(await p.isVisible("#bk"))) { await pickCat(p, '.cat[data-c="0"]'); await p.waitForTimeout(200); await p.click('.sv[data-g="1"][data-x="1"]'); await p.waitForTimeout(200); await p.click("#bkgo"); await p.waitForTimeout(500) }
   await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(600);
   const hb = await p.evaluate(() => __DB.bookings.at(-1));
   ok(hb && hb.co_hold == "lamig" && hb.status == "Bago", "booking through the company card goes to the company first");
