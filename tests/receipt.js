@@ -44,7 +44,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await openCats(p); await p.evaluate(() => document.querySelector(".cats").scrollIntoView()); await shot("pr-1-home-categories", false);
   await pickCat(p, `.cat[data-c="${await catIdx("Aircon Installation")}"]`); await p.waitForTimeout(200);
   const txt = await p.textContent("#panel");
-  ok(txt.includes("Daikin Split Wall 1.5 HP") && txt.includes("₱7,500") && txt.includes("NC II lang"), "install prices show with NC II tag");
+  ok(txt.includes("Daikin Split Wall 1.5 HP") && txt.includes("₱7,500") && !txt.includes("NC II lang"), "install prices show without the NC II tag");
   await shot("pr-2-aircon-installation");
   // Daikin 1.5 HP + 6 ft excess pipe + coring 2 butas
   const idx = await p.evaluate(() => { const c = CAT.find(c => c.k == "Aircon install"), f = n => { for (let g = 0; g < c.g.length; g++) { const x = c.g[g][1].findIndex(y => y[0] == n); if (x >= 0) return [g, x] } }; return [f("Daikin Split Wall 1.5 HP"), f("Daikin Wall 1.5 HP excess pipe (kada ft)"), f("Coring (kada butas)")] });
@@ -64,7 +64,8 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   await pickCat(p, `.cat[data-c="${await catIdx("Aircon Dismantling")}"]`); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("Split Type 0.8-3 HP") && (await p.textContent("#panel")).includes("₱2,500"), "Aircon Dismantling is its own category");
   await p.click('.sv[data-g="0"][data-x="1"]'); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => autoList().some(t => t.n == "Jun Bautista")) && (await p.textContent("#cart")).includes("NC II lang"), "install technician can do dismantling, NC II only");
+  ok(await p.evaluate(() => autoList().some(t => t.n == "Jun Bautista")) && !(await p.textContent("#cart")).includes("NC II lang") && !(await p.textContent("#panel")).includes("NC II certified"), "dismantling has no NC II tag or note");
+  ok(await p.evaluate(() => { const j = TECHS.find(t => t.n == "Jun Bautista"), c = j.cert; j.cert = null; const r = !certified(j) && autoList().includes(j); j.cert = c; return r }), "technician without NC II can take the job");
   ok((await p.textContent("#cb")).includes("Select service"), "back button says Select service");
   await p.evaluate(() => scrollTo(0, document.querySelector("#cb").getBoundingClientRect().top + scrollY - 200));
   if (SHOTS) { for (let i = 0; i < 12; i++) { await p.screenshot({ path: path.join(SHOTS, `ss-${String(i).padStart(2, "0")}.png`), clip: { x: 0, y: 200 - 30, width: 420, height: 230 } }); await p.waitForTimeout(140) } }
