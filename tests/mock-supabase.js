@@ -1,3 +1,5 @@
+// Tagalog ang tinitingnan ng mga test; English na ang default ng app (tingnan ang tests/lang.js).
+try{if(!localStorage.getItem('cf_lang')&&!window.__LANG_DEFAULT)localStorage.setItem('cf_lang','tl')}catch(e){}
 (function(){
 const DB={profiles:[],bookings:[],conversations:[],messages:[],settings:[],wallets:[],wallet_tx:[],topups:[],reports:[],app_installs:[],credits:[],referrals:[],repeat_plans:[],promo_codes:[],ref_codes:[],push_subs:[],companies:[],service_reports:[],tech_certs:[],quote_requests:[],saved_techs:[],booking_edits:[],cust_pings:[],rfq:[],cashbonds:[],booking_signatures:[],endorsements:[],notes:[],loyalty_stamps:[],loyalty_rewards:[]};let seq=1,uid=null;const subs=[];
 const users=[];const listeners=[];
