@@ -1,7 +1,7 @@
 // Test ng resibo sa dashboard ng customer, palit ng password/email ng technician, at bagong presyo (Aircon Installation).
 // Patakbuhin: node tests/receipt.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
-const { openCats, pickCat } = require("./cats");
+const { openCats, pickCat, openFold } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -28,6 +28,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
 
   // 1) Customer: resibo sa home
   await login("maria@test.com");
+  await openFold(p, "rcpt");
   ok(await p.isVisible('#panel [data-rcp="52"]'), "home shows a receipt button for the finished booking");
   await p.evaluate(() => document.querySelector(".rcpt").scrollIntoView({ block: "center" })); await shot("rc-1-home-resibo", false);
   const [dl] = await Promise.all([p.waitForEvent("download"), p.click('#panel [data-rcp="52"]')]);
