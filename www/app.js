@@ -1085,7 +1085,7 @@ async function enter() {
 }
 // Paalala sa itaas ng kasalukuyang view (berde)
 function alertNote2(h) { const p = $("app").hidden ? (A.firstElementChild || A) : $("panel"); p.insertAdjacentHTML("afterbegin", `<p class="note wty">${h}</p>`) }
-$("lo").onclick = async () => { stopWatch(); DDO = false; NOTES = []; NTE = null; NTSEEN = {}; if (NTT) { clearInterval(NTT); NTT = null } stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; BCO = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
+$("lo").onclick = async () => { stopWatch(); DDO = false; FOLD = {}; NOTES = []; NTE = null; NTSEEN = {}; if (NTT) { clearInterval(NTT); NTT = null } stopNag(); JOBS = null; TCTP = null; ENS = []; ENF = null; ENPIN = null; ENPRE = null; JOBK = ''; JOF.tech = ''; COR = {}; SAVED = []; WANT = null; BCO = null; TSQ = ''; TSR = null; TSC = null; TSE = ''; TCO = null; TCO_AT = 0; EDITS = []; EDT = null; ncKill(); cmKill(); NC.pts = []; NC.at = 0; IFILES = []; PINGAT = 0; ALLT = []; if (channel) sb.removeChannel(channel); channel = null; await pushOff(); await sb.auth.signOut(); CREDITS = []; REFS = []; MYREF = null; PPROMO = null; TPROMOS = []; PAYER = null; CO = null; COMPS = []; COLD = false; COS = null; REFC = ''; PLANS = []; USER = null; TRACK = null; document.body.classList.remove("adm"); document.documentElement.style.background = ""; mode = "login"; role = "customer"; cat = null; CART = []; CT = null; FILES = {}; RE = false; authView() };
 
 // ---------- Navigation ----------
 // Panig ko sa usapan: 't' kapag ako ang tech_id (technician, o company na kinausap ng customer, 113), 'c' kapag customer_id.
@@ -1338,6 +1338,14 @@ function bindDrop() {
     if (DDO) d.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 }
+// Mga dropdown na listahan sa dashboard ng customer (resibo, naka-save na technician): nakasara muna.
+let FOLD = {};
+const foldBox = (k, t, s, body) => `<div class="dd fold${FOLD[k] ? ' open' : ''}"><button class="ddb" type="button" data-fold="${k}" aria-expanded="${!!FOLD[k]}"><span class="ct"><b>${t}</b><small>${s}</small></span><span class="ddc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></button><div class="ddp"${FOLD[k] ? '' : ' hidden'}>${body}</div></div>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-fold]"); if (!b) return;
+  const on = FOLD[b.dataset.fold] = b.getAttribute("aria-expanded") != "true";
+  b.setAttribute("aria-expanded", on); b.parentNode.classList.toggle("open", on); b.nextElementSibling.hidden = !on;
+});
 function home() {
   VIEW = "home"; $("app").hidden = false; A.hidden = true;
   if (GL) gClear(); $("route").innerHTML = ""; sel = null;
@@ -1418,7 +1426,7 @@ function profBox(b) {
 }
 function savedBox() {
   const L = savedList(); if (!L.length) return '';
-  return `<div class="savd"><p class="gh" style="margin-top:0">❤️ Naka-save mong technician</p>${L.map(t => { const b = lastWith(t.id); return `<div class="row"><span style="display:flex;gap:10px;align-items:center">${avH(t.n, t.av)}<span><b>${esc(t.n)}</b><br><small class="mute">${t.online ? '🟢 Online ngayon' : '⚪ Offline ngayon'}${b ? ' · huli: ' + esc(b.svc.split('; ')[0].slice(0, 40)) : ''}</small></span></span><span><button class="chip bkp2" data-rb="${esc(t.id)}">I-book ulit</button></span></div>` }).join('')}</div>`;
+  return foldBox('savd', '❤️ Naka-save mong technician', `${L.length} technician · I-tap para makita`, `<div class="savd">${L.map(t => { const b = lastWith(t.id); return `<div class="row"><span style="display:flex;gap:10px;align-items:center">${avH(t.n, t.av)}<span><b>${esc(t.n)}</b><br><small class="mute">${t.online ? '🟢 Online ngayon' : '⚪ Offline ngayon'}${b ? ' · huli: ' + esc(b.svc.split('; ')[0].slice(0, 40)) : ''}</small></span></span><span><button class="chip bkp2" data-rb="${esc(t.id)}">I-book ulit</button></span></div>` }).join('')}</div>`);
 }
 function bindSaved(root) {
   root.querySelectorAll('[data-sv]').forEach(b => b.onclick = async e => {
@@ -3481,7 +3489,7 @@ function wtyView(b) {
 function rcptBox() {
   const L = myBookings().filter(x => x.st == 'Natapos' && Date.now() - tms(x.done_at || x.updated_at) < 30 * 864e5).sort((a, b) => tms(b.done_at || b.updated_at) - tms(a.done_at || a.updated_at)).slice(0, 3);
   if (!L.length) return '';
-  return `<div class="rcpt"><b>Resibo ng natapos mong serbisyo</b>${L.map(b => `<div class="rr"><span><b>${esc(b.svc)}</b><small>${esc(first(b.tech_name))} · ${dabs(b.done_at || b.updated_at)} · ${fmt(total(b))}</small></span><button class="chip" data-rcp="${b.id}">⬇ Resibo</button></div>`).join('')}<p class="err" id="rcpe" role="alert"></p></div>`;
+  return foldBox('rcpt', 'Resibo ng natapos mong serbisyo', `${L.length} resibo · I-tap para makita`, `<div class="rcpt">${L.map(b => `<div class="rr"><span><b>${esc(b.svc)}</b><small>${esc(first(b.tech_name))} · ${dabs(b.done_at || b.updated_at)} · ${fmt(total(b))}</small></span><button class="chip" data-rcp="${b.id}">⬇ Resibo</button></div>`).join('')}<p class="err" id="rcpe" role="alert"></p></div>`);
 }
 function bindRcp(el) {
   el.querySelectorAll('[data-rcp]').forEach(btn => btn.onclick = async () => {

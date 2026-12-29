@@ -2,7 +2,7 @@
 // paalala sa paglilinis ng aircon, at boses ng alerto para sa technician at customer.
 // Patakbuhin: node tests/revise033.js   (SHOTS=folder para mag-save ng screenshots)
 const { chromium } = require("playwright");
-const { openCats, pickCat } = require("./cats");
+const { openCats, pickCat, openFold } = require("./cats");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "application/javascript", ".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -103,7 +103,7 @@ const ok = (c, m) => { if (!c) throw new Error("FAIL: " + m); console.log("ok -"
   // 6) Home: naka-save at paalala; I-book ulit kay Jun mula sa paalala
   await p.evaluate(() => { TRACK = null; CART = []; cat = null; home() }); await p.waitForTimeout(200);
   ok((await p.textContent("#panel")).includes("I-book ulit"), "home lists saved techs with I-book ulit");
-  await p.evaluate(() => document.querySelector(".savd").scrollIntoView({ block: "center" })); await shot("rv-7-home-saved", false);
+  await openFold(p, "savd"); await p.evaluate(() => document.querySelector(".savd").scrollIntoView({ block: "center" })); await shot("rv-7-home-saved", false);
   await p.click("[data-clb]"); await p.waitForTimeout(300);
   ok(await p.evaluate(() => VIEW == "pick" && sel && sel.id == "jun" && CART.length == 1 && CART[0].q == 2 && /Window Non-Inverter 1.0 HP/.test(CART[0].n)), "reminder rebooks the same cleaning with Jun");
   await p.fill("#ad", "12 Mabini St, Quezon City"); await p.click("#bk"); await p.waitForTimeout(400);

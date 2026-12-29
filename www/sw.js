@@ -5,7 +5,7 @@
 // - Iba pang file (vendor, img): ipinapakita ang naka-cache, tapos ina-update sa likod.
 // - Push notification (017): ipinapakita ang abiso kahit sarado ang app; pagpindot, bubuksan ang booking o chat.
 // Wika ng notification: ang napiling wika ay iniiwan ng i18n.js sa cache na "cf-lang" (English kapag wala).
-try { importScripts("lang/en.js?v=20261228-lang", "i18n.js?v=20261228-lang") } catch (e) { }
+try { importScripts("lang/en.js?v=20261229-fold", "i18n.js?v=20261229-fold") } catch (e) { }
 const useLang = async () => { try { const r = await (await caches.open("cf-lang")).match("lang"); self.setCFLang(r ? await r.text() : "en") } catch (e) { } };
 const tr = s => { try { return self.T(s) } catch (e) { return s } };
 const CACHE = "coolfix-v1";
